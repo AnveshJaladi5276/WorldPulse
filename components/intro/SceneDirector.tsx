@@ -14,8 +14,8 @@ import type { LogoMesh } from "./PulseLogo";
 /** Idle drift of the spiral: spin (rad/s) and upward rise (units/s). */
 const IDLE = { spin: 0.16, rise: 0.3 } as const;
 /**
- * How strongly scrolling drives the photos (per unit of progress/second). Scrolling down pushes
- * them upward fast, scrolling up pulls them down — speed follows scroll speed. The spin turns
+ * How strongly scrolling drives the photos (per unit of progress/second). Scrolling down moves
+ * the loop downward, scrolling up moves it upward — speed follows scroll speed. The spin turns
  * the opposite way while scrolling.
  */
 const SCROLL_RISE = 22;
@@ -70,12 +70,12 @@ export function SceneDirector({
     const t = pose(c.p);
     const s = live.current;
 
-    // Spiral flow: drifts up and spins on its own. Scroll speed adds to it: scrolling down sends
-    // the photos racing upward (up sends them down) while the spin turns the other way. Damped
+    // Spiral flow: drifts up and spins on its own. Scroll speed takes over: scrolling down sends
+    // the photos downward (up sends them upward) while the spin turns the other way. Damped
     // so it accelerates and settles smoothly.
     const clampFlow = (x: number) => Math.max(-MAX_FLOW, Math.min(MAX_FLOW, x));
     const calm = 1 - 0.65 * t.zoom;
-    s.riseFlow = damp(s.riseFlow, clampFlow(1 + SCROLL_RISE * c.velocity) * calm, 4, dt);
+    s.riseFlow = damp(s.riseFlow, clampFlow(1 - SCROLL_RISE * c.velocity) * calm, 4, dt);
     s.spinFlow = damp(s.spinFlow, clampFlow(1 - SCROLL_SPIN * c.velocity) * calm, 4, dt);
     const motion = motionRef.current;
     const k = reducedMotion ? 0 : 1;
