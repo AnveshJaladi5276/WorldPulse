@@ -18,6 +18,9 @@ const META = path.join(ROOT, "lib/intro/logoMeta.json");
 
 // L–S gap centre, measured on the original 1672×941 artwork (see docs/intro-architecture.md).
 const GAP_PX = { x: 940, y: 425 };
+// Globe circle fitted to the outer edge of the artwork (original px). Its black interior is the
+// artwork's own background; the shader fills it so objects behind the logo do not show through.
+const GLOBE_PX = { x: 829.2, y: 454.9, r: 327.4 };
 // Detail tile: box around the gap in original pixels.
 const TILE_PX = { x: 850, y: 335, w: 180, h: 180 };
 
@@ -105,6 +108,7 @@ async function main() {
     full,
     gapTile: { ...tile, uvRect: [t0.u, t0.v, t1.u, t1.v] },
     gapTarget: { ...toUv(GAP_PX.x, GAP_PX.y), sourcePx: GAP_PX },
+    globe: { ...toUv(GLOBE_PX.x, GLOBE_PX.y), r: (GLOBE_PX.r * U) / vw, sourcePx: GLOBE_PX },
   };
   await writeFile(META, JSON.stringify(meta, null, 2) + "\n");
   console.log(JSON.stringify(meta, null, 2));
