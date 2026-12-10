@@ -13,8 +13,14 @@ import type { LogoMesh } from "./PulseLogo";
 
 /** Idle drift of the spiral: spin (rad/s) and upward rise (units/s). */
 const IDLE = { spin: 0.16, rise: 0.3 } as const;
-/** How strongly scrolling reverses the spiral (per unit of progress/second). */
-const SCROLL_REVERSE = 5;
+/**
+ * How strongly scrolling drives the photos (per unit of progress/second). Scrolling down pushes
+ * them upward fast, scrolling up pulls them down — speed follows scroll speed. The spin turns
+ * the opposite way while scrolling.
+ */
+const SCROLL_RISE = 22;
+const SCROLL_SPIN = 10;
+const MAX_FLOW = 14;
 const MAX_BLUR = 0.014;
 
 export interface SceneDirectorProps {
@@ -54,7 +60,7 @@ export function SceneDirector({
   onLoginShown,
 }: SceneDirectorProps) {
   const fit = useIntroFit();
-  const live = useRef({ flow: 1, loginShown: false });
+  const live = useRef({ riseFlow: 1, spinFlow: 1, loginShown: false });
 
   useFrame((state, rawDt) => {
     const dt = Math.min(rawDt, 0.1);
@@ -64,20 +70,24 @@ export function SceneDirector({
     const t = pose(c.p);
     const s = live.current;
 
-    // Spiral flow: drifts up and spins on its own; scrolling in reverses it, and when an
-    // unfinished scroll relaxes back the flow swings forward again. Damped so every change of
-    // direction is gradual.
-    const flowTarget = t.zoom > 0 ? 0.35 : Math.max(-3, Math.min(3, 1 - SCROLL_REVERSE * c.velocity));
-    s.flow = damp(s.flow, flowTarget, 2.5, dt);
+    // Spiral flow: drifts up and spins on its own. Scroll speed adds to it: scrolling down sends
+    // the photos racing upward (up sends them down) while the spin turns the other way. Damped
+    // so it accelerates and settles smoothly.
+    const clampFlow = (x: number) => Math.max(-MAX_FLOW, Math.min(MAX_FLOW, x));
+    const calm = 1 - 0.65 * t.zoom;
+    s.riseFlow = damp(s.riseFlow, clampFlow(1 + SCROLL_RISE * c.velocity) * calm, 4, dt);
+    s.spinFlow = damp(s.spinFlow, clampFlow(1 - SCROLL_SPIN * c.velocity) * calm, 4, dt);
     const motion = motionRef.current;
     const k = reducedMotion ? 0 : 1;
-    motion.spin += IDLE.spin * s.flow * k * dt;
-    motion.rise += IDLE.rise * s.flow * k * dt;
+    motion.spin += IDLE.spin * s.spinFlow * k * dt;
+    motion.rise += IDLE.rise * s.riseFlow * k * dt;
     motion.opacity = t.galleryOpacity;
 
     // Logo grows on screen while the camera flies into the spiral toward it.
     const w = logoWidthAt(fit, t.approach);
     logoGroupRef.current?.scale.setScalar(w);
+    motion.logoWidth = w;
+    motion.logoHeight = w / LOGO_ASPECT;
     const logo = logoRef.current;
     if (logo) {
       logo.material.uniforms.uBlur.value = t.blur * MAX_BLUR;
@@ -111,7 +121,7 @@ export function SceneDirector({
       onLoginShown();
     }
     const readout = readoutRef.current;
-    if (readout) readout.textContent = `${t.stage}  p=${c.p.toFixed(3)}  flow=${s.flow.toFixed(2)}`;
+    if (readout) readout.textContent = `${t.stage}  p=${c.p.toFixed(3)}  rise=${s.riseFlow.toFixed(2)} spin=${s.spinFlow.toFixed(2)}`;
   });
 
   return null;

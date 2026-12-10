@@ -37,9 +37,6 @@ export function PulseLogo({ ref }: PulseLogoProps) {
       fragmentShader: logoFragment,
       transparent: true,
       depthWrite: false,
-      // The logo stays above the gallery at all times: it is the independent centrepiece, and
-      // rising cards must never cover it.
-      depthTest: false,
       uniforms: {
         uSdf: { value: sdf },
         uSdfGap: { value: sdfGap },
@@ -60,8 +57,9 @@ export function PulseLogo({ ref }: PulseLogoProps) {
 
   useEffect(() => () => material.dispose(), [material]);
 
+  // Sorted with the cards by depth, so it sits inside the spiral: front cards pass in front.
   return (
-    <mesh ref={ref} material={material} renderOrder={10}>
+    <mesh ref={ref} material={material}>
       <planeGeometry args={[1, 1 / LOGO_ASPECT]} />
     </mesh>
   );

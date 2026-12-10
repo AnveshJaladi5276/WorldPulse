@@ -43,7 +43,7 @@ export default function IntroCanvas(props: IntroCanvasProps) {
 
 function Scene({ tier, debug, ...props }: IntroCanvasProps & { tier: DeviceTier }) {
   const fit = useIntroFit();
-  const motionRef = useRef<GalleryMotion>({ spin: 0, rise: 0, opacity: 1 });
+  const motionRef = useRef<GalleryMotion>({ spin: 0, rise: 0, opacity: 1, logoWidth: 0, logoHeight: 0 });
   const logoGroup = useRef<THREE.Group>(null);
   const logo = useRef<LogoMesh>(null);
 

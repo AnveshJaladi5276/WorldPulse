@@ -16,6 +16,9 @@ export interface GalleryMotion {
   /** How far the spiral has travelled upward (world units; wraps). */
   rise: number;
   opacity: number;
+  /** Logo size in world units, so cards crossing in front of it can turn translucent. */
+  logoWidth: number;
+  logoHeight: number;
 }
 
 interface SpiralGalleryProps {
@@ -31,13 +34,16 @@ const smoothstep = (a: number, b: number, x: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** A photo card bent to the column's curvature, so the spiral reads as a cylinder. */
+/**
+ * A photo card bent to the column's curvature, so the spiral reads as a cylinder. The geometry is
+ * centred on the card itself (not the axis) so each card depth-sorts correctly against the logo.
+ */
 function curvedCard(width: number, height: number, radius: number) {
   const g = new THREE.PlaneGeometry(width, height, 24, 1);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++) {
     const a = pos.getX(i) / radius;
-    pos.setXYZ(i, Math.sin(a) * radius, pos.getY(i), Math.cos(a) * radius);
+    pos.setXYZ(i, Math.sin(a) * radius, pos.getY(i), Math.cos(a) * radius - radius);
   }
   g.computeVertexNormals();
   return g;
@@ -126,25 +132,45 @@ export function SpiralGallery({ tier, turns, pitch, fog, motionRef }: SpiralGall
   useEffect(() => () => materials.forEach((m) => m.dispose()), [materials]);
   useEffect(() => () => geometry.dispose(), [geometry]);
 
+  const tmp = useMemo(() => ({ c: new THREE.Vector3(), e: new THREE.Vector3() }), []);
+
   useFrame((state) => {
     const group = groupRef.current;
     if (!group) return;
     const motion = motionRef.current;
-    const cam = state.camera.position;
+    const camera = state.camera;
+    const cam = camera.position;
     const half = height / 2;
     group.visible = motion.opacity > 0.001;
     if (!group.visible) return;
+
+    // The logo's rectangle on screen (normalised device coordinates).
+    const lw = motion.logoWidth / 2, lh = motion.logoHeight / 2;
+    const lx = tmp.e.set(lw, lh, 0).project(camera);
+    const logoX = Math.abs(lx.x), logoY = Math.abs(lx.y);
+
     group.children.forEach((child, i) => {
       const card = cards[i];
       const y = wrapY(card.y + motion.rise, height);
       const a = card.angle + motion.spin;
-      child.position.y = y;
+      const x = Math.sin(a) * R, z = Math.cos(a) * R;
+      child.position.set(x, y, z);
       child.rotation.y = a;
       // Fade at the column ends (hides the wrap) and when the camera flies through a card.
       const ends = 1 - smoothstep(0.72, 0.97, Math.abs(y) / half);
-      const dist = Math.hypot(Math.sin(a) * R - cam.x, y - cam.y, Math.cos(a) * R - cam.z);
+      const dist = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
       const near = smoothstep(0.7, 2.2, dist);
-      const o = motion.opacity * ends * near;
+      // Cards passing in front of the logo turn translucent so it stays readable inside the spiral.
+      let ghost = 1;
+      if (z > 0 && z < cam.z) {
+        const c = tmp.c.set(x, y, z).project(camera);
+        const hx = Math.abs(tmp.e.set(x + CARD.width / 2, y + cardH / 2, z).project(camera).x - c.x);
+        const hy = Math.abs(tmp.e.y - c.y);
+        const ox = Math.max(0, Math.min(c.x + hx, logoX) - Math.max(c.x - hx, -logoX)) / (2 * hx);
+        const oy = Math.max(0, Math.min(c.y + hy, logoY) - Math.max(c.y - hy, -logoY)) / (2 * hy);
+        ghost = 1 - 0.72 * smoothstep(0.02, 0.4, ox * oy);
+      }
+      const o = motion.opacity * ends * near * ghost;
       (child as CardMesh).material.uniforms.uOpacity.value = o;
       child.visible = o > 0.002;
     });
