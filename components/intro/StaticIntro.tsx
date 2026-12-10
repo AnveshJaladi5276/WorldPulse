@@ -13,17 +13,17 @@ export function StaticIntro({ reason }: { reason: "reduced-motion" | "no-webgl" 
   useEffect(() => {
     if (open) return;
     const go = () => setOpen(true);
-    // Only scrolling up enters (matches the 3D intro); scrolling down does nothing.
+    // Same direction as the 3D intro: the upward gesture enters, the opposite does nothing.
     let touchY: number | null = null;
     const onWheel = (e: WheelEvent) => {
-      if (e.deltaY < 0) go();
+      if (e.deltaY > 0) go();
     };
     const onTouchStart = (e: TouchEvent) => {
       touchY = e.touches[0]?.clientY ?? null;
     };
     const onTouchMove = (e: TouchEvent) => {
       const y = e.touches[0]?.clientY;
-      if (y != null && touchY != null && y - touchY > 30) go();
+      if (y != null && touchY != null && touchY - y > 30) go();
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof Element && e.target.closest("button, a, input")) return;

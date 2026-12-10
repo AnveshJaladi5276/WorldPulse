@@ -6,7 +6,7 @@ This repository currently contains **Phase A**: the cinematic intro and the logi
 
 ## What you see
 1. An endless spiral of news photos turning around the PULSE logo, drifting on its own.
-2. Scroll **up** (mouse wheel, trackpad, touch swipe, or ↑ / PageUp) — scrolling down does nothing:
+2. Scroll **up** (the upward wheel/trackpad gesture, a finger swipe up, or ↑ / PageUp) — the opposite direction does nothing:
    - the camera flies into the spiral toward the logo; the photos race upward with your scroll and the spiral turns the other way;
    - the logo holds on screen for a stretch of scrolling;
    - the camera dives into the gap between the **L** and the **S**;

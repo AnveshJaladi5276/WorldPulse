@@ -18,7 +18,7 @@ Run `npm run dev`, open http://localhost:3000 (add `?debug` for the stage readou
 | # | Check | Expected |
 |---|---|---|
 | 1 | Load, don't touch | Spiral turns and drifts upward endlessly; no seam at top/bottom; "Scroll up to enter" hint |
-| 2 | Scroll down | Nothing happens |
+| 2 | Scroll the other way (downward gesture) | Nothing happens |
 | 3 | Scroll up a little, stop | Camera moves in, photos move up, spiral turns the other way; after ~0.5 s it drifts slowly back out |
 | 4 | Keep scrolling up | Camera passes inside the spiral; logo holds; then dives into the L–S gap (crosshair stays in the gap); login fades in |
 | 5 | On the login, scroll either way | Login stays (the intro does not reverse) |

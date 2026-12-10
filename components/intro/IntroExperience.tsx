@@ -63,7 +63,8 @@ function CinematicIntro() {
   useEffect(() => {
     const c = controllerRef.current;
     let touchY: number | null = null;
-    // Scrolling UP carries the intro forward into the login; scrolling down does nothing. Once the login is open,
+    // The upward gesture drives the intro (wheel deltaY > 0 or a finger swiping up, as the user
+    // tested on their device); the opposite direction does nothing. Once the login is open,
     // scrolling behaves normally (a tall login can scroll on small screens).
     const passThrough = () => loginOpen;
     const advance = (delta: number) => c.push(delta);
@@ -72,7 +73,7 @@ function CinematicIntro() {
       const delta = (e.deltaY * unit) / (WHEEL_SCREENS * window.innerHeight);
       if (passThrough()) return;
       e.preventDefault();
-      advance(delta);
+      advance(-delta);
     };
     const onTouchStart = (e: TouchEvent) => {
       touchY = e.touches[0]?.clientY ?? null;
@@ -84,7 +85,7 @@ function CinematicIntro() {
       touchY = y;
       if (passThrough()) return;
       e.preventDefault();
-      advance(delta);
+      advance(-delta);
     };
     const onKey = (e: KeyboardEvent) => {
       if (loginOpen) return;
