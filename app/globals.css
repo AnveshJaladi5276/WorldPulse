@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --color-void: #000000;
+  --color-ink: #191b17;
+  --color-cream: #e7e7db;
+  --color-cream-soft: #e4e7dd;
+  --color-mute: #9a9894;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background: var(--color-void);
+  color: var(--color-cream);
+}
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
