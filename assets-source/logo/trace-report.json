@@ -1,0 +1,18 @@
+{
+  "source": "assets-source/logo/pulse-logo-original.webp",
+  "sourceSize": [
+    1672,
+    941
+  ],
+  "artworkBounds": {
+    "x": 407,
+    "y": 128,
+    "w": 867,
+    "h": 648
+  },
+  "iou": 0.98846,
+  "pixelsOnlyInOriginal": 980,
+  "pixelsOnlyInTrace": 830,
+  "artworkPixels": 156076,
+  "pathBytes": 30068
+}
