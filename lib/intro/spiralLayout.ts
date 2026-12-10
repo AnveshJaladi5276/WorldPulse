@@ -1,55 +1,46 @@
 import { seededRandom } from "./random";
 
-export interface SpiralOptions {
-  count: number;
-  /** Helix radius in world units. */
-  radius: number;
-  /** Number of full turns the helix makes. */
+export interface HelixOptions {
+  /** Cards per full turn of the helix. */
+  cardsPerTurn: number;
+  /** Whole number of turns, so the column can wrap top-to-bottom without a seam. */
   turns: number;
-  /** Vertical rise per full turn. */
+  /** Vertical rise per full turn (world units). */
   pitch: number;
-  /** Base card width; height follows the 3:2 photo ratio. */
-  cardWidth: number;
-  /** Starting angle in radians. π puts both ends of the helix behind the centre. */
-  phase?: number;
   seed?: number;
 }
 
-export interface CardTransform {
+export interface HelixCard {
   index: number;
-  position: [number, number, number];
-  /** Euler XYZ in radians. */
-  rotation: [number, number, number];
-  scale: number;
-  /** 0 at the start of the helix, 1 at the end. */
-  t: number;
+  /** Angle around the column axis (radians). */
+  angle: number;
+  /** Height in [-height/2, height/2). */
+  y: number;
 }
 
 /**
- * Places cards along a helix around the Y axis, centred on the origin.
- * Each card is tangent to the circle and faces outward. Small seeded jitter in radius,
- * height, tilt and scale breaks the mechanical look while staying deterministic.
+ * Places cards on a helix around the Y axis, centred on the origin. The column is exactly
+ * `turns × pitch` tall, so moving every card by the same amount and wrapping it back into the
+ * column (see `wrapY`) keeps the helix perfectly continuous: an endless spiral.
  */
-export function spiralLayout(o: SpiralOptions): CardTransform[] {
+export function helixLayout(o: HelixOptions): HelixCard[] {
   const rand = seededRandom(o.seed ?? 7);
-  const j = (amp: number) => (rand() * 2 - 1) * amp;
-  const totalAngle = o.turns * Math.PI * 2;
-  const totalRise = o.turns * o.pitch;
-  const cards: CardTransform[] = [];
-
-  for (let i = 0; i < o.count; i++) {
-    const t = o.count === 1 ? 0 : i / (o.count - 1);
-    const angle = (o.phase ?? 0) + t * totalAngle + j(0.04);
-    const r = o.radius + j(o.radius * 0.05);
-    const y = t * totalRise - totalRise / 2 + j(o.pitch * 0.06);
+  const count = o.cardsPerTurn * o.turns;
+  const height = o.turns * o.pitch;
+  const step = (Math.PI * 2) / o.cardsPerTurn;
+  const cards: HelixCard[] = [];
+  for (let i = 0; i < count; i++) {
     cards.push({
       index: i,
-      position: [Math.sin(angle) * r, y, Math.cos(angle) * r],
-      // Face outward: a plane's normal is +Z, so rotate by the angle around Y.
-      rotation: [j(0.07), angle + j(0.08), j(0.05)],
-      scale: 0.88 + rand() * 0.24,
-      t,
+      angle: i * step + (rand() * 2 - 1) * step * 0.04,
+      y: (i / count) * height - height / 2 + (rand() * 2 - 1) * o.pitch * 0.02,
     });
   }
   return cards;
+}
+
+/** Wraps a height into [-height/2, height/2). */
+export function wrapY(y: number, height: number): number {
+  const half = height / 2;
+  return ((((y + half) % height) + height) % height) - half;
 }

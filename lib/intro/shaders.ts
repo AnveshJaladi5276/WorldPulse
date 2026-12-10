@@ -49,7 +49,7 @@ export const cardFragment = /* glsl */ `
 
     // Recede into darkness with depth.
     float far = clamp((vViewZ - uFog.x) / (uFog.y - uFog.x), 0.0, 1.0);
-    col *= mix(1.0, 0.28, far);
+    col *= mix(1.0, 0.2, far);
 
     gl_FragColor = vec4(col, shape * uOpacity);
     #include <colorspace_fragment>

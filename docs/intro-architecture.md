@@ -38,10 +38,12 @@ The camera aims at the centre of the black channel between the L and the S:
 To move the target, edit `GAP_PX` in `scripts/bake-logo-sdf.mjs` and re-run `npm run assets:logo`.
 A `?debug=gap` crosshair overlay will be added with the WebGL logo (stage 5).
 
-## Scroll & camera (stages 4–5)
-- `hooks/useScrollProgress.ts`: one passive scroll listener writes progress (0–1) into a ref; no React renders while scrolling. Browser scroll-restore and resizes snap instead of easing.
-- `components/intro/SceneDirector.tsx`: inside `useFrame`, damps progress (`1 - exp(-λ·dt)`, λ = 9), calls the pure `timeline(p)` and mutates three.js objects directly. The canvas uses `frameloop="demand"`, so it only renders while something changes.
-- `lib/intro/timeline.ts`: all stage boundaries in one place (opening 0–3%, ascend 3–36%, focus 36–42%, zoom 42–84%, enter 84–92%, login 92–100%). Deterministic, so scrolling up replays it exactly in reverse.
-- 25% milestone: `logoWidthForArea` solves the logo width so its bounding box covers 25% of the viewport at the opening camera distance (capped at 84% of screen width on tall phones).
-- Camera: lives in the logo's frame. Distance falls exponentially from 21.7 units to the distance at which the L–S channel spans ~72% of the screen width (`distanceForSpan`); FOV widens 46° → 52°, roll −0.06 rad, and the aim slides from the logo centre to `LS_GAP_UV`.
-- Logo SDF is two-channel: R = precise distance (spread 24 / 48 texels), G = wide-range distance (spread 96 / 192) used once R saturates, so depth blur stays smooth at large radii. The logo ignores the depth test so rising cards never cover it.
+## Interaction model (current)
+- `lib/intro/introController.ts`: wheel/touch/key input pushes a virtual progress (no page scroll). Visible progress eases toward it; after 0.55 s without input an unfinished scroll relaxes slowly back to 0. Reaching 1 completes the intro and starts a timed sequence.
+- `lib/intro/timeline.ts` → `pose(p, sinceComplete)`: pure mapping to every visual value. Sequence after completion: hold 1.2 s on the logo → 2.6 s dive into the L–S gap → 1.0 s login reveal.
+- `lib/intro/introFit.ts`: per-viewport framing. Opening distance puts the column at ~36% of a landscape screen (78% on phones); the column is a whole number of turns tall so it can wrap seamlessly; at the hold the camera is inside the column (0.75 × radius) and the logo covers 25% of the screen.
+- `components/intro/SpiralGallery.tsx`: curved cards on a helix; each frame applies spin + rise, wraps cards top↔bottom, fades them at the column ends and as the camera flies through them.
+- `components/intro/SceneDirector.tsx`: spiral flow = idle drift × (1 − 5 × scroll velocity), damped — scrolling in reverses the spin/rise, relaxing back swings it forward again. Also drives camera, logo and the login overlay's opacity.
+- Logo SDF is two-channel (precise + wide-range) so the depth blur stays smooth.
+- Auth: `lib/auth/client.ts` (`AuthClient`), `demoClient.ts` (no email, random code shown on screen, 5-minute expiry, 5 attempts), `fastApiClient.ts` (Phase B endpoints, only when `NEXT_PUBLIC_AUTH_API_URL` is set).
+- Debug: `/?debug` shows a crosshair on the L–S target and a stage/progress/flow readout.

@@ -1,32 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { spiralLayout } from "./spiralLayout";
+import { helixLayout, wrapY } from "./spiralLayout";
 
-const opts = { count: 49, radius: 10.6, turns: 2, pitch: 3, cardWidth: 2.45, phase: Math.PI, seed: 11 };
+const opts = { cardsPerTurn: 8, turns: 10, pitch: 1.83, seed: 11 };
+const H = opts.turns * opts.pitch;
 
-describe("spiralLayout", () => {
+describe("helixLayout", () => {
   it("is deterministic for the same seed", () => {
-    expect(spiralLayout(opts)).toEqual(spiralLayout(opts));
+    expect(helixLayout(opts)).toEqual(helixLayout(opts));
   });
 
-  it("places one card per image, rising from bottom to top", () => {
-    const cards = spiralLayout(opts);
-    expect(cards).toHaveLength(49);
-    expect(cards[0].position[1]).toBeLessThan(cards[48].position[1]);
-    expect(cards[0].t).toBe(0);
-    expect(cards[48].t).toBe(1);
-  });
-
-  it("keeps every card near the helix radius", () => {
-    for (const c of spiralLayout(opts)) {
-      const r = Math.hypot(c.position[0], c.position[2]);
-      expect(r).toBeGreaterThan(opts.radius * 0.94);
-      expect(r).toBeLessThan(opts.radius * 1.06);
+  it("fills whole turns, rising through the column", () => {
+    const cards = helixLayout(opts);
+    expect(cards).toHaveLength(80);
+    for (const c of cards) {
+      expect(c.y).toBeGreaterThanOrEqual(-H / 2 - 0.1);
+      expect(c.y).toBeLessThan(H / 2);
     }
+    expect(cards[0].y).toBeLessThan(cards[79].y);
   });
 
-  it("with phase π, both ends of the helix sit behind the centre (negative z)", () => {
-    const cards = spiralLayout(opts);
-    expect(cards[0].position[2]).toBeLessThan(0);
-    expect(cards[48].position[2]).toBeLessThan(0);
+  it("repeats every turn: one turn later is one pitch higher at the same angle", () => {
+    const cards = helixLayout(opts);
+    const a = cards[3], b = cards[3 + opts.cardsPerTurn];
+    expect(b.y - a.y).toBeCloseTo(opts.pitch, 1);
+    const da = (b.angle - a.angle) % (Math.PI * 2);
+    expect(Math.min(Math.abs(da), Math.PI * 2 - Math.abs(da))).toBeLessThan(0.1);
+  });
+});
+
+describe("wrapY", () => {
+  it("keeps values inside the column and is periodic", () => {
+    expect(wrapY(0, H)).toBeCloseTo(0);
+    expect(wrapY(H / 2 + 0.5, H)).toBeCloseTo(-H / 2 + 0.5);
+    expect(wrapY(-H / 2 - 0.5, H)).toBeCloseTo(H / 2 - 0.5);
+    expect(wrapY(1.2 + 3 * H, H)).toBeCloseTo(1.2);
+  });
+
+  it("wrapping is seamless because the column holds whole turns", () => {
+    // A card leaving the top re-enters at the bottom exactly where the helix continues.
+    const cards = helixLayout({ ...opts, seed: 1 });
+    const top = cards[cards.length - 1];
+    const nextAfterTop = top.y + opts.pitch / opts.cardsPerTurn;
+    expect(wrapY(nextAfterTop, H)).toBeCloseTo(cards[0].y, 0);
   });
 });

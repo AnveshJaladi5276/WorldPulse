@@ -1,68 +1,59 @@
-import { clamp01, easeInCubic, easeInOutCubic, easeInOutSine, easeOutCubic, range } from "./easing";
+import { clamp01, easeInOutCubic, easeInOutSine, easeOutCubic, range } from "./easing";
 
-/**
- * The whole intro as one pure function of scroll progress (0 → 1).
- * Every visual quantity is derived here, so scrolling is deterministic and exactly reversible.
- *
- *   opening ─ ascend ─ logo focus ─ cinematic zoom ─ enter gap ─ login
- */
-export const STAGES = {
-  opening: [0, 0.03],
-  ascend: [0.03, 0.36], //   gallery rises out of frame, logo grows
-  focus: [0.36, 0.42], //    gallery gone, logo at ~25% of the screen (milestone)
-  zoom: [0.42, 0.84], //     camera travels toward the logo and aims at the L–S gap
-  enter: [0.84, 0.92], //    final approach into the gap, depth blur
-  login: [0.92, 1], //       login revealed inside the gap
+/** Seconds of the automatic sequence that plays once the scroll is complete. */
+export const SEQ = {
+  /** The logo stays on screen for a moment. */
+  hold: 1.2,
+  /** Camera dives into the L–S gap. */
+  dive: 2.6,
+  /** Login fades up out of the black. */
+  reveal: 1.0,
 } as const;
+export const SEQ_TOTAL = SEQ.hold + SEQ.dive + SEQ.reveal;
 
-export type StageName = keyof typeof STAGES;
+export type Stage = "idle" | "approach" | "hold" | "dive" | "login";
 
-export interface TimelineState {
-  stage: StageName;
-  /** Gallery rise, 0 (in place) → 1 (fully above the frame). */
-  galleryLift: number;
-  /** Extra rotation of the spiral around its axis while it rises (radians). */
-  galleryTurn: number;
-  /** Gallery card opacity (guarantees the gallery is gone at the milestone). */
-  galleryOpacity: number;
-  /** Logo growth, 0 (opening size) → 1 (milestone: ~25% of screen area). */
-  logoGrow: number;
-  /** Camera dolly progress, 0 (opening position) → 1 (inside the gap). */
+export interface Pose {
+  stage: Stage;
+  /** 0 = outside the spiral, 1 = inside it, close to the logo. Follows the scroll. */
+  approach: number;
+  /** 0 → 1 camera travel from the logo into the L–S gap. */
   zoom: number;
-  /** How far the camera's aim has moved from the logo centre to the L–S gap, 0 → 1. */
+  /** 0 = aim at logo centre, 1 = aim at the L–S gap. */
   gapAim: number;
-  /** Depth-of-field softness on the logo, 0 → 1. */
+  /** Depth-of-field softness on the logo strokes. */
   blur: number;
-  /** Logo brightness multiplier (dims behind the login form). */
+  galleryOpacity: number;
   logoOpacity: number;
-  /** Login reveal, 0 → 1. */
+  /** Login reveal. */
   login: number;
 }
 
-export function stageAt(p: number): StageName {
-  const x = clamp01(p);
-  for (const name of Object.keys(STAGES) as StageName[]) {
-    if (x < STAGES[name][1]) return name;
-  }
-  return "login";
-}
+/**
+ * Pure mapping from (scroll progress, seconds since completion) to every visual value.
+ * `sinceComplete < 0` means the scroll has not been completed yet.
+ */
+export function pose(p: number, sinceComplete: number): Pose {
+  const done = sinceComplete >= 0;
+  const t = done ? sinceComplete : 0;
+  const approach = done ? 1 : easeInOutSine(clamp01(p));
+  const zoom = easeInOutSine(range(t, SEQ.hold, SEQ.hold + SEQ.dive));
+  const login = done ? easeInOutSine(range(t, SEQ.hold + SEQ.dive - 0.25, SEQ_TOTAL)) : 0;
 
-export function timeline(progress: number): TimelineState {
-  const p = clamp01(progress);
-  const ascend = range(p, ...STAGES.ascend);
-  const zoomT = range(p, STAGES.zoom[0], STAGES.enter[1]);
-  const login = easeInOutSine(range(p, STAGES.login[0], 0.98));
+  let stage: Stage;
+  if (!done) stage = p < 0.002 ? "idle" : "approach";
+  else if (t < SEQ.hold) stage = "hold";
+  else if (t < SEQ.hold + SEQ.dive) stage = "dive";
+  else stage = "login";
 
   return {
-    stage: stageAt(p),
-    galleryLift: easeInCubic(ascend) * 0.85 + ascend * 0.15,
-    galleryTurn: easeInOutSine(ascend) * 0.9,
-    galleryOpacity: 1 - range(ascend, 0.82, 1),
-    logoGrow: easeInOutCubic(ascend),
-    zoom: easeInOutSine(zoomT),
-    gapAim: easeInOutCubic(clamp01(zoomT / 0.7)),
-    blur: easeOutCubic(range(p, 0.8, STAGES.login[0] + 0.03)),
-    logoOpacity: 1 - 0.55 * login,
+    stage,
+    approach,
+    zoom,
+    gapAim: easeInOutCubic(clamp01(zoom / 0.7)),
+    blur: easeOutCubic(range(t, SEQ.hold + SEQ.dive * 0.7, SEQ.hold + SEQ.dive + SEQ.reveal * 0.4)),
+    galleryOpacity: done ? 1 - easeInOutSine(range(t, SEQ.hold * 0.6, SEQ.hold + SEQ.dive * 0.45)) : 1,
+    logoOpacity: 1 - 0.78 * login,
     login,
   };
 }

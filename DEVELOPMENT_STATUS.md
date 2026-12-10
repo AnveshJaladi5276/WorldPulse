@@ -9,11 +9,11 @@ _Last updated: 2026-12-10_
 | 1 | Scaffold Next.js + TypeScript + Tailwind | Done — build & lint pass |
 | 2 | Logo vector trace + fidelity check | Done — trace approved by user (98.8% pixel overlap) |
 | 2b | Logo SDF textures + L–S gap target | Done — verified crisp at ~30× magnification (offline shader emulation) |
-| 3 | Spiral gallery with 49 approved news photos | Done — static composition matches storyboard panel 01; layout unit-tested |
-| 4 | Scroll timeline: ascend, exit, 25% logo milestone | Done — 800vh scroll track, damped and reversible; timeline + 25% solver unit-tested; checked down and up in browser at 1440×900 and 375×812 |
-| 5 | Cinematic zoom + L–S gap targeting | Done — perspective camera dolly + FOV widen + slight roll, aim slides onto the L–S gap, depth blur on strokes; `?debug` shows a crosshair on the target and a stage readout |
-| 6 | Login overlay + OTP demo states | Pending |
-| 7 | Responsive tiers, reduced motion, skip link | Pending |
+| 3 | Spiral gallery with 49 approved news photos | Reworked — endless vertical column of curved cards (reference style), spins and drifts upward on its own, wraps seamlessly top/bottom |
+| 4 | Scroll interaction | Done — wheel/touch/keys drive a virtual progress: camera flies into the spiral while it spins the opposite way; stopping early relaxes back slowly. Controller unit-tested; checked in browser |
+| 5 | Hold on logo + dive into L–S gap | Done — after a full scroll: logo holds ~1.2 s inside the spiral (25% of screen), then camera dives into the L–S gap with depth blur |
+| 6 | Login + OTP demo states | Done — email → sending → code → verifying → success/error, labelled "Demo mode — no email is sent", random per-request demo code shown on screen; `AuthClient` interface with `DemoAuthClient` and `FastApiAuthClient` (used when `NEXT_PUBLIC_AUTH_API_URL` is set) |
+| 7 | Responsive tiers, reduced motion, skip link | Partly — phone/desktop framing, Skip intro link, reduced motion stops the idle drift and replaces the dive with a fade; static no-WebGL fallback still pending |
 | 8 | Testing pass + documentation | Pending |
 
 ## Pending decisions / inputs
@@ -23,6 +23,6 @@ _Last updated: 2026-12-10_
 - `http://localhost:3000/?debug` — red crosshair on the L–S gap target and a stage/progress readout (top left).
 
 ## Known limitations
+- The intro no longer scrolls the page; it reads wheel/touch/arrow keys. The login is an overlay on the same page (no separate /login route yet).
 - Faint ripple along logo edges at extreme magnification, from 8-bit SDF precision. Hidden by depth blur in the final zoom stage.
 - The SDF textures now carry two channels (precise + wide-range) so large blur stays smooth; `pulse-sdf.png` is ~1.1 MB.
-- Login UI does not exist yet: at the end of the scroll the screen is the black L–S gap with blurred strokes, ready for stage 6.
