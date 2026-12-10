@@ -14,8 +14,8 @@ export const CONTROL = {
  * Turns raw scroll/touch/key input into one smoothed progress value. No DOM or three.js here,
  * so it is unit-tested directly.
  *
- * - Scrolling in either direction moves forward: `target` grows by the scroll amount and the
- *   visible `p` eases toward it. The direction is kept separately (`scrollRate`) so the spiral
+ * - Only scrolling UP moves forward (scrolling down is ignored): `target` grows by the scroll
+ *   amount and the visible `p` eases toward it. The signed amount is kept (`scrollRate`) so the spiral
  *   can move with the scroll.
  * - If input stops before the end, `target` slowly relaxes back to 0 (the camera pulls out).
  * - Reaching the end completes the intro (login open); further scrolling is ignored.
@@ -33,8 +33,9 @@ export class IntroController {
 
   /** Scroll input in progress units; the sign is the scroll direction (+ down, − up). */
   push(delta: number) {
-    if (!Number.isFinite(delta) || delta === 0 || this.complete) return;
-    this.target = clamp01(this.target + Math.abs(delta));
+    // Scrolling down (delta > 0) does nothing.
+    if (!Number.isFinite(delta) || delta >= 0 || this.complete) return;
+    this.target = clamp01(this.target - delta);
     this.pendingScroll += delta;
     this.sinceInput = 0;
   }

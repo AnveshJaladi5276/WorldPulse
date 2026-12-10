@@ -13,19 +13,33 @@ export function StaticIntro({ reason }: { reason: "reduced-motion" | "no-webgl" 
   useEffect(() => {
     if (open) return;
     const go = () => setOpen(true);
+    // Only scrolling up enters (matches the 3D intro); scrolling down does nothing.
+    let touchY: number | null = null;
+    const onWheel = (e: WheelEvent) => {
+      if (e.deltaY < 0) go();
+    };
+    const onTouchStart = (e: TouchEvent) => {
+      touchY = e.touches[0]?.clientY ?? null;
+    };
+    const onTouchMove = (e: TouchEvent) => {
+      const y = e.touches[0]?.clientY;
+      if (y != null && touchY != null && y - touchY > 30) go();
+    };
     const onKey = (e: KeyboardEvent) => {
-      if ((e.target as HTMLElement | null)?.closest("button, a, input")) return;
-      if (["ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) {
+      if (e.target instanceof Element && e.target.closest("button, a, input")) return;
+      if (["ArrowUp", "PageUp", "Enter"].includes(e.key)) {
         e.preventDefault();
         go();
       }
     };
-    window.addEventListener("wheel", go, { passive: true });
-    window.addEventListener("touchmove", go, { passive: true });
+    window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
     window.addEventListener("keydown", onKey);
     return () => {
-      window.removeEventListener("wheel", go);
-      window.removeEventListener("touchmove", go);
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
       window.removeEventListener("keydown", onKey);
     };
   }, [open]);

@@ -96,7 +96,7 @@ describe("IntroController", () => {
 
   it("eases toward the scrolled amount", () => {
     const c = new IntroController();
-    c.push(0.4);
+    c.push(-0.4);
     run(c, 0.3);
     expect(c.p).toBeGreaterThan(0.2);
     expect(c.velocity).toBeGreaterThan(0);
@@ -104,7 +104,7 @@ describe("IntroController", () => {
 
   it("an unfinished scroll relaxes slowly back to the start", () => {
     const c = new IntroController();
-    c.push(0.5);
+    c.push(-0.5);
     run(c, CONTROL.idleDelay * 0.9);
     const held = c.p;
     expect(held).toBeGreaterThan(0.4);
@@ -118,7 +118,7 @@ describe("IntroController", () => {
 
   it("completes at the end; further scrolling either way stays on the login", () => {
     const c = new IntroController();
-    c.push(1.2);
+    c.push(-1.2);
     run(c, 3);
     expect(c.complete).toBe(true);
     expect(c.p).toBe(1);
@@ -129,7 +129,7 @@ describe("IntroController", () => {
     expect(c.p).toBe(1);
   });
 
-  it("scrolling up also moves forward, and the scroll direction is tracked", () => {
+  it("scrolling down does nothing; scrolling up moves forward with its direction tracked", () => {
     const down = new IntroController();
     const up = new IntroController();
     for (let i = 0; i < 10; i++) {
@@ -138,14 +138,14 @@ describe("IntroController", () => {
       down.update(1 / 60);
       up.update(1 / 60);
     }
-    expect(up.target).toBeCloseTo(down.target, 10);
-    expect(up.p).toBeCloseTo(down.p, 10);
+    expect(down.target).toBe(0);
+    expect(down.p).toBe(0);
+    expect(down.scrollRate).toBe(0);
     expect(up.p).toBeGreaterThan(0);
-    expect(down.scrollRate).toBeGreaterThan(0);
     expect(up.scrollRate).toBeLessThan(0);
   });
 
-  it("scrolling up all the way also completes the intro", () => {
+  it("scrolling up all the way completes the intro", () => {
     const c = new IntroController();
     c.push(-1.2);
     run(c, 3);

@@ -63,7 +63,7 @@ function CinematicIntro() {
   useEffect(() => {
     const c = controllerRef.current;
     let touchY: number | null = null;
-    // Scrolling either way carries the intro forward into the login. Once the login is open,
+    // Scrolling UP carries the intro forward into the login; scrolling down does nothing. Once the login is open,
     // scrolling behaves normally (a tall login can scroll on small screens).
     const passThrough = () => loginOpen;
     const advance = (delta: number) => c.push(delta);
@@ -88,9 +88,8 @@ function CinematicIntro() {
     };
     const onKey = (e: KeyboardEvent) => {
       if (loginOpen) return;
-      if ((e.target as HTMLElement | null)?.closest("button, a, input")) return;
-      if (["ArrowDown", "PageDown", " "].includes(e.key)) c.push(KEY_STEP);
-      else if (["ArrowUp", "PageUp"].includes(e.key)) c.push(-KEY_STEP);
+      if (e.target instanceof Element && e.target.closest("button, a, input")) return;
+      if (["ArrowUp", "PageUp"].includes(e.key)) c.push(-KEY_STEP);
       else return;
       e.preventDefault();
     };
@@ -136,7 +135,7 @@ function CinematicIntro() {
         className="pointer-events-none fixed inset-x-0 bottom-8 flex flex-col items-center gap-2 text-xs tracking-[0.3em] text-cream/70 uppercase"
         aria-hidden
       >
-        <span>Scroll to enter</span>
+        <span>Scroll up to enter</span>
         <span className="block h-8 w-px animate-pulse bg-cream/50" />
       </div>
 
