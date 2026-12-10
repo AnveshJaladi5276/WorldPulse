@@ -75,7 +75,7 @@ export function SceneDirector({
     // so it accelerates and settles smoothly.
     const clampFlow = (x: number) => Math.max(-MAX_FLOW, Math.min(MAX_FLOW, x));
     const calm = 1 - 0.65 * t.zoom;
-    s.riseFlow = damp(s.riseFlow, clampFlow(1 - SCROLL_RISE * c.velocity) * calm, 4, dt);
+    s.riseFlow = damp(s.riseFlow, clampFlow(1 - SCROLL_RISE * c.scrollRate) * calm, 4, dt);
     s.spinFlow = damp(s.spinFlow, clampFlow(1 - SCROLL_SPIN * c.velocity) * calm, 4, dt);
     const motion = motionRef.current;
     const k = reducedMotion ? 0 : 1;

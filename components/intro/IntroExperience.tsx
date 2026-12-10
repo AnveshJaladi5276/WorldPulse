@@ -62,21 +62,17 @@ function CinematicIntro() {
 
   useEffect(() => {
     const c = controllerRef.current;
-    const layer = loginLayerRef.current;
     let touchY: number | null = null;
-    // On the login page, forward scrolling (and scrolling inside a tall login on small screens)
-    // behaves normally; scrolling back up from the top reverses out of the login.
-    const passThrough = (delta: number) => loginOpen && (delta > 0 || (layer?.scrollTop ?? 0) > 0);
-    const goBack = (delta: number) => {
-      c.push(delta);
-      if (loginOpen && delta < 0) setLoginOpen(false);
-    };
+    // Scrolling either way carries the intro forward into the login. Once the login is open,
+    // scrolling behaves normally (a tall login can scroll on small screens).
+    const passThrough = () => loginOpen;
+    const advance = (delta: number) => c.push(delta);
     const onWheel = (e: WheelEvent) => {
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
       const delta = (e.deltaY * unit) / (WHEEL_SCREENS * window.innerHeight);
-      if (passThrough(delta)) return;
+      if (passThrough()) return;
       e.preventDefault();
-      goBack(delta);
+      advance(delta);
     };
     const onTouchStart = (e: TouchEvent) => {
       touchY = e.touches[0]?.clientY ?? null;
@@ -86,9 +82,9 @@ function CinematicIntro() {
       if (y == null || touchY == null) return;
       const delta = (touchY - y) / (TOUCH_SCREENS * window.innerHeight);
       touchY = y;
-      if (passThrough(delta)) return;
+      if (passThrough()) return;
       e.preventDefault();
-      goBack(delta);
+      advance(delta);
     };
     const onKey = (e: KeyboardEvent) => {
       if (loginOpen) return;

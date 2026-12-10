@@ -7,11 +7,11 @@ This repository currently contains **Phase A**: the cinematic intro and the logi
 ## What you see
 1. An endless spiral of news photos turning around the PULSE logo, drifting on its own.
 2. Scroll (mouse wheel, trackpad, touch swipe, or ↓ / PageDown / Space):
-   - the camera flies into the spiral toward the logo; the photos move with your scroll (down → down, up → up) and the spiral turns the other way;
+   - the camera flies into the spiral toward the logo — scrolling down or up both move forward; the photos move with your scroll (down → down, up → up) and the spiral turns the other way;
    - the logo holds on screen for a stretch of scrolling;
    - the camera dives into the gap between the **L** and the **S**;
    - the login appears out of that black.
-3. Stop part-way and it slowly drifts back to the start. Scroll up to reverse at any point, including back out of the login.
+3. Scrolling up works the same way: the photos move up while the camera flies in to the logo and on into the login. Stop part-way and it slowly drifts back to the start. "Replay intro" on the login starts over.
 4. Login: email → one-time code. **Demo mode** — no email is sent; the code is shown on screen.
 
 Visitors who prefer reduced motion, or whose browser has no WebGL, get a calm static version: the logo on black, then a fade to the same login.

@@ -116,18 +116,40 @@ describe("IntroController", () => {
     expect(c.complete).toBe(false);
   });
 
-  it("completes at the end; scrolling back un-completes it", () => {
+  it("completes at the end; further scrolling either way stays on the login", () => {
     const c = new IntroController();
     c.push(1.2);
     run(c, 3);
     expect(c.complete).toBe(true);
     expect(c.p).toBe(1);
-    c.push(0.5); // forward input on the login does nothing
+    c.push(0.5);
+    c.push(-0.5);
+    run(c, 3);
     expect(c.complete).toBe(true);
-    c.push(-0.1);
-    expect(c.complete).toBe(false);
-    run(c, 0.3);
-    expect(c.p).toBeLessThan(1);
+    expect(c.p).toBe(1);
+  });
+
+  it("scrolling up also moves forward, and the scroll direction is tracked", () => {
+    const down = new IntroController();
+    const up = new IntroController();
+    for (let i = 0; i < 10; i++) {
+      down.push(0.02);
+      up.push(-0.02);
+      down.update(1 / 60);
+      up.update(1 / 60);
+    }
+    expect(up.target).toBeCloseTo(down.target, 10);
+    expect(up.p).toBeCloseTo(down.p, 10);
+    expect(up.p).toBeGreaterThan(0);
+    expect(down.scrollRate).toBeGreaterThan(0);
+    expect(up.scrollRate).toBeLessThan(0);
+  });
+
+  it("scrolling up all the way also completes the intro", () => {
+    const c = new IntroController();
+    c.push(-1.2);
+    run(c, 3);
+    expect(c.complete).toBe(true);
   });
 
   it("skip goes straight to the login and reset returns to the spiral", () => {

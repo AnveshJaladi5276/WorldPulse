@@ -14,23 +14,28 @@ export const CONTROL = {
  * Turns raw scroll/touch/key input into one smoothed progress value. No DOM or three.js here,
  * so it is unit-tested directly.
  *
- * - Input pushes `target`; the visible `p` eases toward it.
+ * - Scrolling in either direction moves forward: `target` grows by the scroll amount and the
+ *   visible `p` eases toward it. The direction is kept separately (`scrollRate`) so the spiral
+ *   can move with the scroll.
  * - If input stops before the end, `target` slowly relaxes back to 0 (the camera pulls out).
- * - Reaching the end completes the intro (login open). Scrolling back un-completes it.
+ * - Reaching the end completes the intro (login open); further scrolling is ignored.
  */
 export class IntroController {
   target = 0;
   p = 0;
-  /** Smoothed rate of change of `p` per second: >0 while scrolling in, <0 while going back. */
+  /** Smoothed rate of change of `p` per second: >0 while scrolling in, <0 while relaxing back. */
   velocity = 0;
+  /** Smoothed signed scroll input per second: >0 scrolling down, <0 scrolling up. */
+  scrollRate = 0;
   complete = false;
   private sinceInput = Infinity;
+  private pendingScroll = 0;
 
+  /** Scroll input in progress units; the sign is the scroll direction (+ down, − up). */
   push(delta: number) {
-    if (!Number.isFinite(delta) || delta === 0) return;
-    if (this.complete && delta > 0) return;
-    this.complete = false;
-    this.target = clamp01(this.target + delta);
+    if (!Number.isFinite(delta) || delta === 0 || this.complete) return;
+    this.target = clamp01(this.target + Math.abs(delta));
+    this.pendingScroll += delta;
     this.sinceInput = 0;
   }
 
@@ -53,6 +58,8 @@ export class IntroController {
     this.p = damp(this.p, this.target, CONTROL.follow, dt);
     if (Math.abs(this.p - this.target) < 1e-5) this.p = this.target;
     this.velocity = damp(this.velocity, (this.p - prev) / dt, 8, dt);
+    this.scrollRate = damp(this.scrollRate, this.pendingScroll / dt, 8, dt);
+    this.pendingScroll = 0;
   }
 
   /** Jump straight to the login (skip link). */
@@ -60,6 +67,7 @@ export class IntroController {
     this.complete = true;
     this.p = this.target = 1;
     this.velocity = 0;
+    this.scrollRate = 0;
   }
 
   /** Back to the opening spiral (replay). */
@@ -67,6 +75,8 @@ export class IntroController {
     this.complete = false;
     this.p = this.target = 0;
     this.velocity = 0;
+    this.scrollRate = 0;
+    this.pendingScroll = 0;
     this.sinceInput = Infinity;
   }
 }
