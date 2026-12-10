@@ -4,6 +4,8 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IntroController } from "@/lib/intro/introController";
 import { LoginScreen } from "@/components/auth/LoginScreen";
+import { StaticIntro } from "./StaticIntro";
+import { hasWebGL } from "@/lib/intro/webgl";
 
 // WebGL only runs in the browser, so the canvas is excluded from the server render.
 const IntroCanvas = dynamic(() => import("./IntroCanvas"), { ssr: false });
@@ -15,6 +17,8 @@ const KEY_STEP = 0.06;
 
 const noop = () => () => {};
 const readDebug = () => new URLSearchParams(window.location.search).has("debug");
+/** `?static` forces the fallback, for testing it on any device. */
+const readForceStatic = () => new URLSearchParams(window.location.search).has("static");
 const RM = "(prefers-reduced-motion: reduce)";
 const subscribeRM = (cb: () => void) => {
   const mq = window.matchMedia(RM);
@@ -23,18 +27,31 @@ const subscribeRM = (cb: () => void) => {
 };
 
 /**
+ * Picks the experience: the cinematic 3D intro, or a calm static fallback when the visitor
+ * prefers reduced motion or the browser has no WebGL.
+ */
+export function IntroExperience() {
+  const reducedMotion = useSyncExternalStore(subscribeRM, () => window.matchMedia(RM).matches, () => false);
+  const webgl = useSyncExternalStore(noop, hasWebGL, () => true);
+  const forced = useSyncExternalStore(noop, readForceStatic, () => false);
+  if (forced) return <StaticIntro reason="forced" />;
+  if (!webgl) return <StaticIntro reason="no-webgl" />;
+  if (reducedMotion) return <StaticIntro reason="reduced-motion" />;
+  return <CinematicIntro />;
+}
+
+/**
  * The opening experience. Scrolling (wheel, touch or keys) drives a virtual progress instead of
  * moving the page: scroll in and the camera flies into the spiral; stop early and it drifts
  * back; finish and it holds on the logo, dives into the L–S gap and opens the login.
  */
-export function IntroExperience() {
+function CinematicIntro() {
   const controllerRef = useRef(new IntroController());
   const loginLayerRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
   const readoutRef = useRef<HTMLDivElement>(null);
   const [loginOpen, setLoginOpen] = useState(false);
   const debug = useSyncExternalStore(noop, readDebug, () => false);
-  const reducedMotion = useSyncExternalStore(subscribeRM, () => window.matchMedia(RM).matches, () => false);
 
   const onLoginShown = useCallback(() => setLoginOpen(true), []);
   const replay = useCallback(() => {
@@ -114,7 +131,7 @@ export function IntroExperience() {
         readoutRef={readoutRef}
         onLoginShown={onLoginShown}
         paused={loginOpen}
-        reducedMotion={reducedMotion}
+        reducedMotion={false}
         debug={debug}
       />
 
