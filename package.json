@@ -10,7 +10,7 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "assets:logo": "node scripts/trace-logo.mjs"
+    "assets:logo": "node scripts/trace-logo.mjs && node scripts/bake-logo-sdf.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",
