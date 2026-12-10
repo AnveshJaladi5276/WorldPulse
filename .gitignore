@@ -19,3 +19,6 @@ Thumbs.db
 
 # local scratch output
 tmp/
+
+# local review pages (hotlinked thumbnails)
+public/_review/
