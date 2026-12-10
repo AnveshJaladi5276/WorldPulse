@@ -18,5 +18,11 @@ export const GAP_TILE_UV: [number, number, number, number] = [
   1 - meta.gapTile.uvRect[1],
 ];
 
+/**
+ * Width of the black L–S channel at the target, as a fraction of the logo width
+ * (~110 px of the 875 px artwork box, measured at y = 430 on the original).
+ */
+export const GAP_WIDTH_U = 0.1257;
+
 /** Warm white used for the logo artwork. */
 export const LOGO_COLOR = "#EEECE2";

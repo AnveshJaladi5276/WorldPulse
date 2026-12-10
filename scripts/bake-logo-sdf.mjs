@@ -5,7 +5,8 @@
 // Two textures:
 //   pulse-sdf.png      whole logo, used at normal distances
 //   pulse-sdf-gap.png  high-detail tile around the L–S gap, used as the camera dives in
-// Encoding: 8-bit grey, 128 = edge, >128 inside artwork, value = 128 + d/spread*127 (d in texels).
+// Encoding: 8-bit RGB. R = precise distance (small spread), G = long-range distance (wide spread)
+// for large depth blur. Each: 128 = edge, >128 inside artwork, value = 128 + d/spread*127 (d in texels).
 import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -55,7 +56,7 @@ function edt(grid, w, h) {
   return grid;
 }
 
-async function bake({ svg, vb, region, outW, outH, spread, file }) {
+async function bake({ svg, vb, region, outW, outH, spread, spreadWide, file }) {
   // region: [x, y, w, h] in viewBox units
   const W = outW * SUPERSAMPLE, H = outH * SUPERSAMPLE;
   const d = svg.match(/ d="([^"]+)"/)[1];
@@ -72,7 +73,7 @@ async function bake({ svg, vb, region, outW, outH, spread, file }) {
   }
   edt(outside, W, H); // distance to nearest "on" pixel, for off pixels
   edt(inside, W, H);  // distance to nearest "off" pixel, for on pixels
-  const out = Buffer.alloc(outW * outH);
+  const out = Buffer.alloc(outW * outH * 3);
   for (let y = 0; y < outH; y++) for (let x = 0; x < outW; x++) {
     let sum = 0;
     for (let sy = 0; sy < SUPERSAMPLE; sy++) for (let sx = 0; sx < SUPERSAMPLE; sx++) {
@@ -81,13 +82,15 @@ async function bake({ svg, vb, region, outW, outH, spread, file }) {
       sum += inside[i] > 0 ? inside[i] - 0.5 : -(outside[i] - 0.5);
     }
     const dTex = sum / (SUPERSAMPLE * SUPERSAMPLE) / SUPERSAMPLE; // in output texels
-    out[y * outW + x] = Math.max(0, Math.min(255, Math.round(128 + (dTex / spread) * 127)));
+    const enc = (sp) => Math.max(0, Math.min(255, Math.round(128 + (dTex / sp) * 127)));
+    const o = (y * outW + x) * 3;
+    out[o] = enc(spread);
+    out[o + 1] = enc(spreadWide);
   }
-  await sharp(out, { raw: { width: outW, height: outH, channels: 1 } })
-    .toColourspace("b-w") // keep it single-channel greyscale
+  await sharp(out, { raw: { width: outW, height: outH, channels: 3 } })
     .png({ compressionLevel: 9 })
     .toFile(path.join(OUT_DIR, file));
-  return { file, width: outW, height: outH, spread };
+  return { file, width: outW, height: outH, spread, spreadWide };
 }
 
 async function main() {
@@ -97,9 +100,9 @@ async function main() {
   const [vx, vy, vw, vh] = vb;
   const toUv = (px, py) => ({ u: (px * U - vx) / vw, v: (py * U - vy) / vh }); // v measured from top
 
-  const full = await bake({ svg, vb, region: vb, outW: 2048, outH: Math.round(2048 * vh / vw), spread: 24, file: "pulse-sdf.png" });
+  const full = await bake({ svg, vb, region: vb, outW: 2048, outH: Math.round(2048 * vh / vw), spread: 24, spreadWide: 96, file: "pulse-sdf.png" });
   const tileRegion = [TILE_PX.x * U, TILE_PX.y * U, TILE_PX.w * U, TILE_PX.h * U];
-  const tile = await bake({ svg, vb, region: tileRegion, outW: 1024, outH: 1024, spread: 48, file: "pulse-sdf-gap.png" });
+  const tile = await bake({ svg, vb, region: tileRegion, outW: 1024, outH: 1024, spread: 48, spreadWide: 192, file: "pulse-sdf-gap.png" });
 
   const t0 = toUv(TILE_PX.x, TILE_PX.y), t1 = toUv(TILE_PX.x + TILE_PX.w, TILE_PX.y + TILE_PX.h);
   const meta = {

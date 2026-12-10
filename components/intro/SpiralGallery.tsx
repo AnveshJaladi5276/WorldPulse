@@ -22,6 +22,7 @@ interface SpiralGalleryProps {
  */
 export function SpiralGallery({ tier, layout, count, fog, ref }: SpiralGalleryProps) {
   const gl = useThree((s) => s.gl);
+  const invalidate = useThree((s) => s.invalidate);
   const images = useMemo(() => pickImages(count), [count]);
   const cards = useMemo(() => spiralLayout({ ...layout, count: images.length }), [layout, images.length]);
   const geometry = useMemo(() => new THREE.PlaneGeometry(layout.cardWidth, layout.cardWidth / 1.5), [layout.cardWidth]);
@@ -43,13 +44,14 @@ export function SpiralGallery({ tier, layout, count, fog, ref }: SpiralGalleryPr
           next[i] = tex;
           return next;
         });
+        invalidate(); // the canvas renders on demand
       });
     });
     return () => {
       cancelled = true;
       loaded.forEach((t) => t.dispose());
     };
-  }, [images, tier, gl]);
+  }, [images, tier, gl, invalidate]);
 
   useEffect(() => () => geometry.dispose(), [geometry]);
 

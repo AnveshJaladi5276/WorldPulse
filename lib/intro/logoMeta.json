@@ -5,13 +5,15 @@
     "file": "pulse-sdf.png",
     "width": 2048,
     "height": 1535,
-    "spread": 24
+    "spread": 24,
+    "spreadWide": 96
   },
   "gapTile": {
     "file": "pulse-sdf-gap.png",
     "width": 1024,
     "height": 1024,
     "spread": 48,
+    "spreadWide": 192,
     "uvRect": [
       0.5108571428571429,
       0.32164634146341464,

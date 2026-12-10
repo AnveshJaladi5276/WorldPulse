@@ -13,14 +13,17 @@ import {
   logoMeta,
 } from "@/lib/intro/logoConfig";
 
+export type LogoMesh = THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
+
 interface PulseLogoProps {
-  /** Logo width in world units; height follows the artwork's aspect ratio. */
-  width: number;
-  ref?: React.Ref<THREE.Mesh>;
+  ref?: React.Ref<LogoMesh>;
 }
 
-/** The supplied PULSE artwork, rendered from its SDF so it is crisp at any distance. */
-export function PulseLogo({ width, ref }: PulseLogoProps) {
+/**
+ * The supplied PULSE artwork, rendered from its SDF so it is crisp at any distance.
+ * The plane is 1 world unit wide; the parent group scales it.
+ */
+export function PulseLogo({ ref }: PulseLogoProps) {
   const [sdf, sdfGap] = useLoader(THREE.TextureLoader, [LOGO_SDF_URL, LOGO_SDF_GAP_URL]);
 
   const material = useMemo(() => {
@@ -34,12 +37,15 @@ export function PulseLogo({ width, ref }: PulseLogoProps) {
       fragmentShader: logoFragment,
       transparent: true,
       depthWrite: false,
+      // The logo stays above the gallery at all times: it is the independent centrepiece, and
+      // rising cards must never cover it.
+      depthTest: false,
       uniforms: {
         uSdf: { value: sdf },
         uSdfGap: { value: sdfGap },
         uGapRect: { value: new THREE.Vector4(...GAP_TILE_UV) },
-        uSpread: { value: logoMeta.full.spread },
-        uSpreadGap: { value: logoMeta.gapTile.spread },
+        uSpread: { value: new THREE.Vector2(logoMeta.full.spread, logoMeta.full.spreadWide) },
+        uSpreadGap: { value: new THREE.Vector2(logoMeta.gapTile.spread, logoMeta.gapTile.spreadWide) },
         uTexW: { value: new THREE.Vector2(logoMeta.full.width, logoMeta.gapTile.width) },
         uColor: { value: new THREE.Color(LOGO_COLOR) },
         uOpacity: { value: 1 },
@@ -56,7 +62,7 @@ export function PulseLogo({ width, ref }: PulseLogoProps) {
 
   return (
     <mesh ref={ref} material={material} renderOrder={10}>
-      <planeGeometry args={[width, width / LOGO_ASPECT]} />
+      <planeGeometry args={[1, 1 / LOGO_ASPECT]} />
     </mesh>
   );
 }

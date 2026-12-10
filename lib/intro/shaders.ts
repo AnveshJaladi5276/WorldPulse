@@ -73,8 +73,8 @@ export const logoFragment = /* glsl */ `
   uniform sampler2D uSdf;
   uniform sampler2D uSdfGap;
   uniform vec4 uGapRect;      // u0, v0, u1, v1 (v from bottom)
-  uniform float uSpread;      // full SDF spread in texels
-  uniform float uSpreadGap;   // gap SDF spread in texels
+  uniform vec2 uSpread;       // full SDF spread in texels: precise (R), wide (G)
+  uniform vec2 uSpreadGap;    // gap SDF spread in texels: precise (R), wide (G)
   uniform vec2 uTexW;         // texture widths: full, gap
   uniform vec3 uColor;
   uniform float uOpacity;
@@ -83,15 +83,19 @@ export const logoFragment = /* glsl */ `
   uniform float uGlobeFill;   // 1 = globe interior is opaque black (the artwork's background)
   varying vec2 vUv;
 
+  // Decodes a two-channel SDF sample into a distance in texels: the precise channel near the
+  // edge, the wide-range channel once the precise one saturates (needed for large blur).
+  float decode(vec2 rg, vec2 spread) {
+    vec2 n = (rg * 255.0 - 128.0) / 127.0;
+    return abs(n.x) < 0.94 ? n.x * spread.x : n.y * spread.y;
+  }
   // Signed distance in logo-width (u) units; positive inside the artwork.
   float sdFull(vec2 uv) {
-    float s = texture2D(uSdf, uv).r;
-    return (s * 255.0 - 128.0) / 127.0 * uSpread / uTexW.x;
+    return decode(texture2D(uSdf, uv).rg, uSpread) / uTexW.x;
   }
   float sdGap(vec2 uv) {
     vec2 t = (uv - uGapRect.xy) / (uGapRect.zw - uGapRect.xy);
-    float s = texture2D(uSdfGap, t).r;
-    return (s * 255.0 - 128.0) / 127.0 * uSpreadGap * (uGapRect.z - uGapRect.x) / uTexW.y;
+    return decode(texture2D(uSdfGap, t).rg, uSpreadGap) * (uGapRect.z - uGapRect.x) / uTexW.y;
   }
 
   void main() {
