@@ -50,7 +50,8 @@ export function PulseLogo({ ref }: PulseLogoProps) {
         uGlobe: {
           value: new THREE.Vector4(logoMeta.globe.u, 1 - logoMeta.globe.v, logoMeta.globe.r, LOGO_ASPECT),
         },
-        uGlobeFill: { value: 1 },
+        // The supplied logo is background-less: no black backing behind the artwork.
+        uGlobeFill: { value: 0 },
       },
     });
   }, [sdf, sdfGap]);

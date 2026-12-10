@@ -47,3 +47,8 @@ A `?debug=gap` crosshair overlay will be added with the WebGL logo (stage 5).
 - Logo SDF is two-channel (precise + wide-range) so the depth blur stays smooth.
 - Auth: `lib/auth/client.ts` (`AuthClient`), `demoClient.ts` (no email, random code shown on screen, 5-minute expiry, 5 attempts), `fastApiClient.ts` (Phase B endpoints, only when `NEXT_PUBLIC_AUTH_API_URL` is set).
 - Debug: `/?debug` shows a crosshair on the L–S target and a stage/progress/flow readout.
+
+## Logo source (transparent PNG)
+- `assets-source/logo/pulse-logo-transparent.png` — the user-supplied background-less logo (1672×941, white artwork, transparent background). Its alpha matches the original artwork pixel for pixel (IoU 1.0), so the existing trace, SDF textures and L–S gap target apply unchanged.
+- In the 3D scene the logo has no black backing (`uGlobeFill = 0`); the spiral shows through the open areas of the artwork.
+- The login page shows `public/assets/logo/pulse-logo.png`, the same PNG trimmed to the artwork (pixels untouched).

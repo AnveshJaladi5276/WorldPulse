@@ -86,7 +86,7 @@ export function LoginScreen({ active, onReplay }: LoginScreenProps) {
   return (
     <div className="mx-auto flex w-full max-w-md flex-col items-center px-6 py-10 text-center">
       {/* eslint-disable-next-line @next/next/no-img-element -- exact traced artwork, static SVG */}
-      <img src="/assets/logo/pulse-logo.svg" alt="PULSE logo" width={132} height={99} className="mb-8 h-auto w-28 opacity-95 sm:w-32" />
+      <img src="/assets/logo/pulse-logo.png" alt="PULSE logo" width={883} height={664} className="mb-8 h-auto w-28 opacity-95 sm:w-32" />
 
       <p className="text-sm tracking-[0.3em] text-mute uppercase">Welcome to</p>
       <h2 className="mt-2 text-[clamp(1.9rem,8vw,3rem)] font-semibold tracking-[0.12em] whitespace-nowrap text-cream">WORLD PULSE</h2>
