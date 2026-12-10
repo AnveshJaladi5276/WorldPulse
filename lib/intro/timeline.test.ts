@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SEQ, SEQ_TOTAL, pose } from "./timeline";
+import { PHASES, pose } from "./timeline";
 import { logoAreaFraction, logoWidthForArea } from "./logoFit";
 import { damp } from "./easing";
 import { CAMERA, HELIX, cameraDistance, introFit, logoWidthAt } from "./introFit";
@@ -8,9 +8,9 @@ import { IntroController, CONTROL } from "./introController";
 const LOGO_ASPECT = 1.33384;
 const GAP_U = 0.1257;
 
-describe("pose", () => {
+describe("pose (everything follows the scroll)", () => {
   it("starts on the idle spiral", () => {
-    const t = pose(0, -1);
+    const t = pose(0);
     expect(t.stage).toBe("idle");
     expect(t.approach).toBe(0);
     expect(t.zoom).toBe(0);
@@ -18,23 +18,17 @@ describe("pose", () => {
     expect(t.login).toBe(0);
   });
 
-  it("approach follows scroll and never zooms into the gap before completion", () => {
-    let prev = -1;
-    for (let p = 0; p <= 1; p += 0.01) {
-      const t = pose(p, -1);
-      expect(t.approach).toBeGreaterThanOrEqual(prev);
-      expect(t.zoom).toBe(0);
-      expect(t.login).toBe(0);
-      prev = t.approach;
-    }
-  });
-
-  it("holds on the logo, then dives, then reveals the login", () => {
-    expect(pose(1, 0.5).stage).toBe("hold");
-    expect(pose(1, 0.5).zoom).toBe(0);
-    expect(pose(1, SEQ.hold + 1).stage).toBe("dive");
-    expect(pose(1, SEQ.hold + 1).login).toBe(0);
-    const end = pose(1, SEQ_TOTAL);
+  it("flies in, holds on the logo, dives, then reveals the login — in that order", () => {
+    expect(pose(0.3).stage).toBe("approach");
+    expect(pose(0.3).zoom).toBe(0);
+    const hold0 = pose(PHASES.hold[0]);
+    const hold1 = pose(PHASES.hold[1]);
+    expect(hold0.approach).toBe(1);
+    expect(hold1.zoom).toBe(0);
+    expect(pose(0.5).stage).toBe("hold");
+    expect(pose(0.7).stage).toBe("dive");
+    expect(pose(0.7).login).toBe(0);
+    const end = pose(1);
     expect(end.stage).toBe("login");
     expect(end.zoom).toBe(1);
     expect(end.gapAim).toBe(1);
@@ -42,11 +36,21 @@ describe("pose", () => {
     expect(end.galleryOpacity).toBe(0);
   });
 
-  it("the sequence is smooth: small time steps give small changes", () => {
-    let prev = pose(1, 0);
-    for (let s = 0; s <= SEQ_TOTAL + 0.5; s += 1 / 120) {
-      const t = pose(1, s);
-      for (const k of ["zoom", "gapAim", "blur", "galleryOpacity", "logoOpacity", "login"] as const) {
+  it("every channel is monotonic in progress, so scrolling back reverses exactly", () => {
+    let prev = pose(0);
+    for (let p = 0.001; p <= 1; p += 0.001) {
+      const t = pose(p);
+      for (const k of ["approach", "zoom", "gapAim", "blur", "login"] as const) expect(t[k]).toBeGreaterThanOrEqual(prev[k] - 1e-12);
+      for (const k of ["galleryOpacity", "logoOpacity"] as const) expect(t[k]).toBeLessThanOrEqual(prev[k] + 1e-12);
+      prev = t;
+    }
+  });
+
+  it("has no jumps: small scroll steps give small changes", () => {
+    let prev = pose(0);
+    for (let p = 0; p <= 1; p += 0.001) {
+      const t = pose(p);
+      for (const k of ["approach", "zoom", "gapAim", "blur", "galleryOpacity", "logoOpacity", "login"] as const) {
         expect(Math.abs(t[k] - prev[k])).toBeLessThan(0.03);
       }
       prev = t;
@@ -112,23 +116,26 @@ describe("IntroController", () => {
     expect(c.complete).toBe(false);
   });
 
-  it("completes at the end and then ignores input", () => {
+  it("completes at the end; scrolling back un-completes it", () => {
     const c = new IntroController();
     c.push(1.2);
     run(c, 3);
     expect(c.complete).toBe(true);
-    expect(c.sinceComplete).toBeGreaterThan(0);
-    c.push(-1);
-    run(c, 2);
     expect(c.p).toBe(1);
+    c.push(0.5); // forward input on the login does nothing
+    expect(c.complete).toBe(true);
+    c.push(-0.1);
+    expect(c.complete).toBe(false);
+    run(c, 0.3);
+    expect(c.p).toBeLessThan(1);
   });
 
   it("skip goes straight to the login and reset returns to the spiral", () => {
     const c = new IntroController();
     c.skip();
-    expect(pose(c.p, c.sinceComplete).login).toBe(1);
+    expect(pose(c.p).login).toBe(1);
     c.reset();
-    expect(pose(c.p, c.complete ? c.sinceComplete : -1).stage).toBe("idle");
+    expect(pose(c.p).stage).toBe("idle");
   });
 });
 

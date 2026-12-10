@@ -3,7 +3,7 @@
 import { useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
-import { pose, SEQ_TOTAL } from "@/lib/intro/timeline";
+import { pose } from "@/lib/intro/timeline";
 import { damp, lerp } from "@/lib/intro/easing";
 import { CAMERA, cameraDistance, introFit, logoWidthAt, type IntroFit } from "@/lib/intro/introFit";
 import { GAP_WIDTH_U, LOGO_ASPECT, LS_GAP_UV } from "@/lib/intro/logoConfig";
@@ -61,14 +61,13 @@ export function SceneDirector({
     const camera = state.camera as THREE.PerspectiveCamera;
     const c = controllerRef.current;
     c.update(dt);
-    if (reducedMotion && c.complete && c.sinceComplete < SEQ_TOTAL - 0.8) c.sinceComplete = SEQ_TOTAL - 0.8;
-    const t = pose(c.p, c.complete ? c.sinceComplete : -1);
+    const t = pose(c.p);
     const s = live.current;
 
     // Spiral flow: drifts up and spins on its own; scrolling in reverses it, and when an
     // unfinished scroll relaxes back the flow swings forward again. Damped so every change of
     // direction is gradual.
-    const flowTarget = c.complete ? 0.35 : Math.max(-3, Math.min(3, 1 - SCROLL_REVERSE * c.velocity));
+    const flowTarget = t.zoom > 0 ? 0.35 : Math.max(-3, Math.min(3, 1 - SCROLL_REVERSE * c.velocity));
     s.flow = damp(s.flow, flowTarget, 2.5, dt);
     const motion = motionRef.current;
     const k = reducedMotion ? 0 : 1;
@@ -77,7 +76,7 @@ export function SceneDirector({
     motion.opacity = t.galleryOpacity;
 
     // Logo grows on screen while the camera flies into the spiral toward it.
-    const w = c.complete ? fit.logoHold : logoWidthAt(fit, t.approach);
+    const w = logoWidthAt(fit, t.approach);
     logoGroupRef.current?.scale.setScalar(w);
     const logo = logoRef.current;
     if (logo) {
@@ -99,7 +98,7 @@ export function SceneDirector({
 
     // DOM overlays.
     const hint = hintRef.current;
-    if (hint) hint.style.opacity = String(c.complete ? 0 : Math.max(0, 1 - c.p * 5));
+    if (hint) hint.style.opacity = String(Math.max(0, 1 - c.p * 8));
     const layer = loginLayerRef.current;
     if (layer) {
       layer.style.opacity = String(t.login);
@@ -107,7 +106,7 @@ export function SceneDirector({
       layer.style.transform = `translateY(${(1 - t.login) * 14}px)`;
     }
     if (!c.complete) s.loginShown = false;
-    else if (t.login >= 1 && !s.loginShown) {
+    else if (!s.loginShown) {
       s.loginShown = true;
       onLoginShown();
     }

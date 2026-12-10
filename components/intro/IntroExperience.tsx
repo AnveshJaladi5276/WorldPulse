@@ -8,10 +8,10 @@ import { LoginScreen } from "@/components/auth/LoginScreen";
 // WebGL only runs in the browser, so the canvas is excluded from the server render.
 const IntroCanvas = dynamic(() => import("./IntroCanvas"), { ssr: false });
 
-/** Screen-heights of scrolling needed to complete the intro. */
-const WHEEL_SCREENS = 2.4;
-const TOUCH_SCREENS = 1.5;
-const KEY_STEP = 0.1;
+/** Screen-heights of scrolling needed to go from the spiral all the way to the login. */
+const WHEEL_SCREENS = 4.5;
+const TOUCH_SCREENS = 2.8;
+const KEY_STEP = 0.06;
 
 const noop = () => () => {};
 const readDebug = () => new URLSearchParams(window.location.search).has("debug");
@@ -44,13 +44,22 @@ export function IntroExperience() {
   const skip = useCallback(() => controllerRef.current.skip(), []);
 
   useEffect(() => {
-    if (loginOpen) return;
     const c = controllerRef.current;
+    const layer = loginLayerRef.current;
     let touchY: number | null = null;
+    // On the login page, forward scrolling (and scrolling inside a tall login on small screens)
+    // behaves normally; scrolling back up from the top reverses out of the login.
+    const passThrough = (delta: number) => loginOpen && (delta > 0 || (layer?.scrollTop ?? 0) > 0);
+    const goBack = (delta: number) => {
+      c.push(delta);
+      if (loginOpen && delta < 0) setLoginOpen(false);
+    };
     const onWheel = (e: WheelEvent) => {
-      e.preventDefault();
       const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1;
-      c.push((e.deltaY * unit) / (WHEEL_SCREENS * window.innerHeight));
+      const delta = (e.deltaY * unit) / (WHEEL_SCREENS * window.innerHeight);
+      if (passThrough(delta)) return;
+      e.preventDefault();
+      goBack(delta);
     };
     const onTouchStart = (e: TouchEvent) => {
       touchY = e.touches[0]?.clientY ?? null;
@@ -58,11 +67,14 @@ export function IntroExperience() {
     const onTouchMove = (e: TouchEvent) => {
       const y = e.touches[0]?.clientY;
       if (y == null || touchY == null) return;
-      e.preventDefault();
-      c.push((touchY - y) / (TOUCH_SCREENS * window.innerHeight));
+      const delta = (touchY - y) / (TOUCH_SCREENS * window.innerHeight);
       touchY = y;
+      if (passThrough(delta)) return;
+      e.preventDefault();
+      goBack(delta);
     };
     const onKey = (e: KeyboardEvent) => {
+      if (loginOpen) return;
       if ((e.target as HTMLElement | null)?.closest("button, a, input")) return;
       if (["ArrowDown", "PageDown", " "].includes(e.key)) c.push(KEY_STEP);
       else if (["ArrowUp", "PageUp"].includes(e.key)) c.push(-KEY_STEP);

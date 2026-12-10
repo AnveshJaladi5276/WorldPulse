@@ -22,6 +22,7 @@ export const cardFragment = /* glsl */ `
   uniform float uRadius;     // corner radius in world units
   uniform float uOpacity;
   uniform vec2 uFog;         // view-depth range [near, far] for the fade
+  uniform float uCropX;      // share of the photo's width shown (centre crop to the card shape)
   varying vec2 vUv;
   varying float vViewZ;
 
@@ -33,6 +34,7 @@ export const cardFragment = /* glsl */ `
   void main() {
     vec2 uv = vUv;
     if (!gl_FrontFacing) uv.x = 1.0 - uv.x;
+    uv.x = 0.5 + (uv.x - 0.5) * uCropX;
 
     vec2 p = (vUv - 0.5) * uSize;
     float d = roundedBox(p, uSize * 0.5, uRadius);

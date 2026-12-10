@@ -5,7 +5,7 @@ import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { cardFragment, cardVertex } from "@/lib/intro/shaders";
 import { helixLayout, wrapY } from "@/lib/intro/spiralLayout";
-import { HELIX } from "@/lib/intro/introFit";
+import { CARD, HELIX } from "@/lib/intro/introFit";
 import { NEWS_IMAGES } from "@/lib/assets/newsImages";
 import type { DeviceTier } from "@/hooks/useDeviceTier";
 
@@ -54,14 +54,14 @@ export function SpiralGallery({ tier, turns, pitch, fog, motionRef }: SpiralGall
   const gl = useThree((s) => s.gl);
   const groupRef = useRef<THREE.Group>(null);
   const R = HELIX.radius;
-  const cardH = HELIX.cardWidth / 1.5;
+  const cardH = CARD.height;
   const height = turns * pitch;
 
   const cards = useMemo(
     () => helixLayout({ cardsPerTurn: HELIX.cardsPerTurn, turns, pitch, seed: 11 }),
     [turns, pitch],
   );
-  const geometry = useMemo(() => curvedCard(HELIX.cardWidth, cardH, R), [cardH, R]);
+  const geometry = useMemo(() => curvedCard(CARD.width, cardH, R), [cardH, R]);
   const materials = useMemo(
     () =>
       cards.map(
@@ -75,8 +75,9 @@ export function SpiralGallery({ tier, turns, pitch, fog, motionRef }: SpiralGall
             uniforms: {
               uMap: { value: null },
               uHasMap: { value: 0 },
-              uSize: { value: new THREE.Vector2(HELIX.cardWidth, cardH) },
-              uRadius: { value: HELIX.cardWidth * 0.03 },
+              uSize: { value: new THREE.Vector2(CARD.width, cardH) },
+              uRadius: { value: CARD.width * 0.025 },
+              uCropX: { value: HELIX.cardAspect / 1.5 },
               uOpacity: { value: 0 },
               uFog: { value: new THREE.Vector2(...fog) },
             },

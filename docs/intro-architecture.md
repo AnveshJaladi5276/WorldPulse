@@ -39,9 +39,9 @@ To move the target, edit `GAP_PX` in `scripts/bake-logo-sdf.mjs` and re-run `npm
 A `?debug=gap` crosshair overlay will be added with the WebGL logo (stage 5).
 
 ## Interaction model (current)
-- `lib/intro/introController.ts`: wheel/touch/key input pushes a virtual progress (no page scroll). Visible progress eases toward it; after 0.55 s without input an unfinished scroll relaxes slowly back to 0. Reaching 1 completes the intro and starts a timed sequence.
-- `lib/intro/timeline.ts` → `pose(p, sinceComplete)`: pure mapping to every visual value. Sequence after completion: hold 1.2 s on the logo → 2.6 s dive into the L–S gap → 1.0 s login reveal.
-- `lib/intro/introFit.ts`: per-viewport framing. Opening distance puts the column at ~36% of a landscape screen (78% on phones); the column is a whole number of turns tall so it can wrap seamlessly; at the hold the camera is inside the column (0.75 × radius) and the logo covers 25% of the screen.
+- `lib/intro/introController.ts`: wheel/touch/key input pushes a virtual progress (no page scroll). Visible progress eases toward it; after 0.55 s without input an unfinished scroll relaxes slowly back to 0. Reaching 1 opens the login; scrolling back up from the login un-completes it.
+- `lib/intro/timeline.ts` → `pose(p)`: pure mapping from scroll progress to every visual value, nothing time-based. Phases: approach 0–0.45, hold 0.45–0.58, dive 0.58–0.92, login reveal 0.86–1. Full journey ≈ 4.5 screen-heights of wheel scrolling.
+- `lib/intro/introFit.ts`: `HELIX` = radius 4, 14 cards per turn (cards almost touching along the ribbon), rise per turn = 3 card heights, cards 0.9 wide:tall with the photo centre-cropped. Opening distance puts the spiral at ~47% of a landscape screen (90% on phones); the column is a whole number of turns tall so it wraps seamlessly; at the hold the camera is inside the spiral (0.75 × radius) and the logo covers 25% of the screen.
 - `components/intro/SpiralGallery.tsx`: curved cards on a helix; each frame applies spin + rise, wraps cards top↔bottom, fades them at the column ends and as the camera flies through them.
 - `components/intro/SceneDirector.tsx`: spiral flow = idle drift × (1 − 5 × scroll velocity), damped — scrolling in reverses the spin/rise, relaxing back swings it forward again. Also drives camera, logo and the login overlay's opacity.
 - Logo SDF is two-channel (precise + wide-range) so the depth blur stays smooth.

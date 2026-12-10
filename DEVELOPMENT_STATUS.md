@@ -9,9 +9,9 @@ _Last updated: 2026-12-10_
 | 1 | Scaffold Next.js + TypeScript + Tailwind | Done — build & lint pass |
 | 2 | Logo vector trace + fidelity check | Done — trace approved by user (98.8% pixel overlap) |
 | 2b | Logo SDF textures + L–S gap target | Done — verified crisp at ~30× magnification (offline shader emulation) |
-| 3 | Spiral gallery with 49 approved news photos | Reworked — endless vertical column of curved cards (reference style), spins and drifts upward on its own, wraps seamlessly top/bottom |
+| 3 | Spiral gallery with 49 approved news photos | Reworked — one open ribbon of curved cards climbing steeply around a wide axis (per user references), spins and drifts upward on its own, wraps seamlessly top/bottom |
 | 4 | Scroll interaction | Done — wheel/touch/keys drive a virtual progress: camera flies into the spiral while it spins the opposite way; stopping early relaxes back slowly. Controller unit-tested; checked in browser |
-| 5 | Hold on logo + dive into L–S gap | Done — after a full scroll: logo holds ~1.2 s inside the spiral (25% of screen), then camera dives into the L–S gap with depth blur |
+| 5 | Hold on logo + dive into L–S gap | Done — scroll-driven (no autoplay): fly in → logo holds for a stretch of scroll (25% of screen, camera inside the spiral) → dive into the L–S gap → login. Scrolling up reverses it, including out of the login |
 | 6 | Login + OTP demo states | Done — email → sending → code → verifying → success/error, labelled "Demo mode — no email is sent", random per-request demo code shown on screen; `AuthClient` interface with `DemoAuthClient` and `FastApiAuthClient` (used when `NEXT_PUBLIC_AUTH_API_URL` is set) |
 | 7 | Responsive tiers, reduced motion, skip link | Partly — phone/desktop framing, Skip intro link, reduced motion stops the idle drift and replaces the dive with a fade; static no-WebGL fallback still pending |
 | 8 | Testing pass + documentation | Pending |

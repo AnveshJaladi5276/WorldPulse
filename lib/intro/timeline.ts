@@ -1,21 +1,25 @@
 import { clamp01, easeInOutCubic, easeInOutSine, easeOutCubic, range } from "./easing";
 
-/** Seconds of the automatic sequence that plays once the scroll is complete. */
-export const SEQ = {
-  /** The logo stays on screen for a moment. */
-  hold: 1.2,
+/**
+ * Every stage is driven by scroll progress (0 → 1); nothing plays on its own.
+ * Ranges are [start, end] of progress.
+ */
+export const PHASES = {
+  /** Camera flies into the spiral toward the logo. */
+  approach: [0, 0.45],
+  /** The logo stays on screen for a stretch of scrolling. */
+  hold: [0.45, 0.58],
   /** Camera dives into the L–S gap. */
-  dive: 2.6,
-  /** Login fades up out of the black. */
-  reveal: 1.0,
+  dive: [0.58, 0.92],
+  /** Login fades up out of the black (overlaps the end of the dive). */
+  reveal: [0.86, 1],
 } as const;
-export const SEQ_TOTAL = SEQ.hold + SEQ.dive + SEQ.reveal;
 
 export type Stage = "idle" | "approach" | "hold" | "dive" | "login";
 
 export interface Pose {
   stage: Stage;
-  /** 0 = outside the spiral, 1 = inside it, close to the logo. Follows the scroll. */
+  /** 0 = outside the spiral, 1 = inside it, close to the logo. */
   approach: number;
   /** 0 → 1 camera travel from the logo into the L–S gap. */
   zoom: number;
@@ -29,21 +33,17 @@ export interface Pose {
   login: number;
 }
 
-/**
- * Pure mapping from (scroll progress, seconds since completion) to every visual value.
- * `sinceComplete < 0` means the scroll has not been completed yet.
- */
-export function pose(p: number, sinceComplete: number): Pose {
-  const done = sinceComplete >= 0;
-  const t = done ? sinceComplete : 0;
-  const approach = done ? 1 : easeInOutSine(clamp01(p));
-  const zoom = easeInOutSine(range(t, SEQ.hold, SEQ.hold + SEQ.dive));
-  const login = done ? easeInOutSine(range(t, SEQ.hold + SEQ.dive - 0.25, SEQ_TOTAL)) : 0;
+/** Pure mapping from scroll progress to every visual value; scrolling back reverses it exactly. */
+export function pose(p: number): Pose {
+  const approach = easeInOutSine(range(p, ...PHASES.approach));
+  const zoom = easeInOutSine(range(p, ...PHASES.dive));
+  const login = easeInOutSine(range(p, ...PHASES.reveal));
 
   let stage: Stage;
-  if (!done) stage = p < 0.002 ? "idle" : "approach";
-  else if (t < SEQ.hold) stage = "hold";
-  else if (t < SEQ.hold + SEQ.dive) stage = "dive";
+  if (p < 0.002) stage = "idle";
+  else if (p < PHASES.hold[0]) stage = "approach";
+  else if (p < PHASES.dive[0]) stage = "hold";
+  else if (p < PHASES.reveal[0]) stage = "dive";
   else stage = "login";
 
   return {
@@ -51,8 +51,8 @@ export function pose(p: number, sinceComplete: number): Pose {
     approach,
     zoom,
     gapAim: easeInOutCubic(clamp01(zoom / 0.7)),
-    blur: easeOutCubic(range(t, SEQ.hold + SEQ.dive * 0.7, SEQ.hold + SEQ.dive + SEQ.reveal * 0.4)),
-    galleryOpacity: done ? 1 - easeInOutSine(range(t, SEQ.hold * 0.6, SEQ.hold + SEQ.dive * 0.45)) : 1,
+    blur: easeOutCubic(range(p, 0.8, 0.95)),
+    galleryOpacity: 1 - easeInOutSine(range(p, 0.5, 0.72)),
     logoOpacity: 1 - 0.78 * login,
     login,
   };
