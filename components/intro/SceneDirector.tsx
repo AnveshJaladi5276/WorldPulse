@@ -16,9 +16,11 @@ const IDLE = { spin: 0.16, rise: 0.3 } as const;
 /**
  * How strongly scrolling drives the photos (per unit of progress/second). Scrolling down moves
  * the loop downward, scrolling up moves it upward — speed follows scroll speed. The spin turns
- * the opposite way while scrolling.
+ * the opposite way while scrolling. The rise gain is high on purpose: turning a helix also looks
+ * like vertical motion (a barber pole), so the scroll-driven movement must clearly outweigh it.
  */
-const SCROLL_RISE = 22;
+const SCROLL_RISE = 60;
+const MAX_RISE_FLOW = 24;
 const SCROLL_SPIN = 10;
 const MAX_FLOW = 14;
 const MAX_BLUR = 0.014;
@@ -75,7 +77,8 @@ export function SceneDirector({
     // so it accelerates and settles smoothly.
     const clampFlow = (x: number) => Math.max(-MAX_FLOW, Math.min(MAX_FLOW, x));
     const calm = 1 - 0.65 * t.zoom;
-    s.riseFlow = damp(s.riseFlow, clampFlow(1 - SCROLL_RISE * c.scrollRate) * calm, 4, dt);
+    const riseTarget = Math.max(-MAX_RISE_FLOW, Math.min(MAX_RISE_FLOW, 1 - SCROLL_RISE * c.scrollRate));
+    s.riseFlow = damp(s.riseFlow, riseTarget * calm, 7, dt);
     s.spinFlow = damp(s.spinFlow, clampFlow(1 - SCROLL_SPIN * c.velocity) * calm, 4, dt);
     const motion = motionRef.current;
     const k = reducedMotion ? 0 : 1;
