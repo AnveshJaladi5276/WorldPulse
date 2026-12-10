@@ -19,8 +19,8 @@ const IDLE = { spin: 0.16, rise: 0.3 } as const;
  * the opposite way while scrolling. The rise gain is high on purpose: turning a helix also looks
  * like vertical motion (a barber pole), so the scroll-driven movement must clearly outweigh it.
  */
-const SCROLL_RISE = 60;
-const MAX_RISE_FLOW = 24;
+const SCROLL_RISE = 130;
+const MAX_RISE_FLOW = 50;
 const SCROLL_SPIN = 10;
 const MAX_FLOW = 14;
 const MAX_BLUR = 0.014;
