@@ -6,10 +6,11 @@ import { EMAIL_PATTERN } from "@/lib/auth/client";
 import { createAuthClient } from "@/lib/auth/fastApiClient";
 import { saveSignIn } from "@/lib/auth/session";
 import { ThemeSelector } from "@/components/theme/ThemeSelector";
-import { BrandCopy, BrandMark, BrandSections } from "./BrandPanel";
+import { BrandHero } from "./BrandPanel";
 import { EmailCard } from "./EmailCard";
 import { OtpCard } from "./OtpCard";
 import { RocketTransition } from "./RocketTransition";
+import { Starfield } from "./Starfield";
 
 type Step = "email" | "otp";
 /** idle → (sending) → flying → idle on the code step. */
@@ -147,73 +148,72 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
 
   return (
     <div ref={rootRef} className="relative isolate min-h-full w-full overflow-clip bg-wp-bg font-body text-wp-fg transition-colors duration-300">
-      <div className="relative z-[1] mx-auto grid min-h-[100svh] w-full max-w-[1320px] grid-cols-1 gap-y-10 px-6 py-7 [grid-template-areas:'head''main''side''foot'] sm:px-10 md:py-9 lg:grid-cols-[minmax(0,1fr)_1px_minmax(360px,440px)] lg:grid-rows-[auto_1fr_auto] lg:gap-x-[clamp(2.5rem,6vw,6rem)] lg:gap-y-0 lg:px-[clamp(2.5rem,5.5vw,6rem)] lg:[grid-template-areas:'head_div_side''main_div_side''foot_div_side']">
-        <header data-brand className="[grid-area:head]">
-          <BrandMark />
-        </header>
+      <Starfield />
+      <div className="relative z-[1] mx-auto flex min-h-[100svh] w-full max-w-[1320px] flex-col px-5 py-5 sm:px-10 sm:py-7">
+        <div className="flex justify-end sm:absolute sm:top-7 sm:right-10">
+          <ThemeSelector />
+        </div>
 
-        <section data-brand className="flex items-center [grid-area:main] lg:py-12">
-          <BrandCopy />
-        </section>
+        <main className="flex flex-1 flex-col items-center pt-[clamp(1.5rem,5vh,3.5rem)] pb-8">
+          <header data-brand>
+            <BrandHero />
+          </header>
 
-        <span aria-hidden data-brand className="hidden self-stretch bg-wp-line [grid-area:div] lg:my-24 lg:block" />
+          <section aria-label="Sign in" className="mt-[clamp(1.5rem,4.5vh,2.75rem)] w-full max-w-[540px]">
+            <div ref={slotRef} className="grid scroll-mt-6">
+              {(step === "email" || flying) && (
+                <div className={`[grid-area:1/1] ${flying ? "pointer-events-none" : step === "email" && phase === "idle" && issue > 0 ? "wp-fade-in" : ""}`}>
+                  <EmailCard
+                    cardRef={emailCardRef}
+                    email={email}
+                    onEmailChange={(v) => {
+                      setEmail(v);
+                      if (emailError) setEmailError(null);
+                    }}
+                    onSubmit={requestCode}
+                    busy={phase === "sending" || flying}
+                    error={emailError}
+                    demo={demo}
+                    autoFocus={active && step === "email"}
+                    inert={flying}
+                  />
+                </div>
+              )}
+              {step === "otp" && (
+                <div className={`relative z-10 [grid-area:1/1] ${reducedMotion ? "wp-fade-in" : ""}`}>
+                  <OtpCard
+                    key={issue}
+                    cardRef={otpCardRef}
+                    email={email}
+                    demo={demo}
+                    demoCode={demoCode}
+                    resendAt={resendAt}
+                    busy={busy}
+                    error={codeError}
+                    notice={notice}
+                    success={phase === "success"}
+                    focusSignal={focusSignal}
+                    inert={flying}
+                    onVerify={verify}
+                    onResend={resend}
+                    onBack={back}
+                  />
+                </div>
+              )}
+            </div>
+            <p className="sr-only" role="status">
+              {step === "otp" && !flying ? "Code sent. Enter the 6-digit code." : ""}
+            </p>
+          </section>
+        </main>
 
-        <section aria-label="Sign in" className="mx-auto flex w-full max-w-[460px] flex-col justify-center [grid-area:side] lg:mx-0 lg:max-w-none lg:py-12">
-          <ThemeSelector className="mb-4 self-end" />
-          <div ref={slotRef} className="grid scroll-mt-6">
-            {(step === "email" || flying) && (
-              <div className={`[grid-area:1/1] ${flying ? "pointer-events-none" : step === "email" && phase === "idle" && issue > 0 ? "wp-fade-in" : ""}`}>
-                <EmailCard
-                  cardRef={emailCardRef}
-                  email={email}
-                  onEmailChange={(v) => {
-                    setEmail(v);
-                    if (emailError) setEmailError(null);
-                  }}
-                  onSubmit={requestCode}
-                  busy={phase === "sending" || flying}
-                  error={emailError}
-                  demo={demo}
-                  autoFocus={active && step === "email"}
-                  inert={flying}
-                />
-              </div>
-            )}
-            {step === "otp" && (
-              <div className={`relative z-10 [grid-area:1/1] ${reducedMotion ? "wp-fade-in" : ""}`}>
-                <OtpCard
-                  key={issue}
-                  cardRef={otpCardRef}
-                  email={email}
-                  demo={demo}
-                  demoCode={demoCode}
-                  resendAt={resendAt}
-                  busy={busy}
-                  error={codeError}
-                  notice={notice}
-                  success={phase === "success"}
-                  focusSignal={focusSignal}
-                  inert={flying}
-                  onVerify={verify}
-                  onResend={resend}
-                  onBack={back}
-                />
-              </div>
-            )}
-          </div>
-          <p className="sr-only" role="status">
-            {step === "otp" && !flying ? "Code sent. Enter the 6-digit code." : ""}
-          </p>
-        </section>
-
-        <footer data-brand className="flex items-end justify-between gap-4 [grid-area:foot]">
-          <BrandSections />
-          {onReplay && (
+        {onReplay && (
+          <footer data-brand className="flex justify-center">
             <button type="button" onClick={onReplay} className="text-xs text-wp-muted underline-offset-4 hover:text-wp-fg hover:underline">
               Replay intro
             </button>
-          )}
-        </footer>
+          </footer>
+        )}
       </div>
 
       {trail && (

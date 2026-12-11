@@ -12,7 +12,7 @@ This repository currently contains **Phase A**: the cinematic intro, the sign-in
    - the camera dives into the gap between the **L** and the **S**;
    - the sign-in page appears out of that black.
 3. Stop part-way and it slowly drifts back to the start. "Replay intro" on the sign-in page starts over.
-4. Sign-in (split-screen, Auto / Light / Dark): enter an email → Continue → **a rocket launches from the bottom-left and carries the code page in**, which lands and becomes the real form → six-digit code → dashboard. **Demo mode** — no email is sent; the code is shown on screen. See `docs/auth-architecture.md`.
+4. Sign-in (starfield, centred logo, "WORLD PULSE" and the tagline *A Global News Platform for a Changing World*; Auto / Light / Dark): enter an email → Continue → **a rocket launches from the bottom-left and carries the code page in**, which lands and becomes the real form → six-digit code → dashboard. **Demo mode** — no email is sent; the code is shown on screen. See `docs/auth-architecture.md`.
 
 Visitors who prefer reduced motion, or whose browser has no WebGL, get a calm static version: the logo on black, then a fade to the same sign-in page (and the code page fades in without the rocket).
 

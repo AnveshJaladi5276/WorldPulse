@@ -50,7 +50,7 @@
   --wp-fg: #f5f2e9;
   --wp-muted: #9b978d;
   --wp-line: rgb(245 242 233 / 0.14);
-  --wp-card: #0b0b0a;
+  --wp-card: #030303;
   --wp-field: #121211;
   --wp-btn: #f5f2e9;
   --wp-btn-fg: #111111;
@@ -67,7 +67,7 @@
     --wp-fg: #f5f2e9;
     --wp-muted: #9b978d;
     --wp-line: rgb(245 242 233 / 0.14);
-    --wp-card: #0b0b0a;
+    --wp-card: #030303;
     --wp-field: #121211;
     --wp-btn: #f5f2e9;
     --wp-btn-fg: #111111;
@@ -135,4 +135,36 @@ body {
 }
 .wp-fade-in {
   animation: wp-fade-in 260ms ease-out both;
+}
+
+/* Sign-in starfield: full strength on black, faint on ivory. */
+.wp-stars {
+  opacity: 0.4;
+}
+[data-theme="dark"] .wp-stars {
+  opacity: 1;
+}
+@media (prefers-color-scheme: dark) {
+  [data-theme="auto"] .wp-stars {
+    opacity: 1;
+  }
+}
+@keyframes wp-twinkle {
+  0%,
+  100% {
+    filter: none;
+    scale: 1;
+  }
+  50% {
+    filter: brightness(0.45);
+    scale: 0.82;
+  }
+}
+.wp-twinkle {
+  animation: wp-twinkle 4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-twinkle {
+    animation: none;
+  }
 }

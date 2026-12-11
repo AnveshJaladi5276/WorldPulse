@@ -93,9 +93,9 @@ export function OtpCard({ cardRef, ...p }: OtpCardProps) {
       ref={cardRef}
       inert={p.inert}
       aria-hidden={p.inert || undefined}
-      className="w-full rounded-2xl border border-wp-line bg-wp-card p-7 shadow-[var(--wp-shadow)] sm:p-8"
+      className="w-full rounded-[26px] border-[1.5px] border-wp-fg/75 bg-wp-card p-6 shadow-[var(--wp-shadow)] sm:px-10 sm:py-9"
     >
-      <h2 className="font-display text-[1.6rem] leading-tight font-extrabold">Verify code</h2>
+      <h2 className="font-display text-[clamp(1.7rem,2.6vw,2.2rem)] leading-tight font-extrabold">Verify code</h2>
       <p className="mt-1.5 text-[13px] text-wp-muted">Enter the {OTP_LENGTH}-digit verification code sent to your email address.</p>
 
       <div className="mt-5 flex items-center justify-between gap-3 rounded-lg border border-wp-line bg-wp-field px-3.5 py-2.5 text-[13px]">

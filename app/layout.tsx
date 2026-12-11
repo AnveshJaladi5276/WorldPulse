@@ -5,7 +5,7 @@ import "./globals.css";
 
 // Self-hosted at build time by next/font (no requests to Google from the browser).
 const archivo = Archivo({ subsets: ["latin"], weight: ["700", "800", "900"], variable: "--font-archivo" });
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
+const inter = Inter({ subsets: ["latin"], style: ["normal", "italic"], variable: "--font-inter" });
 const mono = JetBrains_Mono({ subsets: ["latin"], weight: ["400", "500"], variable: "--font-mono-label" });
 
 export const metadata: Metadata = {

@@ -1,12 +1,13 @@
 # Sign-in & rocket transition
 
-The page the intro dives into (and the static fallback opens): a split-screen sign-in in warm ivory (Light), pure black (Dark) or following the system (Auto). Email → **the rocket carries the code page in** → six-digit code → dashboard.
+The page the intro dives into (and the static fallback opens): a centred sign-in on a quiet starfield — logo, letter-spaced WORLD PULSE, the tagline *A Global News Platform for a Changing World*, an outlined card — in pure black (Dark), warm ivory (Light) or following the system (Auto). Email → **the rocket carries the code page in** → six-digit code → dashboard.
 
 ## Files
 | File | Role |
 |---|---|
 | `components/auth/AuthPage.tsx` | Page layout (brand column · divider · sign-in column), step/phase state, calls the auth client, launches the rocket, opens the dashboard |
-| `components/auth/BrandPanel.tsx` | Logo + name, editorial copy, "News · Archive · Global Updates" (plain text until those sections exist — no dead links) |
+| `components/auth/BrandPanel.tsx` | `BrandHero` (logo, name, tagline above the card) and the small `BrandMark` used on the dashboard |
+| `components/auth/Starfield.tsx` | Seeded dots and four-point sparkles behind the page; gentle twinkle (off with reduced motion), faint in Light |
 | `components/auth/EmailCard.tsx` | "Sign in" card: email field, Continue (validates; disabled while sending) |
 | `components/auth/OtpCard.tsx` | "Verify code" card: masked address + Change, six boxes, resend countdown, Verify, Back to email entry |
 | `components/auth/RocketTransition.tsx` | The transition: rocket, flames, motion-blur echoes, smoke, light streak; drives the real OTP card and the leaving sign-in card |

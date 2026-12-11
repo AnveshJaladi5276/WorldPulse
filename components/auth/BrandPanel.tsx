@@ -8,32 +8,21 @@ export function BrandMark() {
   );
 }
 
-/** Left-column editorial copy. */
-export function BrandCopy() {
+export const TAGLINE = "A Global News Platform for a Changing World";
+
+/** Centred brand block above the sign-in card: logo, name and tagline. */
+export function BrandHero() {
   return (
-    <div className="max-w-xl">
-      <p className="font-label text-[11px] tracking-[0.32em] text-wp-muted uppercase">Global news platform</p>
-      <h1 className="mt-5 font-display text-[clamp(2.6rem,5.2vw,4.6rem)] leading-[0.95] font-black tracking-[-0.02em] uppercase">
-        The world,
-        <br />
-        in every
-        <br />
-        pulse.
+    <div className="flex flex-col items-center text-center">
+      <span role="img" aria-label="PULSE logo" className="wp-logo block aspect-[883/664] w-[clamp(6.5rem,min(15vw,17vh),11.5rem)]" />
+      <h1 className="mt-4 font-display text-[clamp(1.6rem,min(3.6vw,5.2vh),2.9rem)] leading-none font-extrabold tracking-[0.2em] [margin-right:-0.2em]">
+        WORLD PULSE
       </h1>
-      <span aria-hidden className="mt-7 block h-0.5 w-9 bg-wp-fg" />
-      <p className="mt-7 max-w-md text-[15px] leading-relaxed text-wp-fg/80">
-        A global news platform for today and beyond — covering current events, past stories, and the people, ideas, and changes
-        that shape our world.
+      <p className="mt-3.5 flex items-center gap-4 text-[clamp(0.84rem,1.55vw,1.3rem)] whitespace-nowrap text-wp-fg/90 italic sm:gap-4">
+        <span aria-hidden className="hidden h-px w-[clamp(2rem,5vw,4.5rem)] shrink-0 bg-wp-fg/70 sm:block" />
+        {TAGLINE}
+        <span aria-hidden className="hidden h-px w-[clamp(2rem,5vw,4.5rem)] shrink-0 bg-wp-fg/70 sm:block" />
       </p>
     </div>
-  );
-}
-
-/** Section names. Plain text until those sections exist, so there are no dead links. */
-export function BrandSections() {
-  return (
-    <p className="text-xs text-wp-muted" aria-label="Sections">
-      News <span aria-hidden>·</span> Archive <span aria-hidden>·</span> Global Updates
-    </p>
   );
 }
