@@ -2,7 +2,7 @@
 
 **The World, In Every Pulse.** — a global news intelligence platform.
 
-This repository currently contains **Phase A**: the cinematic intro, the sign-in with its rocket-powered code transition, and a placeholder dashboard. See `DEVELOPMENT_STATUS.md` for exactly what is done and tested.
+This repository currently contains **Phase A**: the cinematic intro, the sign-in with its rocket-powered page turn, and a placeholder dashboard. See `DEVELOPMENT_STATUS.md` for exactly what is done and tested.
 
 ## What you see
 1. An endless spiral of news photos turning around the PULSE logo, drifting on its own.
@@ -12,9 +12,9 @@ This repository currently contains **Phase A**: the cinematic intro, the sign-in
    - the camera dives into the gap between the **L** and the **S**;
    - the sign-in page appears out of that black.
 3. Stop part-way and it slowly drifts back to the start. "Replay intro" on the sign-in page starts over.
-4. Sign-in (starfield, centred logo, "WORLD PULSE" and the tagline *A Global News Platform for a Changing World*; Auto / Light / Dark): enter an email → Continue → **a rocket launches from the bottom-left and carries the code page in**, which lands and becomes the real form → six-digit code → dashboard. **Demo mode** — no email is sent; the code is shown on screen. See `docs/auth-architecture.md`.
+4. Sign-in (black starfield, centred logo, "WORLD PULSE" and the tagline THE WORLD, IN EVERY PULSE): enter an email → Continue → **a line-art rocket grabs the bottom-left corner of the page and turns it over diagonally, revealing the code page underneath** → six-digit code → dashboard. **Demo mode** — no email is sent; the code is shown on screen. See `docs/auth-architecture.md`.
 
-Visitors who prefer reduced motion, or whose browser has no WebGL, get a calm static version: the logo on black, then a fade to the same sign-in page (and the code page fades in without the rocket).
+Visitors who prefer reduced motion, or whose browser has no WebGL, get a calm static version: the logo on black, then a fade to the same sign-in page (and the code page fades in without the page turn).
 
 ## Requirements
 - Node.js 20+ (developed on Node 24)
@@ -31,7 +31,7 @@ Useful URLs while developing:
 |---|---|
 | `/?debug` | Crosshair on the L–S gap target + live stage/progress readout |
 | `/?static` | The reduced-motion / no-WebGL fallback on any device (quickest way to the sign-in) |
-| `/?static&flightAt=900` | Dev only: holds the rocket transition at 900 ms after Continue |
+| `/?static&flightAt=900` | Dev only: holds the page turn at 900 ms after Continue |
 | `/dashboard` | Where a successful sign-in lands (redirects to `/` without one) |
 
 ## Commands
@@ -51,9 +51,9 @@ The UI talks to an `AuthClient` interface (`lib/auth/client.ts`).
 
 ## Folders
 - `app/` — Next.js App Router entry
-- `components/intro/` — 3D scene, spiral, logo, static fallback; `components/auth/` — sign-in, code entry, rocket transition; `components/theme/` — theme selector; `components/dashboard/` — post-sign-in page
+- `components/intro/` — 3D scene, spiral, logo, static fallback; `components/auth/` — sign-in, code entry, rocket page turn; `components/dashboard/` — post-sign-in page
 - `lib/intro/` — pure, unit-tested logic (timeline, scroll controller, framing, layout, shaders)
-- `lib/auth/` — auth clients, rocket choreography, formatting helpers, sign-in record; `lib/theme/` — theme storage
+- `lib/auth/` — auth clients, page-turn geometry, formatting helpers, sign-in record
 - `assets-source/` — untouched source artwork (logo, storyboard)
 - `public/assets/` — web-ready assets (logo textures, news photos)
 - `scripts/` — build-time asset scripts (not shipped to the browser)

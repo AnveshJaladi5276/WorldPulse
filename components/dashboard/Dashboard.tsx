@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useEffect, useSyncExternalStore } from "react";
 import { clearSignIn, readSignIn, type SignInRecord } from "@/lib/auth/session";
 import { BrandMark } from "@/components/auth/BrandPanel";
-import { ThemeSelector } from "@/components/theme/ThemeSelector";
 
 const noop = () => () => {};
 let cache: { raw: string | null; value: SignInRecord | null } = { raw: null, value: null };
@@ -46,7 +45,6 @@ export function Dashboard() {
         <header className="flex flex-wrap items-center justify-between gap-4">
           <BrandMark />
           <div className="flex items-center gap-3">
-            <ThemeSelector />
             <button
               type="button"
               onClick={signOut}

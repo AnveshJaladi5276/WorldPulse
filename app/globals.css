@@ -9,7 +9,7 @@
 }
 
 /* Sign-in / dashboard palette. Values come from the theme variables below, so every utility
-   (bg-wp-bg, text-wp-fg, border-wp-line, …) follows Auto / Light / Dark. */
+   (bg-wp-bg, text-wp-fg, border-wp-line, …) uses the single black palette below. */
 @theme inline {
   --color-wp-bg: var(--wp-bg);
   --color-wp-fg: var(--wp-fg);
@@ -26,26 +26,8 @@
   --font-label: var(--font-mono-label), ui-monospace, monospace;
 }
 
-/* Light: warm ivory, black type. */
-:root,
-[data-theme="light"] {
-  --wp-bg: #f5f2e9;
-  --wp-fg: #111111;
-  --wp-muted: #6e6a62;
-  --wp-line: #e0dacd;
-  --wp-card: #faf8f2;
-  --wp-field: #fdfcf8;
-  --wp-btn: #161616;
-  --wp-btn-fg: #f5f2e9;
-  --wp-soft: #ebe6da;
-  --wp-danger: #a3321f;
-  --wp-shadow: 0 1px 2px rgb(60 45 20 / 0.04), 0 18px 40px -18px rgb(60 45 20 / 0.18);
-  --wp-smoke: 255 255 255;
-  --wp-smoke-shade: 196 186 168;
-}
-
-/* Dark: pure black, warm ivory type, subtle borders. */
-[data-theme="dark"] {
+/* One palette: pure black, warm ivory type. */
+:root {
   --wp-bg: #000000;
   --wp-fg: #f5f2e9;
   --wp-muted: #9b978d;
@@ -57,26 +39,6 @@
   --wp-soft: #1c1c1a;
   --wp-danger: #f08a73;
   --wp-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 18px 40px -18px rgb(0 0 0 / 0.9);
-  --wp-smoke: 150 146 138;
-  --wp-smoke-shade: 60 58 54;
-}
-
-@media (prefers-color-scheme: dark) {
-  [data-theme="auto"] {
-    --wp-bg: #000000;
-    --wp-fg: #f5f2e9;
-    --wp-muted: #9b978d;
-    --wp-line: rgb(245 242 233 / 0.14);
-    --wp-card: #030303;
-    --wp-field: #121211;
-    --wp-btn: #f5f2e9;
-    --wp-btn-fg: #111111;
-    --wp-soft: #1c1c1a;
-    --wp-danger: #f08a73;
-    --wp-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 18px 40px -18px rgb(0 0 0 / 0.9);
-    --wp-smoke: 150 146 138;
-    --wp-smoke-shade: 60 58 54;
-  }
 }
 
 html,
@@ -89,38 +51,31 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* The supplied PULSE logo, recoloured to the theme's text colour (shape untouched). */
+/* The supplied PULSE logo, recoloured to the ivory text colour (shape untouched). */
 .wp-logo {
   background-color: var(--wp-fg);
   -webkit-mask: url("/assets/logo/pulse-logo.png") center / contain no-repeat;
   mask: url("/assets/logo/pulse-logo.png") center / contain no-repeat;
 }
 
-/* Rocket engine flame flicker. */
-@keyframes wp-flame {
-  0%,
-  100% {
-    transform: scaleX(1) scaleY(1);
+/* Line-art rocket: the three exhaust strokes flicker. */
+@keyframes wp-exhaust {
+  from {
+    transform: scaleY(0.7);
+    opacity: 0.7;
   }
-  25% {
-    transform: scaleX(1.18) scaleY(0.9);
-  }
-  50% {
-    transform: scaleX(0.86) scaleY(1.08);
-  }
-  75% {
-    transform: scaleX(1.1) scaleY(0.95);
+  to {
+    transform: scaleY(1.12);
+    opacity: 1;
   }
 }
-.wp-flame {
+.wp-exhaust path {
   transform-box: fill-box;
-  transform-origin: 100% 50%;
-  animation: wp-flame 90ms linear infinite;
+  transform-origin: 50% 0;
+  animation: wp-exhaust 110ms ease-in-out infinite alternate;
 }
-.wp-flame-slow {
-  transform-box: fill-box;
-  transform-origin: 100% 50%;
-  animation: wp-flame 140ms linear infinite reverse;
+.wp-exhaust path:nth-child(2) {
+  animation-delay: -55ms;
 }
 
 @keyframes wp-fade-in {
@@ -137,18 +92,6 @@ body {
   animation: wp-fade-in 260ms ease-out both;
 }
 
-/* Sign-in starfield: full strength on black, faint on ivory. */
-.wp-stars {
-  opacity: 0.4;
-}
-[data-theme="dark"] .wp-stars {
-  opacity: 1;
-}
-@media (prefers-color-scheme: dark) {
-  [data-theme="auto"] .wp-stars {
-    opacity: 1;
-  }
-}
 @keyframes wp-twinkle {
   0%,
   100% {

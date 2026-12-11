@@ -1,20 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { EMAIL_PATTERN } from "@/lib/auth/client";
 import { createAuthClient } from "@/lib/auth/fastApiClient";
 import { saveSignIn } from "@/lib/auth/session";
-import { ThemeSelector } from "@/components/theme/ThemeSelector";
 import { BrandHero } from "./BrandPanel";
 import { EmailCard } from "./EmailCard";
 import { OtpCard } from "./OtpCard";
-import { RocketTransition } from "./RocketTransition";
+import { PageTurnTransition } from "./PageTurnTransition";
 import { Starfield } from "./Starfield";
 
 type Step = "email" | "otp";
-/** idle → (sending) → flying → idle on the code step. */
-type Phase = "idle" | "sending" | "flying" | "verifying" | "resending" | "success";
+/** idle → sending → turning (page turn) → idle on the code step. */
+type Phase = "idle" | "sending" | "turning" | "verifying" | "resending" | "success";
 
 const RM = "(prefers-reduced-motion: reduce)";
 const subscribeRM = (cb: () => void) => {
@@ -22,6 +21,7 @@ const subscribeRM = (cb: () => void) => {
   mq.addEventListener("change", cb);
   return () => mq.removeEventListener("change", cb);
 };
+const noop = () => {};
 
 interface AuthPageProps {
   /** True once the page is on screen (after the intro); focuses the email field. */
@@ -31,8 +31,32 @@ interface AuthPageProps {
 }
 
 /**
- * WORLD PULSE sign-in: email → rocket-carried code page → verify → dashboard.
- * Talks only to the AuthClient interface; demo mode is labelled on every step.
+ * One page of the sign-in: starfield, logo, name, tagline and a card. The code page and the
+ * sign-in page share it, so when the sign-in page is turned away the code page underneath has
+ * exactly the same branding and alignment.
+ */
+function PageFrame({ children, footer, fill }: { children: ReactNode; footer: ReactNode; fill?: boolean }) {
+  return (
+    <>
+      <Starfield />
+      <div className={`relative z-[1] mx-auto flex min-h-[100svh] w-full max-w-[1320px] flex-col px-5 py-5 sm:px-10 sm:py-7 ${fill ? "h-full" : ""}`}>
+        <main className="flex flex-1 flex-col items-center pt-[clamp(1.5rem,6vh,4rem)] pb-8">
+          <header>
+            <BrandHero />
+          </header>
+          <section aria-label="Sign in" className="mt-[clamp(1.5rem,4.5vh,2.75rem)] w-full max-w-[540px]">
+            {children}
+          </section>
+        </main>
+        {footer}
+      </div>
+    </>
+  );
+}
+
+/**
+ * WORLD PULSE sign-in: email → the rocket turns the page to reveal the code page → verify →
+ * dashboard. Talks only to the AuthClient interface; demo mode is labelled on every step.
  */
 export function AuthPage({ active, onReplay }: AuthPageProps) {
   const router = useRouter();
@@ -42,7 +66,6 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
 
   const [step, setStep] = useState<Step>("email");
   const [phase, setPhase] = useState<Phase>("idle");
-  const [trail, setTrail] = useState(false);
   const [email, setEmail] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
@@ -52,14 +75,15 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
   const [issue, setIssue] = useState(0); // bumps on every new code: resets the boxes
   const [focusSignal, setFocusSignal] = useState(0);
 
-  const rootRef = useRef<HTMLDivElement>(null);
-  const slotRef = useRef<HTMLDivElement>(null);
   const emailCardRef = useRef<HTMLDivElement>(null);
+  const sheetCardRef = useRef<HTMLDivElement>(null);
   const otpCardRef = useRef<HTMLDivElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
 
-  const flying = phase === "flying";
+  const turning = phase === "turning";
 
   const requestCode = useCallback(async () => {
+    if (phase !== "idle") return; // no double launches
     const value = email.trim();
     if (!EMAIL_PATTERN.test(value)) {
       setEmailError("Please enter a valid email address.");
@@ -78,27 +102,19 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
     setCodeError(null);
     setNotice(demo ? null : `We sent a code to your email.`);
     setIssue((n) => n + 1);
-    // Make sure the card's landing spot is on screen (stacked layout on phones).
-    const slot = slotRef.current;
-    if (slot) {
-      const r = slot.getBoundingClientRect();
-      if (r.top < 0 || r.top > window.innerHeight * 0.45) slot.scrollIntoView({ block: "start", behavior: "instant" });
-    }
     setStep("otp");
     if (reducedMotion) {
       setPhase("idle");
       setFocusSignal((n) => n + 1);
     } else {
-      setTrail(true);
-      setPhase("flying");
+      setPhase("turning");
     }
-  }, [client, demo, email, reducedMotion]);
+  }, [client, demo, email, phase, reducedMotion]);
 
-  const onLanded = useCallback(() => {
+  const onTurned = useCallback(() => {
     setPhase("idle");
     setFocusSignal((n) => n + 1);
   }, []);
-  const onTrailDone = useCallback(() => setTrail(false), []);
 
   const verify = useCallback(
     async (code: string) => {
@@ -146,78 +162,80 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
 
   const busy = phase === "verifying" || phase === "resending" ? phase : null;
 
+  const footer = onReplay ? (
+    <footer className="flex justify-center">
+      <button type="button" onClick={onReplay} className="text-xs text-wp-muted underline-offset-4 hover:text-wp-fg hover:underline">
+        Replay intro
+      </button>
+    </footer>
+  ) : null;
+
   return (
-    <div ref={rootRef} className="relative isolate min-h-full w-full overflow-clip bg-wp-bg font-body text-wp-fg transition-colors duration-300">
-      <Starfield />
-      <div className="relative z-[1] mx-auto flex min-h-[100svh] w-full max-w-[1320px] flex-col px-5 py-5 sm:px-10 sm:py-7">
-        <div className="flex justify-end sm:absolute sm:top-7 sm:right-10">
-          <ThemeSelector />
-        </div>
-
-        <main className="flex flex-1 flex-col items-center pt-[clamp(1.5rem,5vh,3.5rem)] pb-8">
-          <header data-brand>
-            <BrandHero />
-          </header>
-
-          <section aria-label="Sign in" className="mt-[clamp(1.5rem,4.5vh,2.75rem)] w-full max-w-[540px]">
-            <div ref={slotRef} className="grid scroll-mt-6">
-              {(step === "email" || flying) && (
-                <div className={`[grid-area:1/1] ${flying ? "pointer-events-none" : step === "email" && phase === "idle" && issue > 0 ? "wp-fade-in" : ""}`}>
-                  <EmailCard
-                    cardRef={emailCardRef}
-                    email={email}
-                    onEmailChange={(v) => {
-                      setEmail(v);
-                      if (emailError) setEmailError(null);
-                    }}
-                    onSubmit={requestCode}
-                    busy={phase === "sending" || flying}
-                    error={emailError}
-                    demo={demo}
-                    autoFocus={active && step === "email"}
-                    inert={flying}
-                  />
-                </div>
-              )}
-              {step === "otp" && (
-                <div className={`relative z-10 [grid-area:1/1] ${reducedMotion ? "wp-fade-in" : ""}`}>
-                  <OtpCard
-                    key={issue}
-                    cardRef={otpCardRef}
-                    email={email}
-                    demo={demo}
-                    demoCode={demoCode}
-                    resendAt={resendAt}
-                    busy={busy}
-                    error={codeError}
-                    notice={notice}
-                    success={phase === "success"}
-                    focusSignal={focusSignal}
-                    inert={flying}
-                    onVerify={verify}
-                    onResend={resend}
-                    onBack={back}
-                  />
-                </div>
-              )}
-            </div>
-            <p className="sr-only" role="status">
-              {step === "otp" && !flying ? "Code sent. Enter the 6-digit code." : ""}
-            </p>
-          </section>
-        </main>
-
-        {onReplay && (
-          <footer data-brand className="flex justify-center">
-            <button type="button" onClick={onReplay} className="text-xs text-wp-muted underline-offset-4 hover:text-wp-fg hover:underline">
-              Replay intro
-            </button>
-          </footer>
+    <div className="relative isolate min-h-full w-full overflow-clip bg-wp-bg font-body text-wp-fg">
+      {/* The current page. During the turn this is the code page, lying underneath. */}
+      <PageFrame footer={footer}>
+        {step === "email" ? (
+          <div className={issue > 0 ? "wp-fade-in" : ""}>
+            <EmailCard
+              cardRef={emailCardRef}
+              email={email}
+              onEmailChange={(v) => {
+                setEmail(v);
+                if (emailError) setEmailError(null);
+              }}
+              onSubmit={requestCode}
+              busy={phase === "sending"}
+              error={emailError}
+              demo={demo}
+              autoFocus={active}
+            />
+          </div>
+        ) : (
+          <div className={reducedMotion ? "wp-fade-in" : ""}>
+            <OtpCard
+              key={issue}
+              cardRef={otpCardRef}
+              email={email}
+              demo={demo}
+              demoCode={demoCode}
+              resendAt={resendAt}
+              busy={busy}
+              error={codeError}
+              notice={notice}
+              success={phase === "success"}
+              focusSignal={focusSignal}
+              inert={turning}
+              onVerify={verify}
+              onResend={resend}
+              onBack={back}
+            />
+          </div>
         )}
-      </div>
+        <p className="sr-only" role="status">
+          {step === "otp" && !turning ? "Code sent. Enter the 6-digit code." : ""}
+        </p>
+      </PageFrame>
 
-      {trail && (
-        <RocketTransition panelRef={otpCardRef} outgoingRef={emailCardRef} brandRootRef={rootRef} onLanded={onLanded} onFinished={onTrailDone} />
+      {turning && (
+        <>
+          {/* The sign-in page, now a sheet on top of the code page, being turned away. */}
+          <div ref={sheetRef} data-page-sheet inert aria-hidden className="absolute inset-0 z-[5] bg-wp-bg">
+            <PageFrame footer={footer} fill>
+              <EmailCard
+                cardRef={sheetCardRef}
+                email={email}
+                onEmailChange={noop}
+                onSubmit={noop}
+                busy
+                error={null}
+                demo={demo}
+                autoFocus={false}
+                inert
+              />
+            </PageFrame>
+          </div>
+          <PageTurnTransition sheetRef={sheetRef} onDone={onTurned} />
+        </>
       )}
     </div>
   );
