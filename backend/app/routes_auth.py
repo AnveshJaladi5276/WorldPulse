@@ -82,14 +82,16 @@ def request_code(body: RequestCodeIn, request: Request, db: DB, settings: Cfg, m
             secs = math.ceil(wait)
             raise _too_many(f"Please wait {secs}s before requesting a new code.", secs)
 
-    per_email = db.scalar(select(func.count()).where(OtpCode.email == email, OtpCode.created_at >= hour_ago)) or 0
+    # Limits count only codes that were actually emailed: a failed send must not lock anyone out.
+    sent = OtpCode.sent_at.is_not(None)
+    per_email = db.scalar(select(func.count()).where(OtpCode.email == email, sent, OtpCode.created_at >= hour_ago)) or 0
     if per_email >= settings.max_codes_per_email_per_hour:
         raise _too_many("Too many codes requested for this email. Please try again in an hour.", 3600)
     if not _is_local(ip):
-        per_ip = db.scalar(select(func.count()).where(OtpCode.request_ip == ip, OtpCode.created_at >= hour_ago)) or 0
+        per_ip = db.scalar(select(func.count()).where(OtpCode.request_ip == ip, sent, OtpCode.created_at >= hour_ago)) or 0
         if per_ip >= settings.max_codes_per_ip_per_hour:
             raise _too_many("Too many code requests from this network. Please try again later.", 3600)
-    today = db.scalar(select(func.count()).where(OtpCode.created_at >= now - timedelta(days=1))) or 0
+    today = db.scalar(select(func.count()).where(sent, OtpCode.created_at >= now - timedelta(days=1))) or 0
     if today >= settings.max_codes_per_day_total:
         raise HTTPException(
             status.HTTP_503_SERVICE_UNAVAILABLE,

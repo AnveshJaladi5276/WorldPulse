@@ -86,6 +86,14 @@ def test_email_delivery_failure_is_reported_and_the_code_is_unusable(client, mai
     assert request(client).status_code == 200
 
 
+def test_failed_sends_do_not_use_up_the_hourly_limit(client, mailer):
+    mailer.fail = True
+    for _ in range(8):
+        assert request(client).status_code == 502
+    mailer.fail = False
+    assert request(client).status_code == 200
+
+
 def test_unconfigured_email_fails_honestly(client):
     from app.mailer import get_mailer
 
