@@ -58,26 +58,6 @@ body {
   mask: url("/assets/logo/pulse-logo.png") center / contain no-repeat;
 }
 
-/* Line-art rocket: the three exhaust strokes flicker. */
-@keyframes wp-exhaust {
-  from {
-    transform: scaleY(0.7);
-    opacity: 0.7;
-  }
-  to {
-    transform: scaleY(1.12);
-    opacity: 1;
-  }
-}
-.wp-exhaust path {
-  transform-box: fill-box;
-  transform-origin: 50% 0;
-  animation: wp-exhaust 110ms ease-in-out infinite alternate;
-}
-.wp-exhaust path:nth-child(2) {
-  animation-delay: -55ms;
-}
-
 @keyframes wp-fade-in {
   from {
     opacity: 0;

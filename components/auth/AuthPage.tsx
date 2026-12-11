@@ -1,27 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { EMAIL_PATTERN } from "@/lib/auth/client";
 import { createAuthClient } from "@/lib/auth/fastApiClient";
 import { saveSignIn } from "@/lib/auth/session";
 import { BrandHero } from "./BrandPanel";
 import { EmailCard } from "./EmailCard";
 import { OtpCard } from "./OtpCard";
-import { PageTurnTransition } from "./PageTurnTransition";
 import { Starfield } from "./Starfield";
 
 type Step = "email" | "otp";
-/** idle → sending → turning (page turn) → idle on the code step. */
-type Phase = "idle" | "sending" | "turning" | "verifying" | "resending" | "success";
+type Phase = "idle" | "sending" | "verifying" | "resending" | "success";
 
-const RM = "(prefers-reduced-motion: reduce)";
-const subscribeRM = (cb: () => void) => {
-  const mq = window.matchMedia(RM);
-  mq.addEventListener("change", cb);
-  return () => mq.removeEventListener("change", cb);
-};
-const noop = () => {};
 
 interface AuthPageProps {
   /** True once the page is on screen (after the intro); focuses the email field. */
@@ -30,16 +21,12 @@ interface AuthPageProps {
   onReplay?: () => void;
 }
 
-/**
- * One page of the sign-in: starfield, logo, name, tagline and a card. The code page and the
- * sign-in page share it, so when the sign-in page is turned away the code page underneath has
- * exactly the same branding and alignment.
- */
-function PageFrame({ children, footer, fill }: { children: ReactNode; footer: ReactNode; fill?: boolean }) {
+/** The sign-in page frame: starfield, logo, name, tagline and the card slot. */
+function PageFrame({ children, footer }: { children: ReactNode; footer: ReactNode }) {
   return (
     <>
       <Starfield />
-      <div className={`relative z-[1] mx-auto flex min-h-[100svh] w-full max-w-[1320px] flex-col px-5 py-5 sm:px-10 sm:py-7 ${fill ? "h-full" : ""}`}>
+      <div className={`relative z-[1] mx-auto flex min-h-[100svh] w-full max-w-[1320px] flex-col px-5 py-5 sm:px-10 sm:py-7`}>
         <main className="flex flex-1 flex-col items-center pt-[clamp(1.5rem,6vh,4rem)] pb-8">
           <header>
             <BrandHero />
@@ -55,14 +42,12 @@ function PageFrame({ children, footer, fill }: { children: ReactNode; footer: Re
 }
 
 /**
- * WORLD PULSE sign-in: email → the rocket turns the page to reveal the code page → verify →
- * dashboard. Talks only to the AuthClient interface; demo mode is labelled on every step.
+ * WORLD PULSE sign-in: email → code page → verify → dashboard. Talks only to the AuthClient interface; demo mode is labelled on every step.
  */
 export function AuthPage({ active, onReplay }: AuthPageProps) {
   const router = useRouter();
   const client = useMemo(() => createAuthClient(), []);
   const demo = client.mode === "demo";
-  const reducedMotion = useSyncExternalStore(subscribeRM, () => window.matchMedia(RM).matches, () => false);
 
   const [step, setStep] = useState<Step>("email");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -76,14 +61,11 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
   const [focusSignal, setFocusSignal] = useState(0);
 
   const emailCardRef = useRef<HTMLDivElement>(null);
-  const sheetCardRef = useRef<HTMLDivElement>(null);
   const otpCardRef = useRef<HTMLDivElement>(null);
-  const sheetRef = useRef<HTMLDivElement>(null);
 
-  const turning = phase === "turning";
 
   const requestCode = useCallback(async () => {
-    if (phase !== "idle") return; // no double launches
+    if (phase !== "idle") return; // no double submits
     const value = email.trim();
     if (!EMAIL_PATTERN.test(value)) {
       setEmailError("Please enter a valid email address.");
@@ -103,18 +85,9 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
     setNotice(demo ? null : `We sent a code to your email.`);
     setIssue((n) => n + 1);
     setStep("otp");
-    if (reducedMotion) {
-      setPhase("idle");
-      setFocusSignal((n) => n + 1);
-    } else {
-      setPhase("turning");
-    }
-  }, [client, demo, email, phase, reducedMotion]);
-
-  const onTurned = useCallback(() => {
     setPhase("idle");
     setFocusSignal((n) => n + 1);
-  }, []);
+  }, [client, demo, email, phase]);
 
   const verify = useCallback(
     async (code: string) => {
@@ -191,7 +164,7 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
             />
           </div>
         ) : (
-          <div className={reducedMotion ? "wp-fade-in" : ""}>
+          <div className="wp-fade-in">
             <OtpCard
               key={issue}
               cardRef={otpCardRef}
@@ -204,7 +177,6 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
               notice={notice}
               success={phase === "success"}
               focusSignal={focusSignal}
-              inert={turning}
               onVerify={verify}
               onResend={resend}
               onBack={back}
@@ -212,31 +184,10 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
           </div>
         )}
         <p className="sr-only" role="status">
-          {step === "otp" && !turning ? "Code sent. Enter the 6-digit code." : ""}
+          {step === "otp" ? "Code sent. Enter the 6-digit code." : ""}
         </p>
       </PageFrame>
 
-      {turning && (
-        <>
-          {/* The sign-in page, now a sheet on top of the code page, being turned away. */}
-          <div ref={sheetRef} data-page-sheet inert aria-hidden className="absolute inset-0 z-[5] bg-wp-bg">
-            <PageFrame footer={footer} fill>
-              <EmailCard
-                cardRef={sheetCardRef}
-                email={email}
-                onEmailChange={noop}
-                onSubmit={noop}
-                busy
-                error={null}
-                demo={demo}
-                autoFocus={false}
-                inert
-              />
-            </PageFrame>
-          </div>
-          <PageTurnTransition sheetRef={sheetRef} onDone={onTurned} />
-        </>
-      )}
     </div>
   );
 }
