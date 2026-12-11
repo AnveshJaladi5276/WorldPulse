@@ -8,8 +8,75 @@
   --color-mute: #9a9894;
 }
 
-:root {
-  color-scheme: dark;
+/* Sign-in / dashboard palette. Values come from the theme variables below, so every utility
+   (bg-wp-bg, text-wp-fg, border-wp-line, …) follows Auto / Light / Dark. */
+@theme inline {
+  --color-wp-bg: var(--wp-bg);
+  --color-wp-fg: var(--wp-fg);
+  --color-wp-muted: var(--wp-muted);
+  --color-wp-line: var(--wp-line);
+  --color-wp-card: var(--wp-card);
+  --color-wp-field: var(--wp-field);
+  --color-wp-btn: var(--wp-btn);
+  --color-wp-btn-fg: var(--wp-btn-fg);
+  --color-wp-soft: var(--wp-soft);
+  --color-wp-danger: var(--wp-danger);
+  --font-display: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
+  --font-body: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-label: var(--font-mono-label), ui-monospace, monospace;
+}
+
+/* Light: warm ivory, black type. */
+:root,
+[data-theme="light"] {
+  --wp-bg: #f5f2e9;
+  --wp-fg: #111111;
+  --wp-muted: #6e6a62;
+  --wp-line: #e0dacd;
+  --wp-card: #faf8f2;
+  --wp-field: #fdfcf8;
+  --wp-btn: #161616;
+  --wp-btn-fg: #f5f2e9;
+  --wp-soft: #ebe6da;
+  --wp-danger: #a3321f;
+  --wp-shadow: 0 1px 2px rgb(60 45 20 / 0.04), 0 18px 40px -18px rgb(60 45 20 / 0.18);
+  --wp-smoke: 255 255 255;
+  --wp-smoke-shade: 196 186 168;
+}
+
+/* Dark: pure black, warm ivory type, subtle borders. */
+[data-theme="dark"] {
+  --wp-bg: #000000;
+  --wp-fg: #f5f2e9;
+  --wp-muted: #9b978d;
+  --wp-line: rgb(245 242 233 / 0.14);
+  --wp-card: #0b0b0a;
+  --wp-field: #121211;
+  --wp-btn: #f5f2e9;
+  --wp-btn-fg: #111111;
+  --wp-soft: #1c1c1a;
+  --wp-danger: #f08a73;
+  --wp-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 18px 40px -18px rgb(0 0 0 / 0.9);
+  --wp-smoke: 150 146 138;
+  --wp-smoke-shade: 60 58 54;
+}
+
+@media (prefers-color-scheme: dark) {
+  [data-theme="auto"] {
+    --wp-bg: #000000;
+    --wp-fg: #f5f2e9;
+    --wp-muted: #9b978d;
+    --wp-line: rgb(245 242 233 / 0.14);
+    --wp-card: #0b0b0a;
+    --wp-field: #121211;
+    --wp-btn: #f5f2e9;
+    --wp-btn-fg: #111111;
+    --wp-soft: #1c1c1a;
+    --wp-danger: #f08a73;
+    --wp-shadow: 0 1px 2px rgb(0 0 0 / 0.5), 0 18px 40px -18px rgb(0 0 0 / 0.9);
+    --wp-smoke: 150 146 138;
+    --wp-smoke-shade: 60 58 54;
+  }
 }
 
 html,
@@ -20,4 +87,52 @@ body {
 
 body {
   -webkit-font-smoothing: antialiased;
+}
+
+/* The supplied PULSE logo, recoloured to the theme's text colour (shape untouched). */
+.wp-logo {
+  background-color: var(--wp-fg);
+  -webkit-mask: url("/assets/logo/pulse-logo.png") center / contain no-repeat;
+  mask: url("/assets/logo/pulse-logo.png") center / contain no-repeat;
+}
+
+/* Rocket engine flame flicker. */
+@keyframes wp-flame {
+  0%,
+  100% {
+    transform: scaleX(1) scaleY(1);
+  }
+  25% {
+    transform: scaleX(1.18) scaleY(0.9);
+  }
+  50% {
+    transform: scaleX(0.86) scaleY(1.08);
+  }
+  75% {
+    transform: scaleX(1.1) scaleY(0.95);
+  }
+}
+.wp-flame {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+  animation: wp-flame 90ms linear infinite;
+}
+.wp-flame-slow {
+  transform-box: fill-box;
+  transform-origin: 100% 50%;
+  animation: wp-flame 140ms linear infinite reverse;
+}
+
+@keyframes wp-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.wp-fade-in {
+  animation: wp-fade-in 260ms ease-out both;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LoginScreen } from "@/components/auth/LoginScreen";
+import { AuthPage } from "@/components/auth/AuthPage";
 
 /**
  * Fallback for visitors who prefer reduced motion or whose browser has no WebGL: the logo alone
@@ -67,11 +67,11 @@ export function StaticIntro({ reason }: { reason: "reduced-motion" | "no-webgl" 
       </div>
 
       <div
-        className={`flex min-h-full items-center justify-center transition-opacity duration-500 ${open ? "opacity-100" : "opacity-0"}`}
+        className={`min-h-full transition-opacity duration-500 ${open ? "opacity-100" : "opacity-0"}`}
         aria-hidden={!open}
         inert={!open}
       >
-        <LoginScreen active={open} onReplay={() => setOpen(false)} />
+        <AuthPage active={open} onReplay={() => setOpen(false)} />
       </div>
     </main>
   );

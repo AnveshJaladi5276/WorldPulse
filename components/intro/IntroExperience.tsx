@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { IntroController } from "@/lib/intro/introController";
-import { LoginScreen } from "@/components/auth/LoginScreen";
+import { AuthPage } from "@/components/auth/AuthPage";
 import { StaticIntro } from "./StaticIntro";
 import { hasWebGL } from "@/lib/intro/webgl";
 
@@ -140,17 +140,15 @@ function CinematicIntro() {
         <span className="block h-8 w-px animate-pulse bg-cream/50" />
       </div>
 
-      {/* Login: faded in by the scene as the camera emerges inside the L–S gap. */}
+      {/* Sign-in page: faded in by the scene as the camera emerges inside the L–S gap. */}
       <div
         ref={loginLayerRef}
         className="fixed inset-0 overflow-y-auto"
-        style={{ opacity: 0, visibility: "hidden", background: "radial-gradient(ellipse at center, rgba(0,0,0,0.82) 35%, rgba(0,0,0,0.45) 100%)" }}
+        style={{ opacity: 0, visibility: "hidden" }}
         inert={!loginOpen}
         aria-hidden={!loginOpen}
       >
-        <div className="flex min-h-full items-center justify-center">
-          <LoginScreen active={loginOpen} onReplay={replay} />
-        </div>
+        <AuthPage active={loginOpen} onReplay={replay} />
       </div>
 
       {debug && (

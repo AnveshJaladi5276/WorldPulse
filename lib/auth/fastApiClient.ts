@@ -18,6 +18,8 @@ export class FastApiAuthClient implements AuthClient {
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify(body),
+      // A stalled connection becomes a clear network error instead of an endless spinner.
+      signal: AbortSignal.timeout(15_000),
     });
     const data = await res.json().catch(() => ({}));
     return { ok: res.ok, data } as { ok: boolean; data: Record<string, unknown> };
@@ -27,7 +29,7 @@ export class FastApiAuthClient implements AuthClient {
     try {
       const { ok, data } = await this.post("/auth/otp/request", { email });
       if (!ok) return { ok: false, error: String(data.detail ?? "Could not send the code. Try again.") };
-      return { ok: true, resendInSec: Number(data.resend_in_sec ?? 30) };
+      return { ok: true, resendInSec: Number(data.resend_in_sec ?? 60) };
     } catch {
       return { ok: false, error: "Network error. Check your connection and try again." };
     }

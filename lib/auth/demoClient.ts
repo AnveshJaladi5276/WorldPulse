@@ -11,7 +11,7 @@ export class DemoAuthClient implements AuthClient {
   readonly mode = "demo" as const;
   private pending: { email: string; code: string; expires: number; attempts: number } | null = null;
 
-  constructor(private readonly latencyMs = 900) {}
+  constructor(private readonly latencyMs = 650) {}
 
   async requestOtp(email: string): Promise<RequestOtpResult> {
     await wait(this.latencyMs);
@@ -20,7 +20,7 @@ export class DemoAuthClient implements AuthClient {
     crypto.getRandomValues(digits);
     const code = String(digits[0] % 10 ** OTP_LENGTH).padStart(OTP_LENGTH, "0");
     this.pending = { email, code, expires: Date.now() + 5 * 60_000, attempts: 0 };
-    return { ok: true, resendInSec: 30, demoCode: code };
+    return { ok: true, resendInSec: 60, demoCode: code };
   }
 
   async verifyOtp(email: string, code: string): Promise<VerifyOtpResult> {

@@ -116,7 +116,8 @@ export function SceneDirector({
     if (layer) {
       layer.style.opacity = String(t.login);
       layer.style.visibility = t.login > 0 ? "visible" : "hidden";
-      layer.style.transform = `translateY(${(1 - t.login) * 14}px)`;
+      // No transform once fully shown: fixed-position children (the rocket overlay) must use the viewport.
+      layer.style.transform = t.login >= 1 ? "none" : `translateY(${(1 - t.login) * 14}px)`;
     }
     if (!c.complete) s.loginShown = false;
     else if (!s.loginShown) {
