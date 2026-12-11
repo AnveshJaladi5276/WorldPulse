@@ -24,8 +24,8 @@ function seeded(seed: number) {
 function makeStars(): Star[] {
   const rnd = seeded(20261211);
   const stars: Star[] = [];
-  for (let i = 0; i < 90; i++) {
-    const sparkle = i < 16;
+  for (let i = 0; i < 34; i++) {
+    const sparkle = i < 9;
     let x = rnd() * 100;
     // Keep the big sparkles out of the centre column, where the logo and card sit.
     if (sparkle && x > 30 && x < 70) x = x < 50 ? x - 24 : x + 24;
@@ -35,8 +35,8 @@ function makeStars(): Star[] {
       size: sparkle ? 11 + rnd() * 13 : 1.4 + rnd() * 1.8,
       sparkle,
       opacity: sparkle ? 0.75 + rnd() * 0.25 : 0.35 + rnd() * 0.55,
-      delay: -rnd() * 6,
-      period: 3 + rnd() * 4,
+      delay: -rnd() * 5,
+      period: 2.2 + rnd() * 3.3,
     });
   }
   return stars;
@@ -54,7 +54,7 @@ export function Starfield() {
           top: `${s.y}%`,
           width: s.size,
           height: s.size,
-          opacity: s.opacity,
+          ["--o" as string]: s.opacity,
           animationDelay: `${s.delay}s`,
           animationDuration: `${s.period}s`,
         };

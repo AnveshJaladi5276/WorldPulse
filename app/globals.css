@@ -92,18 +92,24 @@ body {
   animation: wp-fade-in 260ms ease-out both;
 }
 
+/* Each star fades almost out and shrinks, then brightens back, on its own rhythm. */
 @keyframes wp-twinkle {
   0%,
   100% {
-    filter: none;
+    opacity: var(--o, 1);
     scale: 1;
   }
-  50% {
-    filter: brightness(0.45);
-    scale: 0.82;
+  45% {
+    opacity: calc(var(--o, 1) * 0.12);
+    scale: 0.5;
+  }
+  55% {
+    opacity: calc(var(--o, 1) * 0.12);
+    scale: 0.5;
   }
 }
 .wp-twinkle {
+  opacity: var(--o, 1);
   animation: wp-twinkle 4s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
