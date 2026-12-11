@@ -1,0 +1,38 @@
+"""Database engine and sessions (SQLAlchemy 2, PostgreSQL via the pure-Python pg8000 driver)."""
+
+from collections.abc import Iterator
+from functools import lru_cache
+
+from sqlalchemy import Engine, create_engine
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+
+from .config import get_settings
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+@lru_cache
+def get_engine() -> Engine:
+    return create_engine(get_settings().database_url, pool_pre_ping=True)
+
+
+@lru_cache
+def _session_factory() -> sessionmaker[Session]:
+    return sessionmaker(bind=get_engine(), expire_on_commit=False)
+
+
+def get_db() -> Iterator[Session]:
+    db = _session_factory()()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+def init_db(engine: Engine | None = None) -> None:
+    """Create any missing tables (schema in models.py)."""
+    from . import models  # noqa: F401  (registers the tables)
+
+    Base.metadata.create_all(engine or get_engine())

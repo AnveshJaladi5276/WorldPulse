@@ -3,14 +3,11 @@
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type KeyboardEvent, type RefObject } from "react";
 import { OTP_LENGTH } from "@/lib/auth/client";
 import { fillCode, formatCountdown, maskEmail } from "@/lib/auth/format";
-import { DemoNote } from "./EmailCard";
 import { ArrowLeft, ArrowRight, Spinner } from "./icons";
 
 interface OtpCardProps {
   cardRef: RefObject<HTMLDivElement | null>;
   email: string;
-  demoCode: string | null;
-  demo: boolean;
   /** Epoch ms when "Resend" becomes available. */
   resendAt: number;
   busy: "verifying" | "resending" | null;
@@ -107,13 +104,6 @@ export function OtpCard({ cardRef, ...p }: OtpCardProps) {
           Change
         </button>
       </div>
-
-      {p.demo && (
-        <DemoNote>
-          {" "}
-          Your code: <span className="font-label font-semibold tracking-[0.2em] text-wp-fg">{p.demoCode}</span>
-        </DemoNote>
-      )}
 
       <form className="mt-5" onSubmit={submit} noValidate>
         <fieldset disabled={locked}>

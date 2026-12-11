@@ -4,7 +4,6 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { EMAIL_PATTERN } from "@/lib/auth/client";
 import { createAuthClient } from "@/lib/auth/fastApiClient";
-import { saveSignIn } from "@/lib/auth/session";
 import { BrandHero } from "./BrandPanel";
 import { EmailCard } from "./EmailCard";
 import { OtpCard } from "./OtpCard";
@@ -42,12 +41,11 @@ function PageFrame({ children, footer }: { children: ReactNode; footer: ReactNod
 }
 
 /**
- * WORLD PULSE sign-in: email → code page → verify → dashboard. Talks only to the AuthClient interface; demo mode is labelled on every step.
+ * WORLD PULSE sign-in: email → code page → verify → dashboard. Talks only to the AuthClient interface; the server sends and checks every code.
  */
 export function AuthPage({ active, onReplay }: AuthPageProps) {
   const router = useRouter();
   const client = useMemo(() => createAuthClient(), []);
-  const demo = client.mode === "demo";
 
   const [step, setStep] = useState<Step>("email");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -55,7 +53,6 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
   const [emailError, setEmailError] = useState<string | null>(null);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const [demoCode, setDemoCode] = useState<string | null>(null);
   const [resendAt, setResendAt] = useState(0);
   const [issue, setIssue] = useState(0); // bumps on every new code: resets the boxes
   const [focusSignal, setFocusSignal] = useState(0);
@@ -79,15 +76,14 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
       setPhase("idle");
       return;
     }
-    setDemoCode(res.demoCode ?? null);
     setResendAt(Date.now() + res.resendInSec * 1000);
     setCodeError(null);
-    setNotice(demo ? null : `We sent a code to your email.`);
+    setNotice("We sent a code to your email.");
     setIssue((n) => n + 1);
     setStep("otp");
     setPhase("idle");
     setFocusSignal((n) => n + 1);
-  }, [client, demo, email, phase]);
+  }, [client, email, phase]);
 
   const verify = useCallback(
     async (code: string) => {
@@ -102,7 +98,6 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
         return;
       }
       setPhase("success");
-      saveSignIn({ email: email.trim(), mode: client.mode, signedInAt: Date.now() });
       router.push("/dashboard");
     },
     [client, email, router],
@@ -118,13 +113,12 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
       setPhase("idle");
       return;
     }
-    setDemoCode(res.demoCode ?? null);
     setResendAt(Date.now() + res.resendInSec * 1000);
     setIssue((n) => n + 1);
-    setNotice(demo ? "A new demo code was generated." : "A new code is on its way.");
+    setNotice("We sent a new code. Earlier codes no longer work.");
     setPhase("idle");
     setFocusSignal((n) => n + 1);
-  }, [client, demo, email]);
+  }, [client, email]);
 
   const back = useCallback(() => {
     setStep("email");
@@ -159,7 +153,6 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
               onSubmit={requestCode}
               busy={phase === "sending"}
               error={emailError}
-              demo={demo}
               autoFocus={active}
             />
           </div>
@@ -169,8 +162,6 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
               key={issue}
               cardRef={otpCardRef}
               email={email}
-              demo={demo}
-              demoCode={demoCode}
               resendAt={resendAt}
               busy={busy}
               error={codeError}

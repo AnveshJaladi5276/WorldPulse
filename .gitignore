@@ -22,3 +22,10 @@ tmp/
 
 # local review pages (hotlinked thumbnails)
 public/_review/
+
+# python backend
+backend/.venv/
+__pycache__/
+.pytest_cache/
+backend/test.sqlite3
+backend/outbox/

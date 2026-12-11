@@ -1,0 +1,60 @@
+"""Settings, read from environment variables (and backend/.env in development)."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal
+
+from pydantic import Field, model_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+BACKEND_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
+
+    wp_env: Literal["development", "test", "production"] = "development"
+    database_url: str
+    # Key for HMAC hashing of one-time codes and session tokens. Never sent anywhere.
+    wp_secret_key: str = Field(min_length=32)
+
+    wp_frontend_origin: str = "http://localhost:3000"
+    wp_cookie_secure: bool = False
+    # Header that carries the real client address, set by a proxy you control in deployment
+    # (e.g. "x-real-ip"). Empty = use the connecting address. Never X-Forwarded-For from browsers:
+    # the Next.js /api rewrite passes that header through unchanged, so it can be forged.
+    wp_client_ip_header: str = ""
+
+    # Transactional email (Brevo). Keys live only here, on the server.
+    brevo_api_key: str = ""
+    brevo_sender_email: str = ""
+    brevo_sender_name: str = "World Pulse"
+    # Development/test only: write emails to this folder instead of sending them. Refused in production.
+    wp_dev_outbox_dir: str = ""
+
+    # One-time code policy.
+    otp_ttl_seconds: int = 300
+    resend_cooldown_seconds: int = 60
+    max_codes_per_email_per_hour: int = 5
+    max_codes_per_ip_per_hour: int = 20
+    # Site-wide cap; stays under Brevo's free 300 emails/day so the quota is never exhausted.
+    max_codes_per_day_total: int = 280
+    max_attempts_per_code: int = 5
+    max_failed_attempts_per_email_per_hour: int = 15
+
+    session_days: int = 7
+    session_cookie_name: str = "wp_session"
+
+    @model_validator(mode="after")
+    def _production_rules(self) -> "Settings":
+        if self.wp_env == "production":
+            if self.wp_dev_outbox_dir:
+                raise ValueError("WP_DEV_OUTBOX_DIR must not be set in production")
+            if not self.wp_cookie_secure:
+                raise ValueError("WP_COOKIE_SECURE must be true in production")
+        return self
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()  # type: ignore[call-arg]

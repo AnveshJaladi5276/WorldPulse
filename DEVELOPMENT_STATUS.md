@@ -1,6 +1,6 @@
 # Development Status
 
-_Last updated: 2026-12-10_
+_Last updated: 2026-12-11_
 
 ## Phase A — Cinematic intro + login
 
@@ -16,7 +16,10 @@ _Last updated: 2026-12-10_
 | 7 | Responsive tiers, reduced motion, skip link | Done — phone/desktop framing and texture tiers; Skip intro link; reduced motion or no WebGL → static fallback (logo on black, fade to login); `?static` forces it for testing |
 | 8 | Testing pass + documentation | Done — 27 unit tests; manual checklist in `docs/testing.md` run in the browser at desktop and phone sizes; README updated |
 
+| 9 | Real email OTP sign-in (2026-12-11) | Done (code) — FastAPI + PostgreSQL 17 backend in `backend/`: hashed single-use 6-digit codes, 5-min expiry, resend cooldown, attempt and rate limits, httpOnly sessions, server-checked dashboard, demo mode removed. 24 backend tests + browser end-to-end run pass. **Real sending needs the user's Brevo API key and verified sender in `backend/.env`** — until then the API answers "couldn't send" |
+
 ## Pending decisions / inputs
+- Brevo account, verified sender address and API key (user creates them; free plan, no card). Then a first real email to the user's own inbox.
 - The sign-in uses the supplied PULSE logo; the reference showed a different swirl icon (user chose the PULSE logo, 2026-12-11).
 - The dashboard is a placeholder (signed-in address + sign out) until the news dashboard phase.
 

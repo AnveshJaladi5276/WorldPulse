@@ -11,13 +11,23 @@ The page the intro dives into (and the static fallback opens): a centred sign-in
 | `components/auth/EmailCard.tsx` | "Sign in" card: email field, Continue (validates; disabled while sending) |
 | `components/auth/OtpCard.tsx` | "Verify code" card: masked address + Change, six boxes, resend countdown, Verify, Back to email entry |
 | `lib/auth/format.ts` | `maskEmail`, `fillCode` (typing/paste into the boxes), `formatCountdown` — unit-tested |
-| `lib/auth/session.ts` | Browser record of a finished sign-in (sessionStorage) used by the dashboard |
-| `app/dashboard/page.tsx`, `components/dashboard/Dashboard.tsx` | Where a successful sign-in lands; redirects to `/` without one |
+| `lib/auth/fastApiClient.ts` | Browser client: `/api/auth/otp/request`, `/api/auth/otp/verify`, `/api/auth/logout`; turns server and network failures into messages |
+| `lib/auth/serverSession.ts` | Server-side: reads the `wp_session` cookie and asks the API's `/auth/me` whether it is a live session |
+| `app/dashboard/page.tsx`, `components/dashboard/Dashboard.tsx` | Rendered only after the server-side session check; otherwise redirects to `/`. Sign out revokes the session on the server |
+| `backend/` | FastAPI service: generates, hashes, emails and checks codes; users and sessions in PostgreSQL (see `backend/README.md`) |
 
 ## Email → code
 Continue validates the address and requests a code (button disabled, "Sending code…"; it cannot be submitted twice). The code card then replaces the sign-in card with a short fade and the first code box is focused. There is no rocket or page-turn animation (removed at the user's request).
 
 ## Auth behaviour
-- `AuthClient` interface unchanged. Without `NEXT_PUBLIC_AUTH_API_URL` the **demo client** is used: no email is sent, a random code is generated per request and shown on screen, every step says "Demo mode". Codes expire after 5 minutes, lock after 5 wrong attempts, and are single-use; resend is available after 60 s.
-- With `NEXT_PUBLIC_AUTH_API_URL` the FastAPI client is used (15 s request timeout → "Network error…" message; server `detail` messages are shown as-is).
-- After a correct code the app stores `{email, mode}` in sessionStorage and opens `/dashboard`. In demo mode that record is the whole "session" and the dashboard says so; in live mode the backend's httpOnly cookie is the real session (server-side checks arrive with Phase B).
+- **Request:** Continue → `POST /api/auth/otp/request`. The server creates a 6-digit code, stores only its keyed hash (5-minute expiry), and emails it through Brevo. The code page opens **only after the server confirms the email was accepted**. If sending fails, the email step shows "We couldn't send the verification email right now. Please try again." and the user can retry at once.
+- **Verify:** `POST /api/auth/otp/verify`. The server checks the code, expiry, single use, that it is the latest code for that email, and the attempt count. On success it marks the code used, creates the user on first sign-in, and sets an httpOnly `wp_session` cookie. The browser then opens `/dashboard`.
+- **Dashboard:** the page is rendered on the server only after `/auth/me` confirms the cookie's session. Without one it redirects to `/`. Nothing in browser storage counts as signed in.
+- **Resend:** available after 60 s. It sends a new code and the old one stops working.
+- **Limits:**
+  - 5 wrong tries per code.
+  - 15 wrong tries per email per hour.
+  - 5 codes per email per hour.
+  - 280 codes per day site-wide.
+- **Messages:** errors come from the server as plain text — invalid email, could not send, expired, wrong code (with tries left), too many attempts, wait N s. A dropped connection shows "Network error…".
+- **No demo mode:** codes are never shown on screen and never returned by the API. Automated tests use a development-only outbox folder or a fake mailer instead.

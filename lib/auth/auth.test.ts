@@ -1,6 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { fillCode, formatCountdown, maskEmail } from "./format";
-import { DemoAuthClient } from "./demoClient";
 import { FastApiAuthClient } from "./fastApiClient";
 
 describe("maskEmail", () => {
@@ -40,52 +39,6 @@ describe("formatCountdown", () => {
   });
 });
 
-describe("demo auth client", () => {
-  it("issues a random 6-digit code and verifies only that code", async () => {
-    const c = new DemoAuthClient(0);
-    const r = await c.requestOtp("a@b.co");
-    expect(r.ok).toBe(true);
-    if (!r.ok) return;
-    expect(r.demoCode).toMatch(/^\d{6}$/);
-    const wrong = r.demoCode === "000000" ? "111111" : "000000";
-    expect((await c.verifyOtp("a@b.co", wrong)).ok).toBe(false);
-    expect((await c.verifyOtp("a@b.co", r.demoCode!)).ok).toBe(true);
-    // Single use.
-    expect((await c.verifyOtp("a@b.co", r.demoCode!)).ok).toBe(false);
-  });
-  it("rejects an invalid email", async () => {
-    expect((await new DemoAuthClient(0).requestOtp("not-an-email")).ok).toBe(false);
-  });
-  it("an expired code is refused", async () => {
-    vi.useFakeTimers();
-    try {
-      const c = new DemoAuthClient(0);
-      const p = c.requestOtp("a@b.co");
-      await vi.runAllTimersAsync();
-      const r = await p;
-      if (!r.ok) throw new Error("request failed");
-      vi.setSystemTime(Date.now() + 5 * 60_000 + 1);
-      const v = c.verifyOtp("a@b.co", r.demoCode!);
-      await vi.runAllTimersAsync();
-      const res = await v;
-      expect(res.ok).toBe(false);
-      if (!res.ok) expect(res.error).toMatch(/expired/i);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-  it("locks after five wrong attempts", async () => {
-    const c = new DemoAuthClient(0);
-    const r = await c.requestOtp("a@b.co");
-    if (!r.ok) throw new Error("request failed");
-    const wrong = r.demoCode === "000000" ? "111111" : "000000";
-    for (let i = 0; i < 5; i++) await c.verifyOtp("a@b.co", wrong);
-    const res = await c.verifyOtp("a@b.co", r.demoCode!);
-    expect(res.ok).toBe(false);
-    if (!res.ok) expect(res.error).toMatch(/too many/i);
-  });
-});
-
 describe("live (FastAPI) client", () => {
   it("turns a failed connection into a clear network error", async () => {
     const real = globalThis.fetch;
@@ -111,4 +64,54 @@ describe("live (FastAPI) client", () => {
       globalThis.fetch = real;
     }
   });
+});
+
+describe("live client responses", () => {
+  const withFetch = async (status: number, body: unknown, run: (c: FastApiAuthClient, calls: [string, RequestInit][]) => Promise<void>) => {
+    const real = globalThis.fetch;
+    const calls: [string, RequestInit][] = [];
+    globalThis.fetch = ((url: string, init: RequestInit) => {
+      calls.push([url, init]);
+      return Promise.resolve(new Response(body === undefined ? null : JSON.stringify(body), { status }));
+    }) as typeof fetch;
+    try {
+      await run(new FastApiAuthClient("/api"), calls);
+    } finally {
+      globalThis.fetch = real;
+    }
+  };
+
+  it("posts to the site's own /api path with cookies and never receives a code", () =>
+    withFetch(200, { resend_in_sec: 45, expires_in_sec: 300 }, async (c, calls) => {
+      const res = await c.requestOtp("a@b.co");
+      expect(res).toEqual({ ok: true, resendInSec: 45 });
+      expect(calls[0][0]).toBe("/api/auth/otp/request");
+      expect(calls[0][1].credentials).toBe("include");
+    }));
+  it("reports a failed email delivery instead of opening the code page", () =>
+    withFetch(502, { detail: "We couldn't send the verification email right now. Please try again." }, async (c) => {
+      const res = await c.requestOtp("a@b.co");
+      expect(res.ok).toBe(false);
+      if (!res.ok) expect(res.error).toMatch(/couldn't send/);
+    }));
+  it("gives a sending error when the backend is down behind the proxy", () =>
+    withFetch(500, undefined, async (c) => {
+      const res = await c.requestOtp("a@b.co");
+      if (!res.ok) expect(res.error).toMatch(/couldn't send/);
+      else throw new Error("expected failure");
+    }));
+  it("passes the resend cooldown message through", () =>
+    withFetch(429, { detail: "Please wait 42s before requesting a new code." }, async (c) => {
+      expect(await c.requestOtp("a@b.co")).toEqual({ ok: false, error: "Please wait 42s before requesting a new code." });
+    }));
+  it("turns validation errors into plain messages", () =>
+    withFetch(422, { detail: [{ loc: ["body", "email"], msg: "value is not a valid email address" }] }, async (c) => {
+      expect(await c.requestOtp("x@y")).toEqual({ ok: false, error: "Please enter a valid email address." });
+    }));
+  it("signs out with a POST to /api/auth/logout", () =>
+    withFetch(204, undefined, async (c, calls) => {
+      await c.signOut();
+      expect(calls[0][0]).toBe("/api/auth/logout");
+      expect(calls[0][1].method).toBe("POST");
+    }));
 });

@@ -10,14 +10,13 @@ interface EmailCardProps {
   onSubmit: () => void;
   busy: boolean;
   error: string | null;
-  demo: boolean;
   /** Focus the field when the card becomes usable. */
   autoFocus: boolean;
   inert?: boolean;
 }
 
 /** Step 1: email address → Continue. */
-export function EmailCard({ cardRef, email, onEmailChange, onSubmit, busy, error, demo, autoFocus, inert }: EmailCardProps) {
+export function EmailCard({ cardRef, email, onEmailChange, onSubmit, busy, error, autoFocus, inert }: EmailCardProps) {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (autoFocus) input.current?.focus({ preventScroll: true });
@@ -40,7 +39,6 @@ export function EmailCard({ cardRef, email, onEmailChange, onSubmit, busy, error
     >
       <h2 className="font-display text-[clamp(1.7rem,2.6vw,2.2rem)] leading-tight font-extrabold">Sign in</h2>
       <p className="mt-1.5 text-[15px] text-wp-fg/85">Access your World Pulse account.</p>
-      {demo && <DemoNote />}
 
       <form className="mt-6" onSubmit={submit} noValidate>
         <label htmlFor="login-email" className="text-[15px] font-semibold">
@@ -92,13 +90,5 @@ export function EmailCard({ cardRef, email, onEmailChange, onSubmit, busy, error
         </button>
       </form>
     </div>
-  );
-}
-
-export function DemoNote({ children }: { children?: React.ReactNode }) {
-  return (
-    <p role="note" className="mt-4 rounded-md border border-dashed border-wp-line bg-wp-soft/50 px-3 py-2 text-xs text-wp-muted">
-      <span className="font-semibold text-wp-fg">Demo mode</span> — no email is sent.{children}
-    </p>
   );
 }

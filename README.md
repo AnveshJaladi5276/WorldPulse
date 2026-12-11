@@ -12,26 +12,28 @@ This repository currently contains **Phase A**: the cinematic intro, the sign-in
    - the camera dives into the gap between the **L** and the **S**;
    - the sign-in page appears out of that black.
 3. Stop part-way and it slowly drifts back to the start. "Replay intro" on the sign-in page starts over.
-4. Sign-in (black starfield, centred logo, "WORLD PULSE" and the tagline THE WORLD, IN EVERY PULSE): enter an email → Continue → the code page fades in → six-digit code → dashboard. **Demo mode** — no email is sent; the code is shown on screen. See `docs/auth-architecture.md`.
+4. Sign-in (black starfield, centred logo, "WORLD PULSE" and the tagline THE WORLD, IN EVERY PULSE): enter an email → Continue → the code page fades in → six-digit code → dashboard. The code is generated, emailed (Brevo) and checked by the FastAPI backend in `backend/`; the dashboard opens only with a server-verified session. See `docs/auth-architecture.md` and `backend/README.md`.
 
 Visitors who prefer reduced motion, or whose browser has no WebGL, get a calm static version: the logo on black, then a fade to the same sign-in page.
 
 ## Requirements
 - Node.js 20+ (developed on Node 24)
 - npm
+- For sign-in: Python 3.12+ and PostgreSQL 17 (see `backend/README.md`)
 
 ## Setup & run
 ```bash
 npm install
 npm run dev        # http://localhost:3000
 ```
+Sign-in also needs the API running on port 8000 (`backend\.venv\Scripts\python -m uvicorn app.main:app --app-dir backend --port 8000`); without it the page shows a "couldn't send" error. Set `WP_API_ORIGIN` if the API runs elsewhere.
 
 Useful URLs while developing:
 | URL | Shows |
 |---|---|
 | `/?debug` | Crosshair on the L–S gap target + live stage/progress readout |
 | `/?static` | The reduced-motion / no-WebGL fallback on any device (quickest way to the sign-in) |
-| `/dashboard` | Where a successful sign-in lands (redirects to `/` without one) |
+| `/dashboard` | Where a successful sign-in lands; the server checks the session with the API and redirects to `/` without one |
 
 ## Commands
 | Command | Purpose |
@@ -44,15 +46,14 @@ Useful URLs while developing:
 | `npm run assets:logo` | Re-generate the traced logo + SDF textures from `assets-source/logo/` |
 
 ## Sign-in backend
-The UI talks to an `AuthClient` interface (`lib/auth/client.ts`).
-- Default: `DemoAuthClient` — frontend only, sends nothing, generates a random code per request and shows it on screen.
-- Set `NEXT_PUBLIC_AUTH_API_URL` to switch to `FastApiAuthClient` (Phase B), which calls `POST /auth/otp/request` and `POST /auth/otp/verify`. No secrets live in the browser or in Git.
+`backend/` is a FastAPI + PostgreSQL service (see `backend/README.md`). The browser calls `/api/auth/*` on the site and Next.js forwards it to the API (`next.config.ts`), so the httpOnly session cookie is first-party. Email provider keys live only in `backend/.env` (git-ignored); nothing secret is in the browser or in Git. There is no demo mode.
 
 ## Folders
 - `app/` — Next.js App Router entry
 - `components/intro/` — 3D scene, spiral, logo, static fallback; `components/auth/` — sign-in and code entry; `components/dashboard/` — post-sign-in page
 - `lib/intro/` — pure, unit-tested logic (timeline, scroll controller, framing, layout, shaders)
-- `lib/auth/` — auth clients, formatting helpers, sign-in record
+- `lib/auth/` — API client, server-side session check, formatting helpers
+- `backend/` — FastAPI sign-in API (codes, email, sessions) and its tests
 - `assets-source/` — untouched source artwork (logo, storyboard)
 - `public/assets/` — web-ready assets (logo textures, news photos)
 - `scripts/` — build-time asset scripts (not shipped to the browser)

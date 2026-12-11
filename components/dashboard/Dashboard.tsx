@@ -1,42 +1,23 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useSyncExternalStore } from "react";
-import { clearSignIn, readSignIn, type SignInRecord } from "@/lib/auth/session";
+import { useState } from "react";
+import { createAuthClient } from "@/lib/auth/fastApiClient";
 import { BrandMark } from "@/components/auth/BrandPanel";
 
-const noop = () => () => {};
-let cache: { raw: string | null; value: SignInRecord | null } = { raw: null, value: null };
-/** Stable snapshot of the stored sign-in (useSyncExternalStore needs referential stability). */
-function snapshot(): SignInRecord | null {
-  let raw: string | null = null;
-  try {
-    raw = sessionStorage.getItem("wp-session");
-  } catch {
-    raw = null;
-  }
-  if (raw !== cache.raw) cache = { raw, value: readSignIn() };
-  return cache.value;
-}
-
 /**
- * The page a successful sign-in opens. The news dashboard itself is built in a later phase;
- * this shows who is signed in (and whether it is a demo sign-in) and lets them sign out.
- * Without a sign-in it sends the visitor back to the start.
+ * The page a successful sign-in opens. The news dashboard itself is built in a later phase.
+ * The page that renders this has already checked the session with the backend.
  */
-export function Dashboard() {
+export function Dashboard({ email }: { email: string }) {
   const router = useRouter();
-  const session = useSyncExternalStore(noop, snapshot, () => undefined);
+  const [leaving, setLeaving] = useState(false);
 
-  useEffect(() => {
-    if (session === null) router.replace("/");
-  }, [session, router]);
-
-  if (!session) return <div className="min-h-[100svh] bg-wp-bg" />;
-
-  const signOut = () => {
-    clearSignIn();
+  const signOut = async () => {
+    setLeaving(true);
+    await createAuthClient().signOut();
     router.replace("/");
+    router.refresh();
   };
 
   return (
@@ -48,9 +29,10 @@ export function Dashboard() {
             <button
               type="button"
               onClick={signOut}
+              disabled={leaving}
               className="rounded-full border border-wp-line px-4 py-2 text-xs font-semibold hover:bg-wp-soft focus-visible:ring-2 focus-visible:ring-wp-fg/40 focus-visible:outline-none"
             >
-              Sign out
+              {leaving ? "Signing out…" : "Sign out"}
             </button>
           </div>
         </header>
@@ -62,16 +44,9 @@ export function Dashboard() {
           </h1>
           <span aria-hidden className="mt-6 block h-0.5 w-9 bg-wp-fg" />
           <p className="mt-6 max-w-lg text-[15px] leading-relaxed text-wp-fg/80">
-            Signed in as <span className="font-semibold">{session.email}</span>.
+            Signed in as <span className="font-semibold">{email}</span>.
           </p>
-          {session.mode === "demo" ? (
-            <p role="note" className="mt-4 max-w-lg rounded-md border border-dashed border-wp-line bg-wp-soft/50 px-3 py-2 text-xs text-wp-muted">
-              <span className="font-semibold text-wp-fg">Demo sign-in</span> — no account exists and no email was sent. The news
-              dashboard arrives in the next phase.
-            </p>
-          ) : (
-            <p className="mt-4 max-w-lg text-sm text-wp-muted">The news dashboard arrives in the next phase.</p>
-          )}
+          <p className="mt-4 max-w-lg text-sm text-wp-muted">The news dashboard arrives in the next phase.</p>
         </section>
       </div>
     </main>
