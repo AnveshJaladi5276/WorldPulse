@@ -21,15 +21,25 @@ const TABS = [
 ] as const;
 
 export function MyPulseView() {
-  const { route, setParams } = usePulse();
+  const { route, setParams, email } = usePulse();
+  const { syncError, ready } = usePulseState();
   const tab = TABS.some(([t]) => t === route.params.tab) ? route.params.tab : "overview";
   return (
     <ViewShell
       eyebrow="My Pulse"
       title="Your world"
       intro="Saved stories, reading history, what you follow and your reading streak."
-      badge={<DemoBadge>Stored on this device until accounts are connected</DemoBadge>}
+      badge={<DemoBadge>{email ? `Synced to ${email}` : "Stored on this device until accounts are connected"}</DemoBadge>}
     >
+      {syncError && (
+        <Panel as="div" className="flex flex-wrap items-center justify-between gap-3 border-white/20 px-5 py-3 text-[13px]" role="status">
+          Couldn&apos;t reach your account — changes may not be saved.
+          <button type="button" onClick={() => pulseActions.retrySync()} className="underline underline-offset-2">
+            Try again
+          </button>
+        </Panel>
+      )}
+      {email && !ready && <p className="px-2 text-[13px] text-wp-muted">Loading your Pulse…</p>}
       <Panel as="div" className="p-2">
         <div role="tablist" aria-label="My Pulse" className="flex gap-1 overflow-x-auto">
           {TABS.map(([t, l]) => (

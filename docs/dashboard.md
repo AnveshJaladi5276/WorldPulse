@@ -2,7 +2,7 @@
 
 ## Preview without signing in (development only)
 `npm run dev`, then open http://localhost:3000/preview/dashboard (add `?debug` to publish the globe's spin state on `<html data-globe-spin>` for tests).
-The page returns 404 in any production build (`process.env.NODE_ENV === "production"`), so it can never bypass sign-in. The real dashboard will live at `/dashboard`, behind the server-side session check, once authentication is integrated.
+The page returns 404 in any production build (`process.env.NODE_ENV === "production"`), so it can never bypass sign-in. The real dashboard is at `/dashboard`, behind the server-side session check (signed-out visitors are sent to sign in).
 
 ## Globe
 | File | Role |
@@ -42,3 +42,8 @@ Routes live in the URL hash so links, back and forward work without new server r
 ## My Pulse and the streak
 - `lib/pulse/store.ts` keeps saved stories, history, follows, reading log, recent searches and notification preferences in `localStorage` (`wp-pulse-v1`), labelled "Stored on this device until accounts are connected".
 - `lib/pulse/streak.ts`: a day counts when 3 different stories were each read for 10 s while the reader was open and the tab visible (local calendar day). Re-reading a story the same day doesn't count twice. Unit-tested.
+
+## Data sources (C3)
+- The dashboard loads news from the API (`/api/news/*`, proxied to FastAPI). It first renders the bundled curated records (identical to the seeded ones), then switches to the API's data. If the API can't be reached, a notice says the built-in archive is shown, with a retry.
+- Labels follow the data: "Demo data · not live" while only curated records exist; "Curated archive + live sources" once ingested reports exist. Ingested stories show the publisher and publish time; Breaking news lists reports from the last 24 h, labelled as reported by publishers, and otherwise stays empty.
+- Signed in, My Pulse lives in the account (`/api/me/*`): nothing personal is written to the browser, and the streak only counts readings the server accepts. Recent searches stay on the device.

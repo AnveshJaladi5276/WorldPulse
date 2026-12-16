@@ -7,8 +7,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .db import init_db
+from .db import _session_factory, init_db
+from .news_seed import seed_curated
 from .routes_auth import router as auth_router
+from .routes_ingest import router as ingest_router
+from .routes_me import router as me_router
+from .routes_news import router as news_router
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
@@ -16,6 +20,9 @@ logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(messag
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    if get_settings().wp_seed_curated:
+        with _session_factory()() as db:
+            seed_curated(db)
     yield
 
 
@@ -37,6 +44,9 @@ def create_app(*, run_init: bool = True) -> FastAPI:
         allow_headers=["Content-Type"],
     )
     app.include_router(auth_router)
+    app.include_router(news_router)
+    app.include_router(me_router)
+    app.include_router(ingest_router)
 
     @app.get("/health")
     def health() -> dict[str, str]:

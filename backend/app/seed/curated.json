@@ -1,0 +1,2880 @@
+{
+  "version": 1,
+  "note": "Curated historical records shown as demonstration data. Generated from lib/pulse/data — do not edit by hand.",
+  "regions": [
+    {
+      "id": "asia",
+      "name": "Asia",
+      "blurb": "From the Middle East to the Pacific rim"
+    },
+    {
+      "id": "europe",
+      "name": "Europe",
+      "blurb": "The European Union, the UK and beyond"
+    },
+    {
+      "id": "africa",
+      "name": "Africa",
+      "blurb": "Fifty-four countries, one continent"
+    },
+    {
+      "id": "north-america",
+      "name": "North America",
+      "blurb": "Canada, the US, Mexico, Central America and the Caribbean"
+    },
+    {
+      "id": "south-america",
+      "name": "South America",
+      "blurb": "From the Andes to the Amazon"
+    },
+    {
+      "id": "oceania",
+      "name": "Oceania",
+      "blurb": "Australia, New Zealand and the Pacific islands"
+    }
+  ],
+  "countries": [
+    {
+      "code": "IN",
+      "name": "India",
+      "region": "asia"
+    },
+    {
+      "code": "CN",
+      "name": "China",
+      "region": "asia"
+    },
+    {
+      "code": "JP",
+      "name": "Japan",
+      "region": "asia"
+    },
+    {
+      "code": "TH",
+      "name": "Thailand",
+      "region": "asia"
+    },
+    {
+      "code": "PK",
+      "name": "Pakistan",
+      "region": "asia"
+    },
+    {
+      "code": "IQ",
+      "name": "Iraq",
+      "region": "asia"
+    },
+    {
+      "code": "TN",
+      "name": "Tunisia",
+      "region": "africa"
+    },
+    {
+      "code": "ZA",
+      "name": "South Africa",
+      "region": "africa"
+    },
+    {
+      "code": "CD",
+      "name": "DR Congo",
+      "region": "africa"
+    },
+    {
+      "code": "NG",
+      "name": "Nigeria",
+      "region": "africa"
+    },
+    {
+      "code": "EG",
+      "name": "Egypt",
+      "region": "africa"
+    },
+    {
+      "code": "LR",
+      "name": "Liberia",
+      "region": "africa"
+    },
+    {
+      "code": "SL",
+      "name": "Sierra Leone",
+      "region": "africa"
+    },
+    {
+      "code": "GN",
+      "name": "Guinea",
+      "region": "africa"
+    },
+    {
+      "code": "DE",
+      "name": "Germany",
+      "region": "europe"
+    },
+    {
+      "code": "FR",
+      "name": "France",
+      "region": "europe"
+    },
+    {
+      "code": "NL",
+      "name": "Netherlands",
+      "region": "europe"
+    },
+    {
+      "code": "CH",
+      "name": "Switzerland",
+      "region": "europe"
+    },
+    {
+      "code": "GB",
+      "name": "United Kingdom",
+      "region": "europe"
+    },
+    {
+      "code": "UA",
+      "name": "Ukraine",
+      "region": "europe"
+    },
+    {
+      "code": "RU",
+      "name": "Russia",
+      "region": "europe"
+    },
+    {
+      "code": "EU",
+      "name": "European Union",
+      "region": "europe"
+    },
+    {
+      "code": "US",
+      "name": "United States",
+      "region": "north-america"
+    },
+    {
+      "code": "HT",
+      "name": "Haiti",
+      "region": "north-america"
+    },
+    {
+      "code": "CA",
+      "name": "Canada",
+      "region": "north-america"
+    },
+    {
+      "code": "BR",
+      "name": "Brazil",
+      "region": "south-america"
+    },
+    {
+      "code": "AR",
+      "name": "Argentina",
+      "region": "south-america"
+    },
+    {
+      "code": "CL",
+      "name": "Chile",
+      "region": "south-america"
+    },
+    {
+      "code": "AU",
+      "name": "Australia",
+      "region": "oceania"
+    },
+    {
+      "code": "NZ",
+      "name": "New Zealand",
+      "region": "oceania"
+    },
+    {
+      "code": "ID",
+      "name": "Indonesia",
+      "region": "asia"
+    },
+    {
+      "code": "LK",
+      "name": "Sri Lanka",
+      "region": "asia"
+    },
+    {
+      "code": "NP",
+      "name": "Nepal",
+      "region": "asia"
+    },
+    {
+      "code": "MX",
+      "name": "Mexico",
+      "region": "north-america"
+    },
+    {
+      "code": "PA",
+      "name": "Panama",
+      "region": "north-america"
+    },
+    {
+      "code": "SU",
+      "name": "Soviet Union (historical)",
+      "region": "europe"
+    }
+  ],
+  "categories": [
+    {
+      "slug": "politics",
+      "name": "Politics & Government",
+      "short": "Politics",
+      "description": "Elections, governments, legislation and public policy.",
+      "related": [
+        "international-relations",
+        "human-rights"
+      ]
+    },
+    {
+      "slug": "international-relations",
+      "name": "International Relations",
+      "short": "World affairs",
+      "description": "Diplomacy, summits, treaties and multilateral institutions.",
+      "related": [
+        "politics",
+        "defence"
+      ]
+    },
+    {
+      "slug": "business",
+      "name": "Business & Economy",
+      "short": "Business",
+      "description": "Markets, trade, companies and the global economy.",
+      "related": [
+        "energy",
+        "transportation"
+      ]
+    },
+    {
+      "slug": "technology",
+      "name": "Technology & Artificial Intelligence",
+      "short": "Tech & AI",
+      "description": "Computing, AI, the internet and the companies building them.",
+      "related": [
+        "innovation",
+        "science"
+      ]
+    },
+    {
+      "slug": "science",
+      "name": "Science & Research",
+      "short": "Science",
+      "description": "Discoveries, research and the institutions behind them.",
+      "related": [
+        "space",
+        "health"
+      ]
+    },
+    {
+      "slug": "space",
+      "name": "Space & Astronomy",
+      "short": "Space",
+      "description": "Missions, launches, observatories and exploration.",
+      "related": [
+        "science",
+        "innovation"
+      ]
+    },
+    {
+      "slug": "health",
+      "name": "Health & Medicine",
+      "short": "Health",
+      "description": "Public health, medicine, disease and care.",
+      "related": [
+        "science",
+        "human-rights"
+      ]
+    },
+    {
+      "slug": "environment",
+      "name": "Environment & Climate",
+      "short": "Climate",
+      "description": "Climate, ecosystems, conservation and environmental policy.",
+      "related": [
+        "energy",
+        "disasters"
+      ]
+    },
+    {
+      "slug": "education",
+      "name": "Education",
+      "short": "Education",
+      "description": "Schools, universities, learning and research training.",
+      "related": [
+        "science",
+        "lifestyle"
+      ]
+    },
+    {
+      "slug": "sports",
+      "name": "Sports",
+      "short": "Sports",
+      "description": "Tournaments, results and the people of sport.",
+      "related": [
+        "entertainment",
+        "lifestyle"
+      ]
+    },
+    {
+      "slug": "entertainment",
+      "name": "Entertainment & Culture",
+      "short": "Culture",
+      "description": "Film, music, arts, festivals and heritage.",
+      "related": [
+        "lifestyle",
+        "sports"
+      ]
+    },
+    {
+      "slug": "crime",
+      "name": "Crime & Security",
+      "short": "Crime",
+      "description": "Crime, justice, policing and public safety.",
+      "related": [
+        "human-rights",
+        "politics"
+      ]
+    },
+    {
+      "slug": "defence",
+      "name": "Defence & Security",
+      "short": "Defence",
+      "description": "Conflicts, armed forces, alliances and security policy.",
+      "related": [
+        "international-relations",
+        "human-rights"
+      ]
+    },
+    {
+      "slug": "transportation",
+      "name": "Transportation",
+      "short": "Transport",
+      "description": "Shipping, aviation, rail, roads and supply chains.",
+      "related": [
+        "business",
+        "energy"
+      ]
+    },
+    {
+      "slug": "energy",
+      "name": "Energy",
+      "short": "Energy",
+      "description": "Oil, gas, power, renewables and the energy transition.",
+      "related": [
+        "environment",
+        "business"
+      ]
+    },
+    {
+      "slug": "agriculture",
+      "name": "Agriculture",
+      "short": "Agriculture",
+      "description": "Farming, food production and food security.",
+      "related": [
+        "environment",
+        "business"
+      ]
+    },
+    {
+      "slug": "lifestyle",
+      "name": "Lifestyle",
+      "short": "Lifestyle",
+      "description": "Travel, food, wellbeing and everyday life.",
+      "related": [
+        "entertainment",
+        "health"
+      ]
+    },
+    {
+      "slug": "human-rights",
+      "name": "Human Rights",
+      "short": "Human rights",
+      "description": "Civil liberties, equality, humanitarian crises and justice.",
+      "related": [
+        "politics",
+        "defence"
+      ]
+    },
+    {
+      "slug": "innovation",
+      "name": "Innovation",
+      "short": "Innovation",
+      "description": "Inventions, industrial policy and new ways of doing things.",
+      "related": [
+        "technology",
+        "business"
+      ]
+    },
+    {
+      "slug": "disasters",
+      "name": "Disasters & Natural Events",
+      "short": "Disasters",
+      "description": "Earthquakes, storms, floods, fires and the response to them.",
+      "related": [
+        "environment",
+        "human-rights"
+      ]
+    }
+  ],
+  "stories": [
+    {
+      "id": "nato-hague-2025",
+      "headline": "NATO leaders meet in The Hague and set a new defence spending goal",
+      "summary": "At their 2025 summit in the Netherlands, allied leaders agreed to raise defence and security-related spending toward 5% of GDP by 2035.",
+      "category": "defence",
+      "countries": [
+        "NL"
+      ],
+      "date": {
+        "value": "2025-06-24",
+        "precision": "day"
+      },
+      "endDate": {
+        "value": "2025-06-25",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2025_The_Hague_NATO_summit",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "NATO",
+        "Defence spending",
+        "Summits"
+      ],
+      "image": {
+        "id": "05-nato-summit-2025-54611755854",
+        "illustrative": false
+      },
+      "significance": 4,
+      "impact": 4
+    },
+    {
+      "id": "cannes-2025-panahi",
+      "headline": "Jafar Panahi wins the Palme d'Or at Cannes",
+      "summary": "The Iranian director's film It Was Just an Accident took the top prize at the 78th Cannes Film Festival.",
+      "category": "entertainment",
+      "countries": [
+        "FR"
+      ],
+      "date": {
+        "value": "2025-05-24",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2025_Cannes_Film_Festival",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Film",
+        "Cannes",
+        "Awards"
+      ],
+      "image": {
+        "id": "38-jafar-panahi-on-cannes-film-festival-red-carpet-",
+        "illustrative": true
+      },
+      "significance": 3,
+      "impact": 2
+    },
+    {
+      "id": "kumbh-2025",
+      "headline": "Maha Kumbh Mela gathers vast crowds in Prayagraj",
+      "summary": "The six-week Hindu festival at the confluence of the Ganges and Yamuna drew pilgrims in numbers counted among the largest human gatherings on record.",
+      "category": "entertainment",
+      "countries": [
+        "IN"
+      ],
+      "date": {
+        "value": "2025-01-13",
+        "precision": "day"
+      },
+      "endDate": {
+        "value": "2025-02-26",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2025_Prayag_Maha_Kumbh",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Festivals",
+        "Religion",
+        "India"
+      ],
+      "image": {
+        "id": "39-crowd-and-motorcycles-on-maha-kumbh-mela-2025-gr",
+        "illustrative": false
+      },
+      "significance": 3,
+      "impact": 2
+    },
+    {
+      "id": "eu-ai-act",
+      "headline": "EU Artificial Intelligence Act enters into force",
+      "summary": "The first broad law regulating AI by risk level took effect across the European Union, with obligations phased in over the following years.",
+      "category": "technology",
+      "countries": [
+        "EU"
+      ],
+      "date": {
+        "value": "2024-08-01",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Artificial_Intelligence_Act",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Artificial intelligence",
+        "Regulation",
+        "European Union"
+      ],
+      "image": {
+        "id": "17-045-mnactec-terrassa-exposici-temporal-robots-mb",
+        "illustrative": true
+      },
+      "significance": 4,
+      "impact": 4
+    },
+    {
+      "id": "paris-2024-opening",
+      "headline": "Paris opens the 2024 Olympic Games along the Seine",
+      "summary": "For the first time, a Summer Olympics opening ceremony was held outside a stadium, with athletes travelling by boat through the city.",
+      "category": "sports",
+      "countries": [
+        "FR"
+      ],
+      "date": {
+        "value": "2024-07-26",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2024_Summer_Olympics_opening_ceremony",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Olympics",
+        "Paris"
+      ],
+      "significance": 3,
+      "impact": 2
+    },
+    {
+      "id": "eu-election-2024",
+      "headline": "Europeans vote for a new European Parliament",
+      "summary": "Voters in the 27 member states elected 720 members of the European Parliament over four days of voting.",
+      "category": "politics",
+      "countries": [
+        "EU"
+      ],
+      "date": {
+        "value": "2024-06-06",
+        "precision": "day"
+      },
+      "endDate": {
+        "value": "2024-06-09",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2024_European_Parliament_election",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Elections",
+        "European Union"
+      ],
+      "image": {
+        "id": "02-european-parliament-strasbourg-hemicycle-diliff",
+        "illustrative": true
+      },
+      "significance": 4,
+      "impact": 3
+    },
+    {
+      "id": "c3s-2023-warmest",
+      "headline": "2023 confirmed as the warmest year on record",
+      "summary": "The Copernicus Climate Change Service reported that 2023 was the warmest calendar year in its global temperature records.",
+      "category": "environment",
+      "countries": [
+        "EU"
+      ],
+      "date": {
+        "value": "2024-01-09",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Copernicus Climate Change Service",
+          "url": "https://climate.copernicus.eu/global-climate-highlights-2023",
+          "kind": "official"
+        }
+      ],
+      "topics": [
+        "Climate",
+        "Temperature records"
+      ],
+      "image": {
+        "id": "30-lick-fire-on-the-umatilla-national-forest-burnin",
+        "illustrative": true
+      },
+      "significance": 4,
+      "impact": 5
+    },
+    {
+      "id": "cwc-2023-final",
+      "headline": "Australia beat India to win the Cricket World Cup",
+      "summary": "Australia won their sixth men's Cricket World Cup title in the final in Ahmedabad.",
+      "category": "sports",
+      "countries": [
+        "IN",
+        "AU"
+      ],
+      "date": {
+        "value": "2023-11-19",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2023_Cricket_World_Cup_final",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Cricket",
+        "World Cup"
+      ],
+      "image": {
+        "id": "37-arun-jaitley-stadium-2023",
+        "illustrative": true
+      },
+      "significance": 3,
+      "impact": 2
+    },
+    {
+      "id": "chandrayaan-3",
+      "headline": "Chandrayaan-3 lands near the Moon's south pole",
+      "summary": "India became the fourth country to soft-land on the Moon and the first to do so near the lunar south pole.",
+      "category": "space",
+      "countries": [
+        "IN"
+      ],
+      "date": {
+        "value": "2023-08-23",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Chandrayaan-3",
+          "kind": "reference"
+        },
+        {
+          "publisher": "ISRO",
+          "url": "https://www.isro.gov.in/Chandrayaan3_Details.html",
+          "kind": "official"
+        }
+      ],
+      "topics": [
+        "Moon",
+        "ISRO",
+        "India"
+      ],
+      "significance": 4,
+      "impact": 3,
+      "eventId": "india-planetary"
+    },
+    {
+      "id": "who-covid-emergency-ends",
+      "headline": "WHO ends the COVID-19 global health emergency",
+      "summary": "The World Health Organization said COVID-19 no longer constituted a public health emergency of international concern, while stressing it remained a threat.",
+      "category": "health",
+      "countries": [
+        "CH"
+      ],
+      "date": {
+        "value": "2023-05-05",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/COVID-19_pandemic",
+          "kind": "reference"
+        },
+        {
+          "publisher": "World Health Organization",
+          "url": "https://www.who.int/emergencies/diseases/novel-coronavirus-2019",
+          "kind": "official"
+        }
+      ],
+      "topics": [
+        "COVID-19",
+        "WHO",
+        "Public health"
+      ],
+      "significance": 4,
+      "impact": 4,
+      "eventId": "covid-19"
+    },
+    {
+      "id": "germany-nuclear-exit",
+      "headline": "Germany switches off its last nuclear power plants",
+      "summary": "The final three reactors were taken off the grid, completing the country's phase-out of nuclear power.",
+      "category": "energy",
+      "countries": [
+        "DE"
+      ],
+      "date": {
+        "value": "2023-04-15",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Nuclear_power_in_Germany",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Nuclear power",
+        "Energy transition"
+      ],
+      "significance": 3,
+      "impact": 3
+    },
+    {
+      "id": "ipcc-ar6-synthesis",
+      "headline": "IPCC publishes its Sixth Assessment synthesis report",
+      "summary": "The UN climate science panel summarised eight years of assessment work on the causes, impacts and options for limiting climate change.",
+      "category": "environment",
+      "countries": [
+        "CH"
+      ],
+      "date": {
+        "value": "2023-03-20",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/IPCC_Sixth_Assessment_Report",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Climate",
+        "IPCC",
+        "Science"
+      ],
+      "image": {
+        "id": "34-hubbard-glacier-calving-alaska-12027161386",
+        "illustrative": true
+      },
+      "significance": 4,
+      "impact": 5
+    },
+    {
+      "id": "chatgpt-release",
+      "headline": "ChatGPT is released to the public",
+      "summary": "OpenAI opened its conversational AI system as a free research preview, and it became one of the fastest-adopted consumer applications.",
+      "category": "technology",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2022-11-30",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/ChatGPT",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Artificial intelligence",
+        "Chatbots"
+      ],
+      "image": {
+        "id": "15-datacenter-server-racks-22370909788",
+        "illustrative": true
+      },
+      "significance": 4,
+      "impact": 4
+    },
+    {
+      "id": "chips-act",
+      "headline": "US CHIPS and Science Act signed into law",
+      "summary": "The law set aside funding to expand semiconductor manufacturing and research in the United States.",
+      "category": "innovation",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2022-08-09",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/CHIPS_and_Science_Act",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Semiconductors",
+        "Industrial policy"
+      ],
+      "image": {
+        "id": "18-4th-generation-intel-core-processor-wafer-black",
+        "illustrative": true
+      },
+      "significance": 3,
+      "impact": 3
+    },
+    {
+      "id": "webb-first-images",
+      "headline": "Webb telescope's first full-colour images are released",
+      "summary": "NASA and its partners published the James Webb Space Telescope's first science images, including a deep field of distant galaxies.",
+      "category": "space",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2022-07-12",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/James_Webb_Space_Telescope",
+          "kind": "reference"
+        },
+        {
+          "publisher": "NASA",
+          "url": "https://science.nasa.gov/mission/webb/",
+          "kind": "official"
+        }
+      ],
+      "topics": [
+        "James Webb",
+        "Astronomy",
+        "NASA"
+      ],
+      "image": {
+        "id": "23-james-webb-primary-mirror",
+        "illustrative": true
+      },
+      "significance": 4,
+      "impact": 3,
+      "eventId": "jwst"
+    },
+    {
+      "id": "russia-invades-ukraine",
+      "headline": "Russia launches a full-scale invasion of Ukraine",
+      "summary": "Russian forces attacked Ukraine from several directions, beginning the largest war in Europe since the Second World War.",
+      "category": "defence",
+      "countries": [
+        "UA",
+        "RU"
+      ],
+      "date": {
+        "value": "2022-02-24",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Russian_invasion_of_Ukraine",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "War",
+        "Ukraine",
+        "Russia"
+      ],
+      "image": {
+        "id": "08-destroyed-apartment-building-40a-buchmy-street-k",
+        "illustrative": true
+      },
+      "significance": 5,
+      "impact": 5
+    },
+    {
+      "id": "webb-launch",
+      "headline": "James Webb Space Telescope launches",
+      "summary": "The largest space telescope yet built lifted off on an Ariane 5 rocket from French Guiana on its way to a point 1.5 million km from Earth.",
+      "category": "space",
+      "countries": [
+        "US",
+        "FR"
+      ],
+      "date": {
+        "value": "2021-12-25",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/James_Webb_Space_Telescope",
+          "kind": "reference"
+        },
+        {
+          "publisher": "NASA",
+          "url": "https://science.nasa.gov/mission/webb/",
+          "kind": "official"
+        }
+      ],
+      "topics": [
+        "James Webb",
+        "Astronomy",
+        "NASA"
+      ],
+      "image": {
+        "id": "23-james-webb-primary-mirror",
+        "illustrative": true
+      },
+      "significance": 4,
+      "impact": 3,
+      "eventId": "jwst"
+    },
+    {
+      "id": "ports-backlog-2021",
+      "headline": "Container ships queue off US ports as global supply chains strain",
+      "summary": "Record numbers of ships waited to unload at Los Angeles and Long Beach amid pandemic-era demand and shortages.",
+      "category": "transportation",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2021-09",
+        "precision": "month"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2021%E2%80%932023_global_supply_chain_crisis",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Supply chains",
+        "Shipping"
+      ],
+      "image": {
+        "id": "13-container-ship-nyk-themis-at-the-port-of-los-ang",
+        "illustrative": false
+      },
+      "significance": 3,
+      "impact": 4
+    },
+    {
+      "id": "crew-dragon-demo2",
+      "headline": "SpaceX flies astronauts to orbit for the first time",
+      "summary": "The Crew Dragon Demo-2 mission carried two NASA astronauts to the International Space Station, the first crewed orbital launch from the US since 2011.",
+      "category": "space",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2020-05-30",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Crew_Dragon_Demo-2",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "SpaceX",
+        "ISS",
+        "Human spaceflight"
+      ],
+      "image": {
+        "id": "21-falcon-9-preparing-to-launch-crs-5-dragon-iss-tr",
+        "illustrative": true
+      },
+      "significance": 3,
+      "impact": 3,
+      "eventId": "shuttle-era"
+    },
+    {
+      "id": "africa-wild-polio-free",
+      "headline": "Africa certified free of wild poliovirus",
+      "summary": "An independent commission certified the WHO African Region free of wild poliovirus after four years without a case.",
+      "category": "health",
+      "countries": [
+        "NG"
+      ],
+      "date": {
+        "value": "2020-08-25",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Polio_eradication",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Polio",
+        "Vaccination",
+        "WHO"
+      ],
+      "image": {
+        "id": "27-polio-vaccination-egypt-16868521330",
+        "illustrative": true
+      },
+      "significance": 4,
+      "impact": 4
+    },
+    {
+      "id": "covid-pandemic",
+      "headline": "WHO characterises COVID-19 as a pandemic",
+      "summary": "The World Health Organization described the spread of the new coronavirus as a pandemic as cases rose across many countries.",
+      "category": "health",
+      "countries": [
+        "CH"
+      ],
+      "date": {
+        "value": "2020-03-11",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/COVID-19_pandemic",
+          "kind": "reference"
+        },
+        {
+          "publisher": "World Health Organization",
+          "url": "https://www.who.int/emergencies/diseases/novel-coronavirus-2019",
+          "kind": "official"
+        }
+      ],
+      "topics": [
+        "COVID-19",
+        "WHO",
+        "Public health"
+      ],
+      "image": {
+        "id": "26-u-s-navy-doctors-nurses-and-corpsmen-treat-patie",
+        "illustrative": true
+      },
+      "significance": 5,
+      "impact": 5,
+      "eventId": "covid-19"
+    },
+    {
+      "id": "sycamore-2019",
+      "headline": "Google reports a quantum supremacy experiment",
+      "summary": "A paper in Nature described a 53-qubit processor completing a sampling task the team said would take a classical supercomputer far longer; the claim was disputed by others.",
+      "category": "science",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2019-10-23",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Sycamore_processor",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Quantum computing"
+      ],
+      "image": {
+        "id": "19-full-wafer-of-intel-quantum-computers",
+        "illustrative": true
+      },
+      "significance": 3,
+      "impact": 2
+    },
+    {
+      "id": "climate-strike-2019",
+      "headline": "Students around the world strike for climate action",
+      "summary": "School students in many countries walked out of classes to demand stronger action on climate change.",
+      "category": "environment",
+      "countries": [
+        "US",
+        "DE",
+        "AU"
+      ],
+      "date": {
+        "value": "2019-03-15",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/School_strike_for_climate",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Climate",
+        "Protests",
+        "Youth"
+      ],
+      "image": {
+        "id": "33-san-francisco-youth-climate-strike-march-15-2019",
+        "illustrative": false
+      },
+      "significance": 3,
+      "impact": 3
+    },
+    {
+      "id": "thai-election-2019",
+      "headline": "Thailand holds its first general election since the 2014 coup",
+      "summary": "Voters went to the polls for the first time in nearly eight years of military-led government.",
+      "category": "politics",
+      "countries": [
+        "TH"
+      ],
+      "date": {
+        "value": "2019-03-24",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2019_Thai_general_election",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Elections",
+        "Thailand"
+      ],
+      "image": {
+        "id": "04-2019-thai-election-polling-station-img-8248e",
+        "illustrative": false
+      },
+      "significance": 3,
+      "impact": 2
+    },
+    {
+      "id": "hurricane-florence",
+      "headline": "Hurricane Florence makes landfall in North Carolina",
+      "summary": "The slow-moving storm brought extreme rainfall and flooding to the Carolinas.",
+      "category": "disasters",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2018-09-14",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Hurricane_Florence",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Hurricanes",
+        "Flooding"
+      ],
+      "image": {
+        "id": "32-staring-down-hurricane-florence",
+        "illustrative": false
+      },
+      "significance": 3,
+      "impact": 3
+    },
+    {
+      "id": "womens-march-2018",
+      "headline": "Women's March returns to cities around the world",
+      "summary": "Marchers rallied in the United States and elsewhere a year after the first Women's March.",
+      "category": "human-rights",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2018-01-20",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2018_Women's_March",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Protests",
+        "Women's rights"
+      ],
+      "image": {
+        "id": "43-2018-new-york-city-women-s-march-28040481609",
+        "illustrative": false
+      },
+      "significance": 2,
+      "impact": 2
+    },
+    {
+      "id": "g20-hamburg-2017",
+      "headline": "G20 leaders meet in Hamburg",
+      "summary": "Leaders of the world's major economies met in Germany for two days of talks on trade, climate and development.",
+      "category": "international-relations",
+      "countries": [
+        "DE"
+      ],
+      "date": {
+        "value": "2017-07-07",
+        "precision": "day"
+      },
+      "endDate": {
+        "value": "2017-07-08",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2017_G20_Hamburg_summit",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "G20",
+        "Summits",
+        "Trade"
+      ],
+      "image": {
+        "id": "01-2017-g20-hamburg-summit-leaders-group-photo",
+        "illustrative": false
+      },
+      "significance": 3,
+      "impact": 3
+    },
+    {
+      "id": "india-gst",
+      "headline": "India rolls out the Goods and Services Tax",
+      "summary": "A single national indirect tax replaced a range of central and state levies across India.",
+      "category": "business",
+      "countries": [
+        "IN"
+      ],
+      "date": {
+        "value": "2017-07-01",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Goods_and_Services_Tax_(India)",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Tax",
+        "India",
+        "Economy"
+      ],
+      "image": {
+        "id": "14-bse-building-at-dalal-street",
+        "illustrative": true
+      },
+      "significance": 3,
+      "impact": 3
+    },
+    {
+      "id": "yoga-unesco",
+      "headline": "UNESCO inscribes yoga on its intangible heritage list",
+      "summary": "Yoga was added to UNESCO's Representative List of the Intangible Cultural Heritage of Humanity.",
+      "category": "lifestyle",
+      "countries": [
+        "IN"
+      ],
+      "date": {
+        "value": "2016-12-01",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Yoga",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Heritage",
+        "Wellbeing"
+      ],
+      "significance": 2,
+      "impact": 1
+    },
+    {
+      "id": "paris-agreement-in-force",
+      "headline": "Paris Agreement enters into force",
+      "summary": "The climate agreement took effect after enough countries, covering enough global emissions, had ratified it.",
+      "category": "environment",
+      "countries": [
+        "FR"
+      ],
+      "date": {
+        "value": "2016-11-04",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Paris_Agreement",
+          "kind": "reference"
+        },
+        {
+          "publisher": "UNFCCC",
+          "url": "https://unfccc.int/process-and-meetings/the-paris-agreement",
+          "kind": "official"
+        }
+      ],
+      "topics": [
+        "Climate",
+        "Treaties"
+      ],
+      "significance": 4,
+      "impact": 4,
+      "eventId": "paris-agreement"
+    },
+    {
+      "id": "mosul-offensive",
+      "headline": "Offensive to retake Mosul begins",
+      "summary": "Iraqi and allied forces began a months-long operation to recapture the city from the Islamic State group, displacing many civilians.",
+      "category": "defence",
+      "countries": [
+        "IQ"
+      ],
+      "date": {
+        "value": "2016-10-17",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Battle_of_Mosul_(2016%E2%80%932017)",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Iraq",
+        "Conflict",
+        "Humanitarian aid"
+      ],
+      "image": {
+        "id": "11-humanitarian-aid-distribution-in-khazar-camp-sca",
+        "illustrative": true
+      },
+      "significance": 4,
+      "impact": 3
+    },
+    {
+      "id": "panama-papers",
+      "headline": "Panama Papers leak exposes offshore finance",
+      "summary": "Journalists published reporting based on millions of leaked documents from a Panamanian law firm about offshore companies.",
+      "category": "crime",
+      "countries": [
+        "PA"
+      ],
+      "date": {
+        "value": "2016-04-03",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Panama_Papers",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Investigative journalism",
+        "Tax havens"
+      ],
+      "significance": 3,
+      "impact": 3
+    },
+    {
+      "id": "falcon9-landing",
+      "headline": "A Falcon 9 first stage lands upright for the first time",
+      "summary": "SpaceX landed an orbital rocket's first stage back on land after launch, a step toward reusable rockets.",
+      "category": "space",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2015-12-21",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Falcon_9_flight_20",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "SpaceX",
+        "Reusable rockets"
+      ],
+      "image": {
+        "id": "20-45th-space-wing-supports-successful-falcon-9-l-2",
+        "illustrative": true
+      },
+      "significance": 3,
+      "impact": 3
+    },
+    {
+      "id": "paris-agreement-adopted",
+      "headline": "Nearly 200 countries adopt the Paris Agreement",
+      "summary": "At COP21 near Paris, parties to the UN climate convention agreed to hold warming well below 2 °C and pursue 1.5 °C.",
+      "category": "environment",
+      "countries": [
+        "FR"
+      ],
+      "date": {
+        "value": "2015-12-12",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Paris_Agreement",
+          "kind": "reference"
+        },
+        {
+          "publisher": "UNFCCC",
+          "url": "https://unfccc.int/process-and-meetings/the-paris-agreement",
+          "kind": "official"
+        }
+      ],
+      "topics": [
+        "Climate",
+        "Treaties",
+        "COP21"
+      ],
+      "image": {
+        "id": "07-cop21-2015-paris-le-bourget-conference-center-un",
+        "illustrative": false
+      },
+      "significance": 5,
+      "impact": 5,
+      "eventId": "paris-agreement"
+    },
+    {
+      "id": "sdgs-adopted",
+      "headline": "UN adopts the Sustainable Development Goals",
+      "summary": "Member states adopted 17 global goals for 2030, including quality education for all.",
+      "category": "education",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2015-09-25",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Sustainable_Development_Goals",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "United Nations",
+        "Development",
+        "Education"
+      ],
+      "image": {
+        "id": "42-students-at-anis-school-a-baha-i-inspired-school",
+        "illustrative": true
+      },
+      "significance": 4,
+      "impact": 4
+    },
+    {
+      "id": "malala-nobel",
+      "headline": "Malala Yousafzai becomes the youngest Nobel laureate",
+      "summary": "The education campaigner shared the Nobel Peace Prize with Kailash Satyarthi for their struggle for children's right to education.",
+      "category": "education",
+      "countries": [
+        "PK",
+        "IN"
+      ],
+      "date": {
+        "value": "2014-10-10",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Malala_Yousafzai",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Nobel Prize",
+        "Education",
+        "Children's rights"
+      ],
+      "significance": 3,
+      "impact": 3
+    },
+    {
+      "id": "mars-orbiter-mission",
+      "headline": "India's Mars Orbiter Mission reaches Mars",
+      "summary": "ISRO's spacecraft entered orbit around Mars on its first attempt, launched on a PSLV rocket ten months earlier.",
+      "category": "space",
+      "countries": [
+        "IN"
+      ],
+      "date": {
+        "value": "2014-09-24",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Mars_Orbiter_Mission",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Mars",
+        "ISRO",
+        "India"
+      ],
+      "image": {
+        "id": "25-isro-pslv-2020-11",
+        "illustrative": true
+      },
+      "significance": 3,
+      "impact": 3,
+      "eventId": "india-planetary"
+    },
+    {
+      "id": "ebola-pheic",
+      "headline": "WHO declares West Africa's Ebola outbreak an international emergency",
+      "summary": "The epidemic in Guinea, Liberia and Sierra Leone became the largest Ebola outbreak recorded.",
+      "category": "health",
+      "countries": [
+        "GN",
+        "LR",
+        "SL"
+      ],
+      "date": {
+        "value": "2014-08-08",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Western_African_Ebola_virus_epidemic",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Ebola",
+        "WHO",
+        "Epidemics"
+      ],
+      "significance": 4,
+      "impact": 4
+    },
+    {
+      "id": "world-cup-2014-final",
+      "headline": "Germany beat Argentina to win the World Cup",
+      "summary": "A goal in extra time at the Maracanã in Rio de Janeiro gave Germany their fourth men's World Cup.",
+      "category": "sports",
+      "countries": [
+        "BR",
+        "DE",
+        "AR"
+      ],
+      "date": {
+        "value": "2014-07-13",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2014_FIFA_World_Cup_final",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Football",
+        "World Cup"
+      ],
+      "image": {
+        "id": "35-germany-and-argentina-face-off-in-the-final-of-t",
+        "illustrative": false
+      },
+      "significance": 3,
+      "impact": 2
+    },
+    {
+      "id": "higgs-announcement",
+      "headline": "CERN announces the discovery of a Higgs-like boson",
+      "summary": "The ATLAS and CMS experiments at the Large Hadron Collider reported a new particle consistent with the Higgs boson.",
+      "category": "science",
+      "countries": [
+        "CH"
+      ],
+      "date": {
+        "value": "2012-07-04",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Higgs_boson",
+          "kind": "reference"
+        },
+        {
+          "publisher": "CERN",
+          "url": "https://home.cern/science/physics/higgs-boson",
+          "kind": "official"
+        }
+      ],
+      "topics": [
+        "Particle physics",
+        "CERN"
+      ],
+      "image": {
+        "id": "24-views-of-the-lhc-tunnel-sector-3-4-tirage-2",
+        "illustrative": true
+      },
+      "significance": 4,
+      "impact": 3,
+      "eventId": "higgs"
+    },
+    {
+      "id": "sts-135-landing",
+      "headline": "Atlantis lands, ending the Space Shuttle programme",
+      "summary": "STS-135 returned to Kennedy Space Center, closing thirty years of Space Shuttle flights.",
+      "category": "space",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2011-07-21",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/STS-135",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Space Shuttle",
+        "NASA",
+        "ISS"
+      ],
+      "image": {
+        "id": "22-sts-135-final-flyaround-of-iss-1",
+        "illustrative": false
+      },
+      "significance": 3,
+      "impact": 2,
+      "eventId": "shuttle-era"
+    },
+    {
+      "id": "tohoku-2011",
+      "headline": "Earthquake and tsunami strike north-eastern Japan",
+      "summary": "A magnitude 9.0–9.1 undersea earthquake triggered a tsunami and the Fukushima Daiichi nuclear accident.",
+      "category": "disasters",
+      "countries": [
+        "JP"
+      ],
+      "date": {
+        "value": "2011-03-11",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2011_T%C5%8Dhoku_earthquake_and_tsunami",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Earthquakes",
+        "Tsunamis",
+        "Tōhoku",
+        "Fukushima",
+        "Nuclear safety"
+      ],
+      "image": {
+        "id": "44-flickr-dvidshub-search-and-rescue-workers-arrive",
+        "illustrative": false
+      },
+      "significance": 5,
+      "impact": 5
+    },
+    {
+      "id": "arab-spring-tunisia",
+      "headline": "Protests in Tunisia spark the Arab Spring",
+      "summary": "Demonstrations that began in Tunisia spread across much of the Arab world in the following months.",
+      "category": "politics",
+      "countries": [
+        "TN"
+      ],
+      "date": {
+        "value": "2010-12",
+        "precision": "month"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Arab_Spring",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Protests",
+        "Middle East",
+        "North Africa"
+      ],
+      "significance": 5,
+      "impact": 5
+    },
+    {
+      "id": "pakistan-floods-2010",
+      "headline": "Monsoon floods submerge large parts of Pakistan",
+      "summary": "Heavy monsoon rains caused flooding along the Indus river basin that affected millions of people.",
+      "category": "disasters",
+      "countries": [
+        "PK"
+      ],
+      "date": {
+        "value": "2010-07",
+        "precision": "month"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2010_Pakistan_floods",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Floods",
+        "Monsoon"
+      ],
+      "image": {
+        "id": "31-flickr-dvidshub-pakistan-humanitarian-aid-flood-",
+        "illustrative": false
+      },
+      "significance": 4,
+      "impact": 4
+    },
+    {
+      "id": "haiti-earthquake-2010",
+      "headline": "Magnitude 7.0 earthquake devastates Haiti",
+      "summary": "The earthquake struck near Port-au-Prince, causing enormous loss of life and an international relief effort.",
+      "category": "disasters",
+      "countries": [
+        "HT"
+      ],
+      "date": {
+        "value": "2010-01-12",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2010_Haiti_earthquake",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Earthquakes",
+        "Humanitarian aid"
+      ],
+      "image": {
+        "id": "45-unified-response-100119-n-bk480-147",
+        "illustrative": false
+      },
+      "significance": 5,
+      "impact": 4
+    },
+    {
+      "id": "lhc-first-beam",
+      "headline": "First beam circulates in the Large Hadron Collider",
+      "summary": "Protons completed their first laps of the 27 km collider at CERN near Geneva.",
+      "category": "science",
+      "countries": [
+        "CH"
+      ],
+      "date": {
+        "value": "2008-09-10",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Large_Hadron_Collider",
+          "kind": "reference"
+        },
+        {
+          "publisher": "CERN",
+          "url": "https://home.cern/science/accelerators/large-hadron-collider",
+          "kind": "official"
+        }
+      ],
+      "topics": [
+        "Particle physics",
+        "CERN"
+      ],
+      "significance": 3,
+      "impact": 2,
+      "eventId": "higgs"
+    },
+    {
+      "id": "lehman-bankruptcy",
+      "headline": "Lehman Brothers files for bankruptcy",
+      "summary": "The collapse of the US investment bank became a defining moment of the 2008 global financial crisis.",
+      "category": "business",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2008-09-15",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Bankruptcy_of_Lehman_Brothers",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Financial crisis",
+        "Banking"
+      ],
+      "image": {
+        "id": "12-new-york-stock-exchange-trading-floor-on-wall-st",
+        "illustrative": true
+      },
+      "significance": 5,
+      "impact": 5
+    },
+    {
+      "id": "beijing-2008-opening",
+      "headline": "Beijing opens the 2008 Summer Olympics",
+      "summary": "China hosted the Summer Olympic Games for the first time.",
+      "category": "sports",
+      "countries": [
+        "CN"
+      ],
+      "date": {
+        "value": "2008-08-08",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2008_Summer_Olympics_opening_ceremony",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Olympics",
+        "China"
+      ],
+      "image": {
+        "id": "36-2008-summer-olympics-opening-ceremony-beijing-ch",
+        "illustrative": false
+      },
+      "significance": 3,
+      "impact": 2
+    },
+    {
+      "id": "tsunami-2004",
+      "headline": "Indian Ocean earthquake and tsunami",
+      "summary": "A magnitude 9.1–9.3 earthquake off Sumatra sent tsunamis across the Indian Ocean, striking coasts in more than a dozen countries.",
+      "category": "disasters",
+      "countries": [
+        "ID",
+        "LK",
+        "IN",
+        "TH"
+      ],
+      "date": {
+        "value": "2004-12-26",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/2004_Indian_Ocean_earthquake_and_tsunami",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Tsunamis",
+        "Earthquakes"
+      ],
+      "significance": 5,
+      "impact": 5
+    },
+    {
+      "id": "human-genome-complete",
+      "headline": "Human Genome Project declared complete",
+      "summary": "The international project announced it had finished sequencing the human genome to its stated standard.",
+      "category": "science",
+      "countries": [
+        "US",
+        "GB"
+      ],
+      "date": {
+        "value": "2003-04",
+        "precision": "month"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Human_Genome_Project",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Genetics",
+        "Medicine"
+      ],
+      "significance": 4,
+      "impact": 4
+    },
+    {
+      "id": "columbia-disaster",
+      "headline": "Space Shuttle Columbia is lost on re-entry",
+      "summary": "The orbiter broke apart over Texas on its return from a 16-day mission, killing all seven astronauts.",
+      "category": "space",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2003-02-01",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Space_Shuttle_Columbia_disaster",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Space Shuttle",
+        "NASA"
+      ],
+      "significance": 4,
+      "impact": 3,
+      "eventId": "shuttle-era"
+    },
+    {
+      "id": "wikipedia-launch",
+      "headline": "Wikipedia goes online",
+      "summary": "The free, volunteer-written online encyclopaedia was launched.",
+      "category": "technology",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "2001-01-15",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Wikipedia",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Internet",
+        "Knowledge"
+      ],
+      "significance": 3,
+      "impact": 4
+    },
+    {
+      "id": "euro-launch",
+      "headline": "The euro is launched",
+      "summary": "Eleven EU countries adopted the euro for financial transactions; notes and coins followed in 2002.",
+      "category": "business",
+      "countries": [
+        "EU"
+      ],
+      "date": {
+        "value": "1999-01-01",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Euro",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Currency",
+        "European Union"
+      ],
+      "significance": 4,
+      "impact": 4
+    },
+    {
+      "id": "kyoto-protocol",
+      "headline": "Kyoto Protocol adopted",
+      "summary": "Industrialised countries agreed binding targets to cut greenhouse gas emissions.",
+      "category": "environment",
+      "countries": [
+        "JP"
+      ],
+      "date": {
+        "value": "1997-12-11",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Kyoto_Protocol",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Climate",
+        "Treaties"
+      ],
+      "significance": 4,
+      "impact": 4,
+      "eventId": "paris-agreement"
+    },
+    {
+      "id": "hubble-launch",
+      "headline": "Hubble Space Telescope is launched",
+      "summary": "Space Shuttle Discovery carried the telescope into orbit.",
+      "category": "space",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "1990-04-24",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Hubble_Space_Telescope",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Astronomy",
+        "NASA"
+      ],
+      "significance": 3,
+      "impact": 3,
+      "eventId": "jwst"
+    },
+    {
+      "id": "mandela-released",
+      "headline": "Nelson Mandela is released from prison",
+      "summary": "After 27 years in prison, Mandela walked free, a turning point in the end of apartheid in South Africa.",
+      "category": "human-rights",
+      "countries": [
+        "ZA"
+      ],
+      "date": {
+        "value": "1990-02-11",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Nelson_Mandela",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Apartheid",
+        "South Africa"
+      ],
+      "significance": 5,
+      "impact": 4
+    },
+    {
+      "id": "berlin-wall-falls",
+      "headline": "The Berlin Wall falls",
+      "summary": "East German authorities opened the border crossings and Berliners began tearing down the wall that had divided the city.",
+      "category": "politics",
+      "countries": [
+        "DE"
+      ],
+      "date": {
+        "value": "1989-11-09",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Fall_of_the_Berlin_Wall",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Cold War",
+        "Germany"
+      ],
+      "image": {
+        "id": "47-fall-of-the-berlin-wall-1989-people-walking",
+        "illustrative": false
+      },
+      "significance": 5,
+      "impact": 5
+    },
+    {
+      "id": "www-proposal",
+      "headline": "Tim Berners-Lee proposes the World Wide Web",
+      "summary": "At CERN, Berners-Lee wrote the proposal for an information management system that became the web.",
+      "category": "technology",
+      "countries": [
+        "CH"
+      ],
+      "date": {
+        "value": "1989-03",
+        "precision": "month"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/World_Wide_Web",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Internet",
+        "CERN"
+      ],
+      "significance": 5,
+      "impact": 5
+    },
+    {
+      "id": "gorbachev-un-1988",
+      "headline": "Gorbachev addresses the UN General Assembly",
+      "summary": "The Soviet leader announced unilateral cuts to Soviet armed forces in a speech in New York.",
+      "category": "international-relations",
+      "countries": [
+        "SU",
+        "US"
+      ],
+      "date": {
+        "value": "1988-12-07",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Mikhail_Gorbachev",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Cold War",
+        "United Nations"
+      ],
+      "image": {
+        "id": "46-rian-archive-828797-mikhail-gorbachev-addressing",
+        "illustrative": false
+      },
+      "significance": 4,
+      "impact": 4
+    },
+    {
+      "id": "montreal-protocol",
+      "headline": "Montreal Protocol signed to protect the ozone layer",
+      "summary": "Countries agreed to phase out the chemicals that deplete the ozone layer.",
+      "category": "environment",
+      "countries": [
+        "CA"
+      ],
+      "date": {
+        "value": "1987-09-16",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Montreal_Protocol",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Ozone layer",
+        "Treaties"
+      ],
+      "significance": 4,
+      "impact": 4
+    },
+    {
+      "id": "chernobyl",
+      "headline": "Chernobyl nuclear disaster",
+      "summary": "An explosion and fire at reactor 4 of the Chernobyl plant in Soviet Ukraine released radioactive material across Europe.",
+      "category": "energy",
+      "countries": [
+        "UA",
+        "SU"
+      ],
+      "date": {
+        "value": "1986-04-26",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Chernobyl_disaster",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Nuclear safety",
+        "Soviet Union"
+      ],
+      "significance": 5,
+      "impact": 5
+    },
+    {
+      "id": "challenger-disaster",
+      "headline": "Challenger breaks apart after launch",
+      "summary": "The Space Shuttle broke apart 73 seconds after lift-off, killing its crew of seven.",
+      "category": "space",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "1986-01-28",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Space_Shuttle_Challenger_disaster",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Space Shuttle",
+        "NASA"
+      ],
+      "significance": 4,
+      "impact": 3,
+      "eventId": "shuttle-era"
+    },
+    {
+      "id": "sts-1",
+      "headline": "Columbia flies the first Space Shuttle mission",
+      "summary": "The first orbital flight of the reusable Space Shuttle lasted just over two days.",
+      "category": "space",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "1981-04-12",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/STS-1",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Space Shuttle",
+        "NASA"
+      ],
+      "significance": 3,
+      "impact": 3,
+      "eventId": "shuttle-era"
+    },
+    {
+      "id": "borlaug-nobel",
+      "headline": "Norman Borlaug receives the Nobel Peace Prize",
+      "summary": "The agronomist was honoured for high-yield crop work associated with the Green Revolution.",
+      "category": "agriculture",
+      "countries": [
+        "MX",
+        "IN",
+        "PK"
+      ],
+      "date": {
+        "value": "1970",
+        "precision": "year"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Norman_Borlaug",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Green Revolution",
+        "Food security"
+      ],
+      "significance": 3,
+      "impact": 4
+    },
+    {
+      "id": "apollo-11",
+      "headline": "Apollo 11 lands on the Moon",
+      "summary": "Neil Armstrong and Buzz Aldrin became the first people to walk on the Moon.",
+      "category": "space",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "1969-07-20",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Apollo_11",
+          "kind": "reference"
+        },
+        {
+          "publisher": "NASA",
+          "url": "https://www.nasa.gov/mission/apollo-11/",
+          "kind": "official"
+        }
+      ],
+      "topics": [
+        "Moon",
+        "NASA",
+        "Human spaceflight"
+      ],
+      "image": {
+        "id": "49-apollo-11-saturn-v-on-pad-at-night-48286445927",
+        "illustrative": false
+      },
+      "significance": 5,
+      "impact": 5
+    },
+    {
+      "id": "sputnik-1",
+      "headline": "Sputnik 1 becomes the first artificial satellite",
+      "summary": "The Soviet Union launched the first satellite into orbit, opening the space age.",
+      "category": "space",
+      "countries": [
+        "SU"
+      ],
+      "date": {
+        "value": "1957-10-04",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Sputnik_1",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Satellites",
+        "Space race"
+      ],
+      "significance": 5,
+      "impact": 5
+    },
+    {
+      "id": "everest-1953",
+      "headline": "Hillary and Tenzing reach the summit of Everest",
+      "summary": "Edmund Hillary and Tenzing Norgay became the first climbers confirmed to have reached the summit.",
+      "category": "sports",
+      "countries": [
+        "NP"
+      ],
+      "date": {
+        "value": "1953-05-29",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/1953_British_Mount_Everest_expedition",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Mountaineering"
+      ],
+      "significance": 3,
+      "impact": 2
+    },
+    {
+      "id": "udhr",
+      "headline": "UN adopts the Universal Declaration of Human Rights",
+      "summary": "Meeting in Paris, the General Assembly set out fundamental rights to be universally protected.",
+      "category": "human-rights",
+      "countries": [
+        "FR"
+      ],
+      "date": {
+        "value": "1948-12-10",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Universal_Declaration_of_Human_Rights",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "United Nations",
+        "Human rights law"
+      ],
+      "significance": 5,
+      "impact": 5
+    },
+    {
+      "id": "india-independence",
+      "headline": "India becomes independent",
+      "summary": "British rule in India ended and the independent dominions of India and Pakistan were created.",
+      "category": "politics",
+      "countries": [
+        "IN",
+        "PK"
+      ],
+      "date": {
+        "value": "1947-08-15",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/Indian_Independence_Act_1947",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "Independence",
+        "Partition"
+      ],
+      "significance": 5,
+      "impact": 5
+    },
+    {
+      "id": "un-founded",
+      "headline": "The United Nations is founded",
+      "summary": "The UN Charter came into force after ratification by the five permanent Security Council members and a majority of signatories.",
+      "category": "international-relations",
+      "countries": [
+        "US"
+      ],
+      "date": {
+        "value": "1945-10-24",
+        "precision": "day"
+      },
+      "sources": [
+        {
+          "publisher": "Wikipedia",
+          "url": "https://en.wikipedia.org/wiki/United_Nations",
+          "kind": "reference"
+        }
+      ],
+      "topics": [
+        "United Nations"
+      ],
+      "image": {
+        "id": "06-united-nations-security-council",
+        "illustrative": true
+      },
+      "significance": 5,
+      "impact": 5
+    }
+  ],
+  "events": [
+    {
+      "id": "jwst",
+      "title": "James Webb Space Telescope",
+      "category": "space",
+      "countries": [
+        "US",
+        "FR"
+      ],
+      "overview": "The successor to Hubble, built by NASA with the European and Canadian space agencies to observe the early universe in infrared light.",
+      "timeline": [
+        {
+          "label": "Hubble launched",
+          "date": {
+            "value": "1990-04-24",
+            "precision": "day"
+          },
+          "storyId": "hubble-launch"
+        },
+        {
+          "label": "Webb launched on Ariane 5",
+          "date": {
+            "value": "2021-12-25",
+            "precision": "day"
+          },
+          "storyId": "webb-launch"
+        },
+        {
+          "label": "Arrives at its orbit around L2",
+          "date": {
+            "value": "2022-01-24",
+            "precision": "day"
+          }
+        },
+        {
+          "label": "First full-colour images released",
+          "date": {
+            "value": "2022-07-12",
+            "precision": "day"
+          },
+          "storyId": "webb-first-images"
+        }
+      ],
+      "keyPoints": [
+        {
+          "text": "Launched on 25 December 2021 from Kourou, French Guiana.",
+          "status": "verified"
+        },
+        {
+          "text": "Operates around the Sun–Earth L2 point, about 1.5 million km from Earth.",
+          "status": "verified"
+        },
+        {
+          "text": "Its infrared view lets astronomers study some of the earliest galaxies.",
+          "status": "reported"
+        }
+      ],
+      "whyItMatters": "Webb extends what Hubble began, looking further back in time; the two are often compared, so they are linked here.",
+      "related": [
+        "shuttle-era"
+      ]
+    },
+    {
+      "id": "paris-agreement",
+      "title": "Paris Agreement on climate change",
+      "category": "environment",
+      "countries": [
+        "FR",
+        "JP"
+      ],
+      "overview": "A treaty under the UN climate convention in which nearly every country set its own targets to limit global warming.",
+      "timeline": [
+        {
+          "label": "Kyoto Protocol adopted",
+          "date": {
+            "value": "1997-12-11",
+            "precision": "day"
+          },
+          "storyId": "kyoto-protocol"
+        },
+        {
+          "label": "Adopted at COP21",
+          "date": {
+            "value": "2015-12-12",
+            "precision": "day"
+          },
+          "storyId": "paris-agreement-adopted"
+        },
+        {
+          "label": "Signed in New York",
+          "date": {
+            "value": "2016-04-22",
+            "precision": "day"
+          }
+        },
+        {
+          "label": "Enters into force",
+          "date": {
+            "value": "2016-11-04",
+            "precision": "day"
+          },
+          "storyId": "paris-agreement-in-force"
+        },
+        {
+          "label": "IPCC AR6 synthesis published",
+          "date": {
+            "value": "2023-03-20",
+            "precision": "day"
+          },
+          "storyId": "ipcc-ar6-synthesis"
+        }
+      ],
+      "keyPoints": [
+        {
+          "text": "Aims to hold warming well below 2 °C and pursue efforts toward 1.5 °C.",
+          "status": "verified"
+        },
+        {
+          "text": "Countries set their own targets (nationally determined contributions).",
+          "status": "verified"
+        },
+        {
+          "text": "Whether pledged targets are enough to meet the goal is widely assessed as no.",
+          "status": "analysis"
+        }
+      ],
+      "whyItMatters": "It is the framework most national climate policies refer to; Kyoto is its predecessor, which is why both appear on the timeline.",
+      "related": [
+        "covid-19"
+      ]
+    },
+    {
+      "id": "covid-19",
+      "title": "COVID-19 pandemic",
+      "category": "health",
+      "countries": [
+        "CH",
+        "CN"
+      ],
+      "overview": "The global outbreak of the disease caused by the SARS-CoV-2 coronavirus.",
+      "timeline": [
+        {
+          "label": "WHO declares a public health emergency of international concern",
+          "date": {
+            "value": "2020-01-30",
+            "precision": "day"
+          }
+        },
+        {
+          "label": "WHO characterises it as a pandemic",
+          "date": {
+            "value": "2020-03-11",
+            "precision": "day"
+          },
+          "storyId": "covid-pandemic"
+        },
+        {
+          "label": "UK becomes the first country to approve the Pfizer–BioNTech vaccine",
+          "date": {
+            "value": "2020-12-02",
+            "precision": "day"
+          }
+        },
+        {
+          "label": "WHO ends the emergency",
+          "date": {
+            "value": "2023-05-05",
+            "precision": "day"
+          },
+          "storyId": "who-covid-emergency-ends"
+        }
+      ],
+      "keyPoints": [
+        {
+          "text": "WHO characterised the outbreak as a pandemic on 11 March 2020.",
+          "status": "verified"
+        },
+        {
+          "text": "WHO ended the global health emergency on 5 May 2023.",
+          "status": "verified"
+        },
+        {
+          "text": "Excess-death estimates vary by method; figures are reported ranges, not exact counts.",
+          "status": "reported"
+        }
+      ],
+      "whyItMatters": "It reshaped health systems, economies and supply chains worldwide.",
+      "related": [
+        "paris-agreement"
+      ]
+    },
+    {
+      "id": "higgs",
+      "title": "Search for the Higgs boson",
+      "category": "science",
+      "countries": [
+        "CH"
+      ],
+      "overview": "The decades-long hunt for the particle linked to the mechanism that gives other particles mass.",
+      "timeline": [
+        {
+          "label": "LHC first beam",
+          "date": {
+            "value": "2008-09-10",
+            "precision": "day"
+          },
+          "storyId": "lhc-first-beam"
+        },
+        {
+          "label": "Discovery announced at CERN",
+          "date": {
+            "value": "2012-07-04",
+            "precision": "day"
+          },
+          "storyId": "higgs-announcement"
+        },
+        {
+          "label": "Nobel Prize to Englert and Higgs announced",
+          "date": {
+            "value": "2013-10-08",
+            "precision": "day"
+          }
+        }
+      ],
+      "keyPoints": [
+        {
+          "text": "ATLAS and CMS announced a new boson on 4 July 2012.",
+          "status": "verified"
+        },
+        {
+          "text": "Further data showed it behaves like the Standard Model Higgs boson.",
+          "status": "reported"
+        }
+      ],
+      "whyItMatters": "It confirmed a central piece of the Standard Model of particle physics.",
+      "related": [
+        "jwst"
+      ]
+    },
+    {
+      "id": "shuttle-era",
+      "title": "From the Space Shuttle to commercial crew",
+      "category": "space",
+      "countries": [
+        "US"
+      ],
+      "overview": "Thirty years of Space Shuttle flights, its two losses, and the return of crewed launches from the US.",
+      "timeline": [
+        {
+          "label": "First Shuttle flight, STS-1",
+          "date": {
+            "value": "1981-04-12",
+            "precision": "day"
+          },
+          "storyId": "sts-1"
+        },
+        {
+          "label": "Challenger disaster",
+          "date": {
+            "value": "1986-01-28",
+            "precision": "day"
+          },
+          "storyId": "challenger-disaster"
+        },
+        {
+          "label": "Columbia disaster",
+          "date": {
+            "value": "2003-02-01",
+            "precision": "day"
+          },
+          "storyId": "columbia-disaster"
+        },
+        {
+          "label": "Final landing, STS-135",
+          "date": {
+            "value": "2011-07-21",
+            "precision": "day"
+          },
+          "storyId": "sts-135-landing"
+        },
+        {
+          "label": "Crew Dragon Demo-2",
+          "date": {
+            "value": "2020-05-30",
+            "precision": "day"
+          },
+          "storyId": "crew-dragon-demo2"
+        }
+      ],
+      "keyPoints": [
+        {
+          "text": "The Shuttle flew 135 missions between 1981 and 2011.",
+          "status": "verified"
+        },
+        {
+          "text": "Between 2011 and 2020 US astronauts reached the ISS on Russian Soyuz spacecraft.",
+          "status": "verified"
+        }
+      ],
+      "whyItMatters": "It shows how human spaceflight moved from a government vehicle to commercially built ones.",
+      "related": [
+        "jwst",
+        "india-planetary"
+      ]
+    },
+    {
+      "id": "india-planetary",
+      "title": "India's planetary missions",
+      "category": "space",
+      "countries": [
+        "IN"
+      ],
+      "overview": "ISRO's low-cost missions to Mars and the Moon.",
+      "timeline": [
+        {
+          "label": "Mars Orbiter Mission enters Mars orbit",
+          "date": {
+            "value": "2014-09-24",
+            "precision": "day"
+          },
+          "storyId": "mars-orbiter-mission"
+        },
+        {
+          "label": "Chandrayaan-3 lands near the lunar south pole",
+          "date": {
+            "value": "2023-08-23",
+            "precision": "day"
+          },
+          "storyId": "chandrayaan-3"
+        }
+      ],
+      "keyPoints": [
+        {
+          "text": "The Mars Orbiter Mission reached Mars orbit on its first attempt.",
+          "status": "verified"
+        },
+        {
+          "text": "Chandrayaan-3 made India the fourth country to soft-land on the Moon.",
+          "status": "verified"
+        }
+      ],
+      "whyItMatters": "India joined a small group of countries with successful Mars and lunar landing missions.",
+      "related": [
+        "shuttle-era"
+      ]
+    }
+  ]
+}

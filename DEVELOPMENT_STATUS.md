@@ -24,12 +24,14 @@ _Last updated: 2026-12-11_
 |---|---|---|
 | C1 | Dev-only preview route + full-screen 3D Earth | Done — `/preview/dashboard` (404 in production builds). Realistic Earth (day map, city lights on the night side, clouds, normal-mapped relief, ocean glint, blue atmosphere, faint stars), auto-rotates west→east, drag to turn (pauses, resumes ~2 s after release with easing), zoom with ctrl/⌘ + scroll, pinch or the +/−/reset buttons; plain wheel scrolls the page. Phones: smaller textures, lower pixel ratio, vertical swipe scrolls. Reduced motion: no auto-rotation. No WebGL: still image. 6 spin unit tests + headless-Chrome checks pass |
 | C2 | Header, search, news sections, archive, intelligence, My Pulse | Done (preview only) — sticky header with all six views (URL-hash routing, back/forward work), notifications / saved / profile, mobile menu; global search with suggestions + recent searches; home: snapshot, top headlines, breaking (honest empty state), trending, regional pulse, categories, archive and intelligence teasers, streak; Explore, Categories (20, follow, related), Archive (year/month/day, date range, country/category, timeline), Intelligence (6 events: timeline, key points labelled verified/reported/analysis, sources, related; rule-based daily briefing, no AI), My Pulse (saved, history, follows, streak, notification preferences). Story reader links to original sources; streak counts only ≥10 s of visible reading, 3 stories/day. Data: 70 real past events (demo, labelled), every source link checked. 137 unit tests; browser checks at phone/tablet/desktop |
-| C3 | Live news (FastAPI news API fed by n8n), account-synced My Pulse, real dashboard at `/dashboard` | Not started — needs go-ahead |
+| C3 | News API + ingestion for n8n, account-synced My Pulse, real dashboard at `/dashboard` | Done — PostgreSQL news tables (articles ≠ events, date precision kept), curated seed from the frontend data, public read API, token-protected `/ingest/articles` (per-item validation, URL normalisation, idempotent duplicates, run ledger), `/me` API (saved, follows, prefs, history, server-checked reading time and streak). `/dashboard` (signed in) now shows the dashboard with data from the API and My Pulse saved to the account; the preview keeps device storage. 42 backend tests, 138 frontend tests, end-to-end sign-in → save → read checked |
+| D | n8n collectors (RSS/GDELT) built by you against `docs/n8n-integration.md` | Next — your workflows; I explain and review |
 
 ## Pending decisions / inputs
 - Brevo account, verified sender address and API key (user creates them; free plan, no card). Then a first real email to the user's own inbox.
 - The sign-in uses the supplied PULSE logo; the reference showed a different swirl icon (user chose the PULSE logo, 2026-12-11).
-- `/dashboard` (signed in) is still the placeholder; the new dashboard runs only at `/preview/dashboard` until it is wired to the session (C3).
+- No live news yet: everything shown is the curated archive until n8n workflows submit articles (Phase D). The UI switches its labels automatically once ingested reports exist.
+- `components/dashboard/Dashboard.tsx` (the old signed-in placeholder) is no longer used by any page; kept, not deleted.
 
 ## How to inspect
 - `http://localhost:3000/?debug` — red crosshair on the L–S gap target and a stage/progress readout (top left).

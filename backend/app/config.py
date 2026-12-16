@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     max_attempts_per_code: int = 5
     max_failed_attempts_per_email_per_hour: int = 15
 
+    # News. Automation (n8n) submits articles to /ingest with this bearer token; empty = ingestion off.
+    wp_ingest_token: str = ""
+    # Load the curated historical stories (demonstration data) on startup.
+    wp_seed_curated: bool = True
+
     session_days: int = 7
     session_cookie_name: str = "wp_session"
 

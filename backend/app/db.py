@@ -33,6 +33,6 @@ def get_db() -> Iterator[Session]:
 
 def init_db(engine: Engine | None = None) -> None:
     """Create any missing tables (schema in models.py)."""
-    from . import models  # noqa: F401  (registers the tables)
+    from . import models, news_models  # noqa: F401  (registers the tables)
 
     Base.metadata.create_all(engine or get_engine())

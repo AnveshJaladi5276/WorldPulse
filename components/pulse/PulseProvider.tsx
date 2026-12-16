@@ -1,9 +1,11 @@
 "use client";
 
-import { createContext, useCallback, useContext, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { loadNews } from "@/lib/pulse/api";
 import { DEMO_EVENTS, DEMO_STORIES } from "@/lib/pulse/data/demoStories";
 import { createNewsService, type NewsService } from "@/lib/pulse/newsService";
-import { pulseActions } from "@/lib/pulse/store";
+import { configureStore, pulseActions } from "@/lib/pulse/store";
+import type { PulseEvent, Story } from "@/lib/pulse/types";
 
 export const VIEWS = ["home", "explore", "categories", "archive", "intelligence", "my-pulse"] as const;
 export type View = (typeof VIEWS)[number];
@@ -51,12 +53,48 @@ interface PulseCtx {
   closeStory: () => void;
   storyId: string | null;
   preview: boolean;
+  /** Signed-in address (account mode), or null in the development preview. */
+  email: string | null;
+  /** Where the news came from: the API, or the bundled curated set when the API is unreachable. */
+  data: DataStatus;
+  reloadNews: () => void;
+}
+
+export interface DataStatus {
+  source: "loading" | "api" | "bundled";
+  curated: number;
+  ingested: number;
 }
 
 const Ctx = createContext<PulseCtx | null>(null);
 
-export function PulseProvider({ children, preview }: { children: ReactNode; preview: boolean }) {
-  const service = useMemo(() => createNewsService({ mode: "demo", stories: DEMO_STORIES, events: DEMO_EVENTS }), []);
+const BUNDLED = { stories: DEMO_STORIES, events: DEMO_EVENTS };
+
+export function PulseProvider({ children, preview, email = null }: { children: ReactNode; preview: boolean; email?: string | null }) {
+  // Personal data: the account when signed in, this device in the preview.
+  configureStore(email ? "account" : "device");
+  // Start with the bundled curated records (identical to the seeded ones) so the page renders at
+  // once, then switch to the API's data, which also includes ingested news.
+  const [dataset, setDataset] = useState<{ stories: Story[]; events: PulseEvent[]; status: DataStatus }>({
+    ...BUNDLED,
+    status: { source: "loading", curated: DEMO_STORIES.length, ingested: 0 },
+  });
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    loadNews()
+      .then((d) => live && setDataset({ stories: d.stories, events: d.events, status: { source: "api", curated: d.status.curated, ingested: d.status.ingested } }))
+      .catch(() => live && setDataset({ ...BUNDLED, status: { source: "bundled", curated: DEMO_STORIES.length, ingested: 0 } }));
+    return () => {
+      live = false;
+    };
+  }, [attempt]);
+  const reloadNews = useCallback(() => setAttempt((n) => n + 1), []);
+  const data = dataset.status;
+  const service = useMemo(
+    () => createNewsService({ mode: dataset.status.ingested > 0 ? "live" : "demo", stories: dataset.stories, events: dataset.events }),
+    [dataset],
+  );
   const hash = useSyncExternalStore(subscribe, () => location.hash, () => "");
   const route = useMemo(() => parse(hash), [hash]);
   const [storyId, setStoryId] = useState<string | null>(null);
@@ -80,8 +118,8 @@ export function PulseProvider({ children, preview }: { children: ReactNode; prev
   const closeStory = useCallback(() => setStoryId(null), []);
 
   const value = useMemo(
-    () => ({ service, route, navigate, setParams, openStory, closeStory, storyId, preview }),
-    [service, route, navigate, setParams, openStory, closeStory, storyId, preview],
+    () => ({ service, route, navigate, setParams, openStory, closeStory, storyId, preview, email, data, reloadNews }),
+    [service, route, navigate, setParams, openStory, closeStory, storyId, preview, email, data, reloadNews],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

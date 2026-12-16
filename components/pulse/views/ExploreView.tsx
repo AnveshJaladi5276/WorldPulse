@@ -7,7 +7,7 @@ import { pulseActions } from "@/lib/pulse/store";
 import type { RegionId, StoryQuery } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
 import { Icon } from "../ui/Icon";
-import { Chip, DemoBadge, Panel, StoryCard } from "../ui/primitives";
+import { Chip, DataBadge, Panel, StoryCard } from "../ui/primitives";
 import { Select } from "./HomeView";
 
 export function ViewShell({ eyebrow, title, intro, badge, children }: { eyebrow: string; title: string; intro?: ReactNode; badge?: ReactNode; children: ReactNode }) {
@@ -20,7 +20,7 @@ export function ViewShell({ eyebrow, title, intro, badge, children }: { eyebrow:
             <h1 className="mt-2 font-display text-[clamp(1.9rem,4.2vw,3.2rem)] leading-[0.98] font-black tracking-[-0.01em] uppercase">{title}</h1>
             {intro && <p className="mt-3 max-w-2xl text-[14.5px] leading-relaxed text-wp-fg/70">{intro}</p>}
           </div>
-          {badge ?? <DemoBadge />}
+          {badge ?? <DataBadge />}
         </div>
       </Panel>
       {children}

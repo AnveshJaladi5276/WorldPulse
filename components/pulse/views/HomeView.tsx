@@ -12,6 +12,24 @@ import { Icon } from "../ui/Icon";
 import { Chip, DemoBadge, Panel, SectionHeader, StoryCard, TextButton } from "../ui/primitives";
 
 const noop = () => () => {};
+/** Current time on the client, refreshed each minute (null while server-rendering). */
+let nowCache = 0;
+function subscribeMinute(cb: () => void) {
+  const id = window.setInterval(cb, 60_000);
+  return () => window.clearInterval(id);
+}
+export function useNow(): number | null {
+  return useSyncExternalStore(
+    subscribeMinute,
+    () => {
+      const t = Math.floor(Date.now() / 60_000) * 60_000;
+      if (t !== nowCache) nowCache = t;
+      return nowCache;
+    },
+    () => null,
+  );
+}
+
 /** Today's local date, only on the client (the server can't know the reader's day). */
 export function useToday(): string | null {
   return useSyncExternalStore(noop, () => localDay(), () => null);
@@ -65,7 +83,7 @@ function Hero({ webgl }: { webgl: boolean }) {
 }
 
 function Snapshot() {
-  const { service } = usePulse();
+  const { service, data } = usePulse();
   const s = service.snapshot();
   const stats: [string, string][] = [
     [String(s.stories), "Stories"],
@@ -81,8 +99,11 @@ function Snapshot() {
         id="snapshot-title"
         eyebrow="Global snapshot"
         title="What's in World Pulse"
-        intro="Counts of the demonstration dataset loaded in this preview — not live global statistics."
-        badge={<DemoBadge>Demonstration data</DemoBadge>}
+        intro={
+          data.ingested > 0
+            ? `${data.curated} curated historical records (demonstration data) and ${data.ingested} reports collected from publishers. Counts of what World Pulse holds — not global statistics.`
+            : "Counts of the curated demonstration dataset — not live global statistics."
+        }
       />
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.07] sm:grid-cols-3 lg:grid-cols-6">
         {stats.map(([v, l]) => (
@@ -133,14 +154,36 @@ function TopHeadlines() {
 }
 
 function BreakingNews() {
-  const { navigate } = usePulse();
+  const { navigate, service, data } = usePulse();
+  const now = useNow();
+  const latest = now
+    ? service
+        .query({ sort: "newest", limit: 200 })
+        .filter((s) => s.publishedAt && now - new Date(s.publishedAt).getTime() < 24 * 3600 * 1000)
+        .sort((a, b) => b.publishedAt!.localeCompare(a.publishedAt!))
+        .slice(0, 5)
+    : [];
+  if (latest.length)
+    return (
+      <Panel aria-labelledby="breaking-title" className="flex flex-col p-5 sm:p-7">
+        <SectionHeader id="breaking-title" eyebrow="Breaking news" title="Latest reports" badge={<DemoBadge>Reported by publishers · last 24 h</DemoBadge>} />
+        <p className="-mt-2 mb-4 text-[12.5px] text-wp-muted">As published by each source, newest first. Open a report to read it at the publisher.</p>
+        <div className="flex flex-col gap-4">
+          {latest.map((s) => (
+            <StoryCard key={s.id} story={s} variant="line" />
+          ))}
+        </div>
+      </Panel>
+    );
   return (
     <Panel aria-labelledby="breaking-title" className="flex flex-col p-5 sm:p-7">
-      <SectionHeader id="breaking-title" eyebrow="Breaking news" title="No live alerts" badge={<DemoBadge>Not connected</DemoBadge>} />
+      <SectionHeader id="breaking-title" eyebrow="Breaking news" title="No live alerts" badge={<DemoBadge>{data.ingested > 0 ? "Nothing in 24 h" : "Not connected"}</DemoBadge>} />
       <div className="flex flex-1 flex-col justify-between gap-5">
         <p className="max-w-xl text-[14px] leading-relaxed text-wp-fg/70">
-          Breaking news appears here only when verified reports arrive from live sources. Live sources aren&apos;t connected in this preview, so nothing is
-          shown — World Pulse never fills this space with simulated alerts.
+          {data.ingested > 0
+            ? "No reports have arrived from live sources in the last 24 hours. "
+            : "Breaking news appears here only when reports arrive from live sources, which aren't connected yet. "}
+          World Pulse never fills this space with simulated alerts.
         </p>
         <div className="grid gap-2 text-[13px] text-wp-muted sm:grid-cols-3">
           {[
@@ -163,13 +206,14 @@ function BreakingNews() {
 function StreakMini() {
   const { navigate } = usePulse();
   const { reads } = usePulseState();
+  const { email } = usePulse();
   const today = useToday();
   const readToday = today ? (reads[today]?.length ?? 0) : 0;
   const streak = today ? currentStreak(reads, today) : 0;
   const pct = Math.min(1, readToday / STREAK_RULE.storiesPerDay);
   return (
     <Panel aria-labelledby="streak-title" className="flex flex-col p-5 sm:p-7">
-      <SectionHeader id="streak-title" eyebrow="My Pulse" title="Pulse Streak" badge={<DemoBadge>Saved on this device</DemoBadge>} />
+      <SectionHeader id="streak-title" eyebrow="My Pulse" title="Pulse Streak" badge={<DemoBadge>{email ? "Synced to your account" : "Saved on this device"}</DemoBadge>} />
       <div className="flex flex-1 items-center gap-6">
         <div className="relative grid size-28 shrink-0 place-items-center">
           <svg viewBox="0 0 100 100" className="absolute inset-0 -rotate-90" aria-hidden>
@@ -200,7 +244,7 @@ function StreakMini() {
 type TrendMode = "worldwide" | "country" | "category" | "emerging" | "discussed";
 
 function Trending() {
-  const { service, navigate } = usePulse();
+  const { service, navigate, data } = usePulse();
   const [mode, setMode] = useState<TrendMode>("worldwide");
   const [country, setCountry] = useState("IN");
   const [category, setCategory] = useState("space");
@@ -231,8 +275,8 @@ function Trending() {
         id="trending-title"
         eyebrow="Trending"
         title="Topics with the most weight"
-        intro="Ranked from the demo stories by significance and impact — not live reader activity."
-        badge={<DemoBadge>Computed from demo data</DemoBadge>}
+        intro="Ranked from the stories in World Pulse by significance and impact — not live reader activity."
+        badge={<DemoBadge>{data.ingested > 0 ? "Computed from stored stories" : "Computed from demo data"}</DemoBadge>}
       />
       <div className="flex flex-wrap items-center gap-2">
         {MODES.map(([m, l]) => (

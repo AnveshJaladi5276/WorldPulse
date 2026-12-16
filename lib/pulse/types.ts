@@ -64,6 +64,11 @@ export interface Story {
   impact: number;
   /** Event cluster this story belongs to (Intelligence). */
   eventId?: string;
+  /** curated = historical demonstration record; ingested = collected from a publisher by automation. */
+  origin?: "curated" | "ingested";
+  /** Ingested only: when the publisher published it (ISO). */
+  publishedAt?: string;
+  author?: string;
 }
 
 export type ClaimStatus = "verified" | "reported" | "analysis";

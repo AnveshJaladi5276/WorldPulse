@@ -14,6 +14,28 @@ PostgreSQL, SQLAlchemy. Email goes out through Brevo's free transactional API.
 | `POST /auth/logout` | — (cookie) | 204, session revoked, cookie cleared | — |
 | `GET /health` | — | 200 | — |
 
+### News (public, read only)
+| Endpoint | Returns |
+|---|---|
+| `GET /news/status` | counts of curated and ingested articles, latest publish and ingestion times |
+| `GET /news/taxonomy` | regions, countries, categories |
+| `GET /news/articles?q=&category=&country=&region=&from=&to=&origin=&sort=newest\|oldest\|significance&limit=&offset=` | `{ total, items }` in the frontend's Story shape. Date filters match any overlap with the story's date span |
+| `GET /news/articles/{id}` · `GET /news/events` · `GET /news/events/{id}` | one story · event clusters · one event |
+
+### My Pulse (session cookie required, else 401)
+| Endpoint | Body | Notes |
+|---|---|---|
+| `GET /me/pulse?tz=Area/City` | — | saved, history, follows, counted reads by day, notification prefs, streak |
+| `POST /me/bookmarks` | `{ id, saved }` | idempotent |
+| `POST /me/follows` | `{ kind: countries\|categories\|topics, value, on }` | max 300 follows |
+| `POST /me/prefs` | `{ notify?, timezone? }` | unknown keys ignored, bad time zones become UTC |
+| `POST /me/history/clear` | — | hides history; streak days stay |
+| `POST /me/reads` | `{ id, timezone }` | records an opening → `{ readId }` (max 500 a day) |
+| `POST /me/reads/{readId}/complete` | `{ activeSeconds }` | counts only if ≥10 s passed **on the server** since the opening, `activeSeconds` ≥ 10 and not more than the time that passed, within 6 h. Each story counts once per local day; 3 stories make a streak day |
+
+### Ingestion (automation only — see `docs/n8n-integration.md`)
+`POST /ingest/articles` and `GET /ingest/runs`, with `Authorization: Bearer $WP_INGEST_TOKEN`. Not proxied by the website (`/api/ingest` is 404); n8n calls the API directly. With no token set, ingestion is off (503).
+
 No response ever contains a code, and codes are never logged.
 
 ## Security rules
@@ -29,7 +51,11 @@ No response ever contains a code, and codes are never logged.
 - **Production:** the settings refuse to start with `WP_COOKIE_SECURE=false` or the dev outbox, and `/docs` is off.
 
 ## Tables
-`users` (email, created, last login) · `otp_codes` (email, code hash, created/expires/sent/consumed/invalidated times, attempts, request address) · `auth_sessions` (user, token hash, created/expires/revoked, user agent). They are created on startup (`init_db`). Migrations (Alembic) can come in when the schema starts changing.
+`users` (email, created, last login) · `otp_codes` (email, code hash, created/expires/sent/consumed/invalidated times, attempts, request address) · `auth_sessions` (user, token hash, created/expires/revoked, user agent).
+
+News (`app/news_models.py`): `regions`, `countries`, `categories`, `sources`, `articles` (date value + precision + first/last possible day; `origin` curated | ingested; canonical URL, published time, author for ingested), `article_countries`, `article_links`, `events` (timeline and key points as JSON), `ingestion_runs`. Personal: `bookmarks`, `follows`, `reading_logs`, `user_prefs`.
+
+Tables are created on startup (`init_db`), and the curated records in `app/seed/curated.json` are loaded/updated (`WP_SEED_CURATED`, default on); ingested articles and user data are never touched by the seed. Regenerate the JSON with `npm run seed:export` after editing `lib/pulse/data`. Migrations (Alembic) can come in when the schema starts changing.
 
 ## Run locally (Windows)
 1. **PostgreSQL 17** (installed with `winget install PostgreSQL.PostgreSQL.17`) runs as the `postgresql-17` service. It has a `world_pulse` database, a `world_pulse_test` database for the tests, and a `world_pulse` login role.

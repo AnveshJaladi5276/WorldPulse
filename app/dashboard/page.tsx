@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Dashboard } from "@/components/dashboard/Dashboard";
+import { DashboardApp } from "@/components/pulse/DashboardApp";
 import { getSignedInEmail } from "@/lib/auth/serverSession";
 
 export const metadata: Metadata = {
@@ -11,5 +11,5 @@ export const metadata: Metadata = {
 export default async function DashboardPage() {
   const email = await getSignedInEmail();
   if (!email) redirect("/");
-  return <Dashboard email={email} />;
+  return <DashboardApp email={email} />;
 }

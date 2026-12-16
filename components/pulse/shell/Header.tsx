@@ -14,7 +14,7 @@ type Menu = null | "notifications" | "profile" | "mobile";
 
 /** Sticky header: brand, main navigation, notifications, saved stories, profile. */
 export function Header() {
-  const { route, navigate, preview } = usePulse();
+  const { route, navigate, preview, email } = usePulse();
   const { saved } = usePulseState();
   const [menu, setMenu] = useState<Menu>(null);
   const root = useRef<HTMLDivElement>(null);
@@ -77,9 +77,9 @@ export function Header() {
       {menu === "profile" && (
         <Popover narrow>
           <div className="border-b border-white/[0.08] p-4">
-            <p className="text-[14px] font-semibold">{preview ? "Preview visitor" : "Signed in"}</p>
+            <p className="truncate text-[14px] font-semibold">{email ?? "Preview visitor"}</p>
             <p className="mt-0.5 text-[12.5px] text-wp-muted">
-              {preview ? "Not signed in — development preview. Your saved items stay in this browser." : "Your account"}
+              {email ? "Signed in · My Pulse is saved to your account" : "Not signed in — development preview. Your saved items stay in this browser."}
             </p>
           </div>
           <div className="p-1.5">

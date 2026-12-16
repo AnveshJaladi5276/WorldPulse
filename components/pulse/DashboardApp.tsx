@@ -16,16 +16,16 @@ import { MyPulseView } from "./views/MyPulseView";
  * WORLD PULSE dashboard: the full-screen Earth with the header, hero, news sections and views
  * over it. All news comes through the news service (demo data until live sources exist).
  */
-export function DashboardApp({ preview = false }: { preview?: boolean }) {
+export function DashboardApp({ preview = false, email = null }: { preview?: boolean; email?: string | null }) {
   return (
-    <PulseProvider preview={preview}>
+    <PulseProvider preview={preview} email={email}>
       <Dashboard />
     </PulseProvider>
   );
 }
 
 function Dashboard() {
-  const { route, preview } = usePulse();
+  const { route, preview, data, reloadNews } = usePulse();
   const webgl = useWebGLSupport();
   const home = route.view === "home";
   const scrolled = useScrolledPastHero();
@@ -42,6 +42,14 @@ function Dashboard() {
           </p>
         )}
         <Header />
+        {data.source === "bundled" && (
+          <p role="status" className="pointer-events-auto border-b border-white/[0.07] bg-[#151514]/95 px-4 py-2 text-center text-[12.5px] text-wp-fg/80">
+            The news service can&apos;t be reached, so the built-in curated archive is shown.{" "}
+            <button type="button" onClick={reloadNews} className="underline underline-offset-2">
+              Try again
+            </button>
+          </p>
+        )}
         <main id="main">
           {route.view === "home" && <HomeView webgl={webgl !== false} />}
           {route.view === "explore" && <ExploreView />}
@@ -51,7 +59,7 @@ function Dashboard() {
           {route.view === "my-pulse" && <MyPulseView />}
         </main>
         <footer className="pointer-events-auto border-t border-white/[0.07] bg-black/80 px-5 py-6 text-center text-[12px] text-wp-muted">
-          WORLD PULSE · The World, In Every Pulse. · Stories in this preview are real past events shown as demonstration data, with links to their sources. Earth
+          WORLD PULSE · The World, In Every Pulse. · Curated stories are real past events shown as demonstration data; reports from publishers link to the original. Earth
           imagery: Solar System Scope (CC BY 4.0).
         </footer>
       </div>

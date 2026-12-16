@@ -46,7 +46,7 @@ def mailer() -> RecordingMailer:
 
 @pytest.fixture()
 def client(mailer: RecordingMailer):
-    from app import models  # noqa: F401
+    from app import models, news_models  # noqa: F401
 
     engine = get_engine()
     Base.metadata.drop_all(engine)

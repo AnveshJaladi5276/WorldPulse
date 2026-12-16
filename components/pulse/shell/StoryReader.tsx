@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { categoryName } from "@/lib/pulse/data/categories";
 import { countryName } from "@/lib/pulse/data/geography";
 import { formatRange, localDay } from "@/lib/pulse/dates";
-import { pulseActions, usePulseState } from "@/lib/pulse/store";
+import { pulseActions, storeMode, usePulseState } from "@/lib/pulse/store";
 import { STREAK_RULE } from "@/lib/pulse/streak";
 import type { Story } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
@@ -33,21 +33,29 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
   const related = service.related(story, 4);
   const im = imageFor(story);
 
-  // Active, visible reading time.
+  // Active, visible reading time. The opening is recorded at once (history); the story counts
+  // toward the streak only after enough visible seconds, and in account mode the server checks it.
+  const [failed, setFailed] = useState(false);
+  const countedAtOpen = useRef(counted);
   useEffect(() => {
-    if (counted) return;
+    const finish = pulseActions.beginReading(story.id);
+    if (countedAtOpen.current) return;
+    // Account mode asks for one extra second so the server's own clock has surely passed 10 s.
+    const needed = STREAK_RULE.secondsPerStory + (storeMode() === "account" ? 1 : 0);
     let active = 0;
+    let done = false;
     const tick = window.setInterval(() => {
-      if (document.visibilityState !== "visible") return;
+      if (done || document.visibilityState !== "visible") return;
       active += 1;
       setSeconds(active);
-      if (active >= STREAK_RULE.secondsPerStory) {
-        pulseActions.finishedReading(story.id);
+      if (active >= needed) {
+        done = true;
         window.clearInterval(tick);
+        void finish(active).then((ok) => setFailed(!ok));
       }
     }, 1000);
     return () => window.clearInterval(tick);
-  }, [story.id, counted]);
+  }, [story.id]);
 
   // Focus, Escape, scroll lock, and focus restore.
   useEffect(() => {
@@ -79,7 +87,7 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
         className="relative flex h-full w-full max-w-[40rem] flex-col overflow-y-auto border-l border-white/[0.08] bg-[#060606] shadow-2xl"
       >
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/[0.07] bg-[#060606]/95 px-5 py-3 backdrop-blur">
-          <DemoBadge>Demo story · real past event</DemoBadge>
+          <DemoBadge>{story.origin === "ingested" ? "Report from a publisher" : "Curated archive · demonstration data"}</DemoBadge>
           <div className="flex items-center gap-2">
             <SaveButton id={story.id} />
             <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-full border border-white/12 text-wp-fg/75 hover:border-white/35 hover:text-wp-fg">
@@ -107,13 +115,24 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
               {story.headline}
             </h2>
             <p className="mt-2 text-[13px] text-wp-muted">
-              Event date: <time dateTime={story.date.value}>{formatRange(story.date, story.endDate)}</time>
+              {story.publishedAt ? (
+                <>
+                  Published <time dateTime={story.publishedAt}>{new Date(story.publishedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
+                  {story.author ? ` · ${story.author}` : ""}
+                </>
+              ) : (
+                <>
+                  Event date: <time dateTime={story.date.value}>{formatRange(story.date, story.endDate)}</time>
+                </>
+              )}
             </p>
           </div>
 
           <p className="text-[16px] leading-relaxed text-wp-fg/85">{story.summary}</p>
           <p className="text-[12.5px] leading-relaxed text-wp-muted">
-            This is a short World Pulse summary written for the demo. Read the full account at the original sources below.
+            {story.origin === "ingested"
+              ? "A short excerpt supplied by the publisher's feed. Read the full report at the source below."
+              : "This is a short World Pulse summary written for the demo. Read the full account at the original sources below."}
           </p>
 
           <section aria-labelledby="reader-sources">
@@ -163,6 +182,8 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
             <Icon name="flame" className="mr-1.5 inline size-3.5 -translate-y-px" />
             {counted
               ? "Counted toward today's Pulse Streak."
+              : failed
+                ? "Couldn't record this reading — check your connection."
               : `Counts toward your streak after ${STREAK_RULE.secondsPerStory} seconds of reading (${Math.min(seconds, STREAK_RULE.secondsPerStory)}/${STREAK_RULE.secondsPerStory}).`}
           </p>
 

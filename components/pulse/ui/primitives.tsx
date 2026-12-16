@@ -15,12 +15,31 @@ const IMAGE_BY_ID = new Map(NEWS_IMAGES.map((i) => [i.id, i]));
 export const imageFor = (s: Story) => (s.image ? IMAGE_BY_ID.get(s.image.id) : undefined);
 
 /** Dark translucent surface that keeps text readable over the globe. */
-export function Panel({ children, className = "", as: Tag = "section", ...rest }: { children: ReactNode; className?: string; as?: "section" | "div" | "aside"; id?: string; "aria-labelledby"?: string }) {
+export function Panel({ children, className = "", as: Tag = "section", ...rest }: { children: ReactNode; className?: string; as?: "section" | "div" | "aside"; id?: string; role?: string; "aria-label"?: string; "aria-labelledby"?: string }) {
   return (
     <Tag {...rest} className={`pointer-events-auto rounded-[20px] border border-white/[0.08] bg-[#050505]/[0.82] backdrop-blur-[6px] ${className}`}>
       {children}
     </Tag>
   );
+}
+
+/** What the news on screen is, in a few words (shown on every section). */
+export function useDataLabel(): string {
+  const { data } = usePulse();
+  return data.ingested > 0 ? "Curated archive + live sources" : "Demo data · not live";
+}
+
+export function DataBadge() {
+  return <DemoBadge>{useDataLabel()}</DemoBadge>;
+}
+
+export function relativeTime(iso: string): string {
+  const mins = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const h = Math.round(mins / 60);
+  if (h < 24) return `${h} h ago`;
+  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
 export function DemoBadge({ children = "Demo data · not live" }: { children?: ReactNode }) {
@@ -43,7 +62,7 @@ export function SectionHeader({ id, eyebrow, title, action, badge, intro }: { id
         {intro && <p className="mt-1.5 max-w-2xl text-[13.5px] text-wp-fg/65">{intro}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        {badge ?? <DemoBadge />}
+        {badge ?? <DataBadge />}
         {action}
       </div>
     </header>
@@ -83,7 +102,13 @@ export function StoryMeta({ story, compact = false }: { story: Story; compact?: 
       <span aria-hidden>·</span>
       <span>{story.countries.slice(0, compact ? 1 : 3).map(countryName).join(", ")}</span>
       <span aria-hidden>·</span>
-      <time dateTime={story.date.value}>{formatRange(story.date, story.endDate)}</time>
+      {story.publishedAt ? (
+        <time dateTime={story.publishedAt} title={new Date(story.publishedAt).toLocaleString()} suppressHydrationWarning>
+          {relativeTime(story.publishedAt)}
+        </time>
+      ) : (
+        <time dateTime={story.date.value}>{formatRange(story.date, story.endDate)}</time>
+      )}
       {!compact && (
         <>
           <span aria-hidden>·</span>
