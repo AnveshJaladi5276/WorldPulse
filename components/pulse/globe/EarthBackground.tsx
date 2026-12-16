@@ -36,7 +36,7 @@ export function EarthBackground({ centerY = 0.62, controls = true }: { centerY?:
         ) : null}
       </div>
       {webgl && controls && (
-        <div className="fixed right-4 bottom-4 z-30 flex flex-col overflow-hidden rounded-full border border-wp-line bg-black/55 backdrop-blur-sm sm:right-6 sm:bottom-6">
+        <div data-arrival-hide className="fixed right-4 bottom-4 z-30 flex flex-col overflow-hidden rounded-full border border-wp-line bg-black/55 backdrop-blur-sm sm:right-6 sm:bottom-6">
           <ZoomButton label="Zoom in to Earth" onClick={() => handle.current?.zoom(1)}>
             +
           </ZoomButton>

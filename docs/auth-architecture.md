@@ -1,6 +1,6 @@
 # Sign-in
 
-The page the intro dives into (and the static fallback opens): a centred sign-in on a quiet starfield — logo, letter-spaced WORLD PULSE, the tagline **THE WORLD, IN EVERY PULSE**, an outlined card — on pure black with ivory (#F5F2E9) type. There is no theme switch. Email → code page (a short fade) → six-digit code → the rocket turns the page to the dashboard.
+The page the intro dives into (and the static fallback opens): a centred sign-in on a quiet starfield — logo, letter-spaced WORLD PULSE, the tagline **THE WORLD, IN EVERY PULSE**, an outlined card — on pure black with ivory (#F5F2E9) type. There is no theme switch. Email → code page (a short fade) → six-digit code → a black hole swallows the page and the journey flies through the Milky Way to the dashboard's Earth.
 
 ## Files
 | File | Role |
@@ -17,17 +17,38 @@ The page the intro dives into (and the static fallback opens): a centred sign-in
 | `backend/` | FastAPI service: generates, hashes, emails and checks codes; users and sessions in PostgreSQL (see `backend/README.md`) |
 
 ## Email → code
-Continue validates the address and requests a code (button disabled, "Sending code…"; it cannot be submitted twice). The code card then replaces the sign-in card with a short fade and the first code box is focused. There is no animation on this step; the rocket plays after the code is verified (below).
+Continue validates the address and requests a code (button disabled, "Sending code…"; it cannot be submitted twice). The code card then replaces the sign-in card with a short fade and the first code box is focused. There is no animation on this step; the journey plays after the code is verified (below).
 
-## Code verified → rocket → dashboard (2026-12-16)
-After the server accepts the code, the code page shows "Verified — opening your dashboard…" and the browser opens `/dashboard`. The dashboard opens under an exact copy of that verified code page. The line-art rocket grabs its bottom-left corner and turns the page away diagonally (about 2.2 s), revealing the dashboard.
+## Code verified → black hole → Milky Way → Earth → dashboard (2026-12-16)
+After the server accepts the code, the code page shows "Verified — opening your dashboard…" and the browser opens `/dashboard`. The dashboard opens under an exact copy of that verified code page, then a journey of about 8 s plays (it replaced the rocket page turn):
 
-- `components/auth/RocketArrival.tsx` (on `/dashboard`) draws the copy and runs `PageTurnTransition.tsx`, using the page-turn geometry in `lib/auth/pageTurn.ts` and `RocketIcon.tsx`. All of these are restored from commit `415057b`.
-- `lib/auth/rocketHandoff.ts` passes the hand-off from the sign-in page to the dashboard, and it is cleared once the turn has played and ignored after 60 s.
+1. **Black hole (0–2.6 s).** A black hole grows in the middle of the page. Light is traced through its geometry (Schwarzschild photon paths), so the page is lensed into an Einstein ring around a black shadow, and the accretion disc is hotter inside and brighter on the side spinning towards the camera (Doppler beaming). The page and its stars spiral in and vanish.
+2. **Turn (2.35–3.45 s).** The camera turns 90° to the right, to the Milky Way.
+3. **Milky Way (3.0–5.35 s).** About 230 000 stars (80 000 on phones): a warm bar and bulge, two major and two minor spiral arms with clumps and feathers, young blue stars, pink star-forming regions, thin dust lanes. The camera dives on a log scale to the Sun, about halfway out on a minor arm, with nearby stars streaking past.
+4. **Sun's glare (5.05–5.7 s)** covers the switch to the solar system.
+5. **Solar system (5.35–6.75 s).** The Sun with boiling granulation and a corona, the planets (Saturn with rings and the Cassini division) and their orbits. The camera flies to Earth, which uses the dashboard's own shaders and textures.
+6. **Landing (6.75–8.35 s).** The journey's Earth stops exactly where the dashboard globe starts: same lens, sun, tilt, spin and place on screen, at 12× its resting distance. The journey fades out over the real globe, which glides in to its normal place. Then the header, title and search fade in.
+
+How it is built:
+- `components/auth/CosmicArrival.tsx` (on `/dashboard`) draws the copy of the code page, takes a picture of it (`lib/auth/rasterize.ts`, a small DOM painter), and starts the journey.
+  - It hides the dashboard's text (`html[data-arrival]`) until Earth has landed.
+  - A click, tap or key press skips straight to the dashboard.
+- `components/auth/journey/runJourney.ts` and `shaders.ts` render the journey in their own WebGL canvas: everything in linear light into a half-float target, then one final pass that bends it around the black hole, adds the glare and writes sRGB.
+- `lib/auth/journey.ts` holds the timeline: a pure function of time, with tests.
+- `lib/auth/galaxy.ts` builds the Milky Way, with tests.
+- `lib/pulse/globe/view.ts` holds the dashboard globe's framing, shared by both sides.
+- `lib/pulse/globe/arrivalLink.ts` connects the journey and the dashboard globe:
+  - The journey sets the globe's distance.
+  - The globe reports when it is on screen and how far it has spun.
+  - If the globe isn't ready yet, the journey slows near the end (for at most a few seconds).
+- The 3D code is fetched while the code is being typed, so the journey starts at once after verifying.
+- `lib/auth/arrivalHandoff.ts` passes the hand-off from the sign-in page to the dashboard. It is cleared once the journey has played and ignored after 60 s.
   - In memory it holds the email and the digits, which covers the normal in-app navigation. The code is already used up.
-  - The tab's sessionStorage holds only the email, the resend time and the verification time, never the code. This covers a full page load to `/dashboard`, for example after the dev server restarted; the copied boxes then show dots.
-- So the rocket plays only right after a sign-in in that tab: never on a reload or a direct visit to `/dashboard`, and never with reduced motion.
-- Scrolling is held during the turn. In development, `?flightAt=<ms>` freezes the turn at that moment.
+  - The tab's sessionStorage holds only the email, the resend time and the verification time, never the code. This covers a full page load to `/dashboard`; the copied boxes then show dots.
+- So the journey plays only right after a sign-in in that tab: never on a reload or a direct visit to `/dashboard`, never with reduced motion and never without WebGL.
+- In development:
+  - `/dashboard?journeyAt=<seconds>` holds one moment.
+  - Adding `&debug` exposes `window.__journey.seek(t)`.
 
 ## Auth behaviour
 - **Request:** Continue → `POST /api/auth/otp/request`. The server creates a 6-digit code, stores only its keyed hash (5-minute expiry), and emails it through Brevo. The code page opens **only after the server confirms the email was accepted**. If sending fails, the email step shows "We couldn't send the verification email right now. Please try again." and the user can retry at once.

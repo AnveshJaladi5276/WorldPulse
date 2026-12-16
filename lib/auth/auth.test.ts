@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { fillCode, formatCountdown, maskEmail } from "./format";
-import { TURN, turnEase, turnFrame, polyArea, roundedPath, clipPathFor } from "./pageTurn";
-import { setRocketHandoff, readRocketHandoff, clearRocketHandoff } from "./rocketHandoff";
+import { setArrivalHandoff, readArrivalHandoff, clearArrivalHandoff } from "./arrivalHandoff";
 import { FastApiAuthClient } from "./fastApiClient";
 
 describe("maskEmail", () => {
@@ -41,108 +40,17 @@ describe("formatCountdown", () => {
   });
 });
 
-describe("rocket page turn", () => {
-  const sizes = [
-    ["desktop", 1440, 900],
-    ["tablet", 820, 1180],
-    ["phone", 375, 812],
-  ] as const;
-  for (const [name, w, h] of sizes) {
-    const g = { w, h };
-    const sOf = (f: ReturnType<typeof turnFrame>, v: { x: number; y: number }) => v.x * f.u.x + (v.y - h) * f.u.y;
-    const inView = (v: { x: number; y: number }, m = 0) => v.x > -m && v.x < w + m && v.y > -m && v.y < h + m;
-
-    it(`${name}: starts with the whole code page in place and the rocket outside the bottom-left corner`, () => {
-      const f = turnFrame(0, g);
-      expect(f.p).toBe(0);
-      expect(f.revealed).toHaveLength(0);
-      expect(f.flap).toHaveLength(0);
-      expect(sOf(f, f.rocket)).toBeLessThan(0);
-      expect(f.rocket.x).toBeLessThanOrEqual(0);
-      expect(f.rocket.y).toBeGreaterThanOrEqual(h);
-    });
-
-    it(`${name}: rocket flies bottom-left → top-right, nose along the diagonal`, () => {
-      const f = turnFrame(600, g);
-      expect(f.rocket.angle).toBeCloseTo((Math.atan2(w, h) * 180) / Math.PI, 6);
-      const later = turnFrame(900, g);
-      expect(later.rocket.x).toBeGreaterThan(f.rocket.x);
-      expect(later.rocket.y).toBeLessThan(f.rocket.y);
-      // It leaves past the top-right corner.
-      const end = turnFrame(TURN.turnEnd, g);
-      expect(end.rocket.x).toBeGreaterThan(w);
-      expect(end.rocket.y).toBeLessThan(0);
-    });
-
-    it(`${name}: the rocket holds the page corner while it lifts`, () => {
-      for (let t = 300; t <= 1200; t += 100) {
-        const f = turnFrame(t, g);
-        if (f.p <= 0) continue;
-        expect(Math.hypot(f.rocket.x - f.tip.x, f.rocket.y - f.tip.y)).toBeLessThan(0.5);
-      }
-    });
-
-    it(`${name}: the fold travels diagonally and steadily reveals the dashboard`, () => {
-      let prevP = -1;
-      let prevA = -1;
-      for (let t = 0; t <= TURN.duration; t += 20) {
-        const f = turnFrame(t, g);
-        expect(f.p).toBeGreaterThanOrEqual(prevP);
-        const a = polyArea(f.revealed);
-        expect(a).toBeGreaterThanOrEqual(prevA - 1e-6);
-        prevP = f.p;
-        prevA = a;
-        // The flap folds over the crease onto the flat side, never onto the revealed side.
-        for (const v of f.flap) expect(sOf(f, v)).toBeGreaterThanOrEqual(f.p - 1e-6);
-        // The still-flat sheet is exactly the far side of the crease.
-        for (const v of f.sheet) expect(sOf(f, v)).toBeGreaterThanOrEqual(f.p - 1e-6);
-      }
-    });
-
-    it(`${name}: ends with the page fully turned and the dashboard fully revealed`, () => {
-      const f = turnFrame(TURN.turnEnd, g);
-      expect(f.p).toBeCloseTo(Math.hypot(w, h), 6);
-      expect(polyArea(f.revealed)).toBeCloseTo(w * h, 0);
-      // Nothing of the old page is left inside the viewport.
-      expect(f.sheet.every((v) => !inView(v) || sOf(f, v) >= f.L - 1e-6)).toBe(true);
-      expect(turnFrame(TURN.duration, g).trail.opacity).toBe(0);
-    });
-
-    it(`${name}: no jumps between frames`, () => {
-      let prev = turnFrame(0, g);
-      for (let t = 8; t <= TURN.duration; t += 8) {
-        const f = turnFrame(t, g);
-        expect(Math.abs(f.p - prev.p)).toBeLessThan(Math.hypot(w, h) * 0.02);
-        prev = f;
-      }
-    });
-  }
-
-  it("eases in and out without jumps", () => {
-    expect(turnEase(0)).toBe(0);
-    expect(turnEase(1)).toBe(1);
-    for (let x = 0.01; x <= 1; x += 0.01) expect(turnEase(x)).toBeGreaterThan(turnEase(x - 0.01));
-  });
-
-  it("builds drawable paths", () => {
-    const f = turnFrame(900, { w: 1440, h: 900 });
-    expect(roundedPath(f.flap, 16)).toMatch(/^M.*Q.*Z$/);
-    expect(clipPathFor(f.sheet, { x: 0, y: -100 })).toMatch(/^polygon\(/);
-    expect(roundedPath([], 10)).toBe("");
-  });
-});
-
-describe("rocket hand-off to the dashboard", () => {
+describe("arrival hand-off to the dashboard", () => {
   it("is kept in memory for the next page only, and expires", () => {
-    clearRocketHandoff();
-    expect(readRocketHandoff()).toBeNull();
-    setRocketHandoff({ email: "a@example.com", code: "123456" }, 1000);
-    expect(readRocketHandoff(1000 + 5000)?.email).toBe("a@example.com");
+    clearArrivalHandoff();
+    expect(readArrivalHandoff()).toBeNull();
+    setArrivalHandoff({ email: "a@example.com", code: "123456" }, 1000);
+    expect(readArrivalHandoff(1000 + 5000)?.email).toBe("a@example.com");
     // Same object each read (a stable snapshot for useSyncExternalStore).
-    expect(readRocketHandoff(1000 + 6000)).toBe(readRocketHandoff(1000 + 7000));
-    expect(readRocketHandoff(1000 + 61_000)).toBeNull();
-    clearRocketHandoff();
-    expect(readRocketHandoff()).toBeNull();
+    expect(readArrivalHandoff(1000 + 6000)).toBe(readArrivalHandoff(1000 + 7000));
+    expect(readArrivalHandoff(1000 + 61_000)).toBeNull();
+    clearArrivalHandoff();
+    expect(readArrivalHandoff()).toBeNull();
   });
 
   it("survives a full page load through this tab's storage, without the code", async () => {
@@ -154,15 +62,15 @@ describe("rocket hand-off to the dashboard", () => {
     };
     vi.stubGlobal("window", { sessionStorage: fake });
     try {
-      setRocketHandoff({ email: "a@example.com", code: "123456", resendAt: 99 }, 1000);
+      setArrivalHandoff({ email: "a@example.com", code: "123456", resendAt: 99 }, 1000);
       expect([...store.values()].join("")).not.toContain("123456");
       // A full page load: fresh module state, only the stored copy is left.
       vi.resetModules();
-      const fresh = await import("./rocketHandoff");
-      const after = fresh.readRocketHandoff(1000 + 3000);
+      const fresh = await import("./arrivalHandoff");
+      const after = fresh.readArrivalHandoff(1000 + 3000);
       expect(after).toEqual({ email: "a@example.com", code: "", resendAt: 99 });
-      expect(fresh.readRocketHandoff(1000 + 61_000)).toBeNull();
-      fresh.clearRocketHandoff();
+      expect(fresh.readArrivalHandoff(1000 + 61_000)).toBeNull();
+      fresh.clearArrivalHandoff();
       expect(store.size).toBe(0);
     } finally {
       vi.unstubAllGlobals();

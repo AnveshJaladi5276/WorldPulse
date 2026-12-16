@@ -6,6 +6,8 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, useTexture } from "@react-three/drei";
 import { atmosphereFragment, cloudFragment, earthFragment, earthVertex } from "@/lib/pulse/globe/earthShaders";
 import { beginInteraction, createSpin, endInteraction, fitDistance, stepSpin } from "@/lib/pulse/globe/spin";
+import { globeLink } from "@/lib/pulse/globe/arrivalLink";
+import { ATMOSPHERE_RADIUS, FOV, START_LONGITUDE, SUN_DIR, TILT as TILT_RAD } from "@/lib/pulse/globe/view";
 import type { DeviceTier } from "@/hooks/useDeviceTier";
 
 /** Imperative handle the page uses for the zoom buttons. */
@@ -24,12 +26,9 @@ interface EarthCanvasProps {
   debug?: boolean;
 }
 
-const FOV = 35;
-const TILT = THREE.MathUtils.degToRad(23.44); // Earth's axial tilt
-const START_LONGITUDE = 3.75; // initial turn: Africa, Europe and India facing the viewer
-const SUN = new THREE.Vector3(-0.86, 0.3, 0.42).normalize(); // from the left; night side and city lights on the right
+const TILT = TILT_RAD;
+const SUN = new THREE.Vector3(...SUN_DIR); // from the left; night side and city lights on the right
 const CLOUD_DRIFT = 0.004; // rad/s, clouds slowly slide over the surface
-const ATMOSPHERE_RADIUS = 1.13;
 
 /** Full-screen Earth: auto-rotates west→east, drag to turn, ctrl/pinch or buttons to zoom. */
 export default function EarthCanvas({ tier, reducedMotion, handleRef, centerY, debug }: EarthCanvasProps) {
@@ -167,12 +166,31 @@ function Earth({ tier, reducedMotion, handleRef, centerY, debug }: EarthCanvasPr
     };
   }, [handleRef, camera, fit, minDist, maxDist]);
 
+  // Tell the sign-in arrival journey the globe is on screen (it waits for this before handing over).
+  useEffect(() => {
+    globeLink.setReady(true);
+    return () => {
+      globeLink.setReady(false);
+      globeLink.setAngle(null);
+    };
+  }, []);
+
   useFrame((state, dt) => {
     const s = spin.current;
     stepSpin(s, dt, state.clock.elapsedTime, reducedMotion);
     if (spinGroup.current) spinGroup.current.rotation.y = s.angle;
     if (debug) document.documentElement.dataset.globeSpin = `${s.speed.toFixed(5)} ${s.interacting ? "drag" : "free"}`;
     if (cloudMesh.current && !reducedMotion) cloudMesh.current.rotation.y += CLOUD_DRIFT * Math.min(dt, 0.1);
+
+    globeLink.setAngle(s.angle);
+    // Arrival after sign-in: the journey flies the camera in from far away; controls wait until it lands.
+    const arrival = globeLink.factor();
+    if (controls.current) controls.current.enabled = arrival === null;
+    if (arrival !== null) {
+      camera.position.setLength(fit * arrival);
+      zoomTarget.current = null;
+      return;
+    }
 
     if (zoomTarget.current !== null) {
       const d = camera.position.length();

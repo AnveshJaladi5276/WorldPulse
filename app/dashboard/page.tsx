@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { DashboardApp } from "@/components/pulse/DashboardApp";
-import { RocketArrival } from "@/components/auth/RocketArrival";
+import { CosmicArrival } from "@/components/auth/CosmicArrival";
 import { getSignedInEmail } from "@/lib/auth/serverSession";
 
 export const metadata: Metadata = {
@@ -15,8 +15,8 @@ export default async function DashboardPage() {
   return (
     <>
       <DashboardApp email={email} />
-      {/* After a fresh sign-in, the rocket turns the code page away to reveal the dashboard. */}
-      <RocketArrival />
+      {/* After a fresh sign-in: black hole → Milky Way → solar system → this dashboard's Earth. */}
+      <CosmicArrival />
     </>
   );
 }

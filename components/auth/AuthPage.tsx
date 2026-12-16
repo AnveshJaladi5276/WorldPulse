@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EMAIL_PATTERN } from "@/lib/auth/client";
 import { createAuthClient } from "@/lib/auth/fastApiClient";
-import { setRocketHandoff } from "@/lib/auth/rocketHandoff";
+import { setArrivalHandoff } from "@/lib/auth/arrivalHandoff";
 import { BrandHero } from "./BrandPanel";
 import { EmailCard } from "./EmailCard";
 import { OtpCard } from "./OtpCard";
@@ -45,8 +45,8 @@ export function PageFrame({ children, footer }: { children: ReactNode; footer: R
 }
 
 /**
- * WORLD PULSE sign-in: email → code page → verify → the rocket turns the code page away to reveal
- * the dashboard (played by RocketArrival on /dashboard). Talks only to the AuthClient interface; the server sends and checks every code.
+ * WORLD PULSE sign-in: email → code page → verify → a black hole swallows the code page and the
+ * journey flies through the Milky Way to the dashboard's Earth (played by CosmicArrival on /dashboard). Talks only to the AuthClient interface; the server sends and checks every code.
  */
 export function AuthPage({ active, onReplay }: AuthPageProps) {
   const router = useRouter();
@@ -61,6 +61,11 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
   const [resendAt, setResendAt] = useState(0);
   const [issue, setIssue] = useState(0); // bumps on every new code: resets the boxes
   const [focusSignal, setFocusSignal] = useState(0);
+
+  // While the code is being typed, fetch the arrival journey's 3D code so it starts at once after verifying.
+  useEffect(() => {
+    if (step === "otp") void import("./journey/runJourney").catch(() => {});
+  }, [step]);
 
   const emailCardRef = useRef<HTMLDivElement>(null);
   const otpCardRef = useRef<HTMLDivElement>(null);
@@ -104,7 +109,7 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
       }
       setPhase("success");
       // Memory-only hand-off: /dashboard draws this page once more and the rocket turns it away.
-      setRocketHandoff({ email: email.trim(), code, resendAt });
+      setArrivalHandoff({ email: email.trim(), code, resendAt });
       router.push("/dashboard");
     },
     [client, email, resendAt, router],

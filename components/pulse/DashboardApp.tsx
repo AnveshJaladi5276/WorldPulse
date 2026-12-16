@@ -32,10 +32,12 @@ function Dashboard() {
   return (
     <div className="relative min-h-[100svh] bg-black font-body text-wp-fg">
       <EarthBackground controls={home && !scrolled} />
-      <Scrim home={home} />
+      <div data-arrival-hide>
+        <Scrim home={home} />
+      </div>
 
       {/* Everything above the globe: only real controls take the pointer, so empty space drags Earth. */}
-      <div className="pointer-events-none relative z-10">
+      <div data-arrival-hide className="pointer-events-none relative z-10">
         {preview && (
           <p className="pointer-events-auto bg-[#151514]/90 px-4 py-1.5 text-center font-label text-[10.5px] tracking-[0.18em] text-wp-muted uppercase">
             Development preview — not signed in · never available in production
