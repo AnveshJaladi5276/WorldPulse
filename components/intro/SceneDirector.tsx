@@ -4,12 +4,14 @@ import { useMemo, useRef, type RefObject } from "react";
 import * as THREE from "three";
 import { useFrame, useThree } from "@react-three/fiber";
 import { pose } from "@/lib/intro/timeline";
-import { damp, lerp } from "@/lib/intro/easing";
+import { damp, easeInCubic, lerp } from "@/lib/intro/easing";
+import { pathLean, pathPoint } from "@/lib/intro/canyon";
 import { CAMERA, cameraDistance, introFit, logoWidthAt, type IntroFit } from "@/lib/intro/introFit";
-import { GAP_WIDTH_U, LOGO_ASPECT, LS_GAP_UV } from "@/lib/intro/logoConfig";
+import { CANYON_UV, GAP_WIDTH_U, LOGO_ASPECT } from "@/lib/intro/logoConfig";
 import type { IntroController } from "@/lib/intro/introController";
 import type { GalleryMotion } from "./SpiralGallery";
 import type { LogoMesh } from "./PulseLogo";
+import type { GlowMesh } from "./LightGlow";
 
 /** Idle drift of the spiral: spin (rad/s) and upward rise (units/s). */
 const IDLE = { spin: 0.16, rise: 0.3 } as const;
@@ -24,6 +26,10 @@ const MAX_RISE_FLOW = 50;
 const SCROLL_SPIN = 10;
 const MAX_FLOW = 14;
 const MAX_BLUR = 0.014;
+/** Share of the channel's lean the camera banks with (1 = channel stays exactly upright). */
+const BANK = 0.7;
+/** Light radius (logo widths): a glow inside the gap at the hold, filling the view at the end. */
+const GLOW_RADIUS = { start: 0.05, end: 0.14 } as const;
 
 export interface SceneDirectorProps {
   reducedMotion: boolean;
@@ -31,8 +37,10 @@ export interface SceneDirectorProps {
   motionRef: RefObject<GalleryMotion>;
   logoGroupRef: RefObject<THREE.Group | null>;
   logoRef: RefObject<LogoMesh | null>;
+  glowRef: RefObject<GlowMesh | null>;
   /** DOM elements driven per frame. */
   loginLayerRef: RefObject<HTMLElement | null>;
+  veilRef: RefObject<HTMLElement | null>;
   hintRef: RefObject<HTMLElement | null>;
   readoutRef: RefObject<HTMLElement | null>;
   onLoginShown: () => void;
@@ -56,7 +64,9 @@ export function SceneDirector({
   motionRef,
   logoGroupRef,
   logoRef,
+  glowRef,
   loginLayerRef,
+  veilRef,
   hintRef,
   readoutRef,
   onLoginShown,
@@ -97,12 +107,22 @@ export function SceneDirector({
       logo.material.uniforms.uOpacity.value = t.logoOpacity;
     }
 
-    // Camera: straight in along the axis, then aim slides onto the L–S gap for the dive.
+    // Light behind the L–S gap: a glow in the channel at the hold that grows as the camera nears.
+    const glow = glowRef.current;
+    if (glow) {
+      glow.visible = t.glow > 0.002;
+      glow.material.uniforms.uStrength.value = t.glow;
+      glow.material.uniforms.uRadius.value = lerp(GLOW_RADIUS.start, GLOW_RADIUS.end, easeInCubic(t.glide));
+    }
+
+    // Camera: straight in along the axis; then it lines up with the top of the L–S channel and
+    // glides down the channel to the gap, banking with its curve so the walls pass either side.
     const d = cameraDistance(fit, t.approach, t.zoom);
-    const gx = (LS_GAP_UV.u - 0.5) * w * t.gapAim;
-    const gy = ((LS_GAP_UV.v - 0.5) / LOGO_ASPECT) * w * t.gapAim;
-    camera.position.set(gx, gy, d);
-    camera.rotation.set(0, 0, -0.06 * t.zoom);
+    const on = pathPoint(CANYON_UV, t.glide);
+    const u = lerp(0.5, on.u, t.entry);
+    const v = lerp(0.5, on.v, t.entry);
+    camera.position.set((u - 0.5) * w, ((v - 0.5) / LOGO_ASPECT) * w, d);
+    camera.rotation.set(0, 0, BANK * pathLean(CANYON_UV, t.glide, LOGO_ASPECT) * t.entry);
     const fov = lerp(CAMERA.fov, CAMERA.fovEnd, t.zoom);
     if (Math.abs(camera.fov - fov) > 1e-4) {
       camera.fov = fov;
@@ -112,6 +132,8 @@ export function SceneDirector({
     // DOM overlays.
     const hint = hintRef.current;
     if (hint) hint.style.opacity = String(Math.max(0, 1 - c.p * 8));
+    const veil = veilRef.current;
+    if (veil) veil.style.opacity = String(t.flood);
     const layer = loginLayerRef.current;
     if (layer) {
       layer.style.opacity = String(t.login);

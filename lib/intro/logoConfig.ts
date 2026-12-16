@@ -24,5 +24,37 @@ export const GAP_TILE_UV: [number, number, number, number] = [
  */
 export const GAP_WIDTH_U = 0.1257;
 
+/** Warm light behind the L–S gap that the dive flies towards. */
+export const GLOW_COLOR = "#FFC978";
+
 /** Warm white used for the logo artwork. */
 export const LOGO_COLOR = "#EEECE2";
+
+/**
+ * Source-artwork pixels → three.js UV (v from the bottom). The artwork box is derived from two
+ * measured points in logoMeta (the gap target and the globe centre), so it follows the bake.
+ */
+const PX_PER_U = (meta.gapTarget.sourcePx.x - meta.globe.sourcePx.x) / (meta.gapTarget.u - meta.globe.u);
+const PX_PER_V = (meta.gapTarget.sourcePx.y - meta.globe.sourcePx.y) / (meta.gapTarget.v - meta.globe.v);
+const PX_ORIGIN = {
+  x: meta.gapTarget.sourcePx.x - meta.gapTarget.u * PX_PER_U,
+  y: meta.gapTarget.sourcePx.y - meta.gapTarget.v * PX_PER_V,
+};
+export function pxToUv(x: number, y: number): { u: number; v: number } {
+  return { u: (x - PX_ORIGIN.x) / PX_PER_U, v: 1 - (y - PX_ORIGIN.y) / PX_PER_V };
+}
+
+/**
+ * Centre line of the dark L–S channel, top → gap target, traced on the original artwork
+ * (source pixels; the last point is the gap target). The camera glides along it in the dive.
+ */
+export const CANYON_PX: ReadonlyArray<readonly [number, number]> = [
+  [903, 288],
+  [905, 315],
+  [910, 340],
+  [917, 362],
+  [926, 384],
+  [934, 404],
+  [meta.gapTarget.sourcePx.x, meta.gapTarget.sourcePx.y],
+];
+export const CANYON_UV = CANYON_PX.map(([x, y]) => pxToUv(x, y));

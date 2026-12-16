@@ -6,6 +6,7 @@ import { IntroController } from "@/lib/intro/introController";
 import { AuthPage } from "@/components/auth/AuthPage";
 import { StaticIntro } from "./StaticIntro";
 import { hasWebGL } from "@/lib/intro/webgl";
+import { GLOW_COLOR } from "@/lib/intro/logoConfig";
 
 // WebGL only runs in the browser, so the canvas is excluded from the server render.
 const IntroCanvas = dynamic(() => import("./IntroCanvas"), { ssr: false });
@@ -48,6 +49,7 @@ export function IntroExperience() {
 function CinematicIntro() {
   const controllerRef = useRef(new IntroController());
   const loginLayerRef = useRef<HTMLDivElement>(null);
+  const veilRef = useRef<HTMLDivElement>(null);
   const hintRef = useRef<HTMLDivElement>(null);
   const readoutRef = useRef<HTMLDivElement>(null);
   const [loginOpen, setLoginOpen] = useState(false);
@@ -59,6 +61,16 @@ function CinematicIntro() {
     setLoginOpen(false);
   }, []);
   const skip = useCallback(() => controllerRef.current.skip(), []);
+
+  // Debug only (?debug): expose the controller so a frame of the intro can be inspected.
+  useEffect(() => {
+    if (!debug) return;
+    const w = window as Window & { __introController?: IntroController };
+    w.__introController = controllerRef.current;
+    return () => {
+      delete w.__introController;
+    };
+  }, [debug]);
 
   useEffect(() => {
     const c = controllerRef.current;
@@ -123,6 +135,7 @@ function CinematicIntro() {
       <IntroCanvas
         controllerRef={controllerRef}
         loginLayerRef={loginLayerRef}
+        veilRef={veilRef}
         hintRef={hintRef}
         readoutRef={readoutRef}
         onLoginShown={onLoginShown}
@@ -140,7 +153,15 @@ function CinematicIntro() {
         <span className="block h-8 w-px animate-pulse bg-cream/50" />
       </div>
 
-      {/* Sign-in page: faded in by the scene as the camera emerges inside the L–S gap. */}
+      {/* The light at the end of the L–S channel washing over the screen; the sign-in fades in over it. */}
+      <div
+        ref={veilRef}
+        className="pointer-events-none fixed inset-0"
+        style={{ opacity: 0, background: `radial-gradient(circle at 50% 50%, #FFF4E0 0%, ${GLOW_COLOR} 75%, #E9B160 100%)` }}
+        aria-hidden
+      />
+
+      {/* Sign-in page: faded in by the scene over the light at the end of the L–S channel. */}
       <div
         ref={loginLayerRef}
         className="fixed inset-0 overflow-y-auto"

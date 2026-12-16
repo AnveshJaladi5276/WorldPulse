@@ -7,6 +7,7 @@ import { SpiralGallery, type GalleryMotion } from "./SpiralGallery";
 import { PulseLogo, type LogoMesh } from "./PulseLogo";
 import { SceneDirector, useIntroFit } from "./SceneDirector";
 import { GapMarker } from "./GapMarker";
+import { LightGlow, type GlowMesh } from "./LightGlow";
 import { useDeviceTier, type DeviceTier } from "@/hooks/useDeviceTier";
 import { CAMERA } from "@/lib/intro/introFit";
 import type { IntroController } from "@/lib/intro/introController";
@@ -14,6 +15,8 @@ import type { IntroController } from "@/lib/intro/introController";
 interface IntroCanvasProps {
   controllerRef: RefObject<IntroController>;
   loginLayerRef: RefObject<HTMLElement | null>;
+  /** Full-screen wash of the light at the end of the dive. */
+  veilRef: RefObject<HTMLElement | null>;
   hintRef: RefObject<HTMLElement | null>;
   readoutRef: RefObject<HTMLElement | null>;
   onLoginShown: () => void;
@@ -46,6 +49,7 @@ function Scene({ tier, debug, ...props }: IntroCanvasProps & { tier: DeviceTier 
   const motionRef = useRef<GalleryMotion>({ spin: 0, rise: 0, opacity: 1, logoWidth: 0, logoHeight: 0 });
   const logoGroup = useRef<THREE.Group>(null);
   const logo = useRef<LogoMesh>(null);
+  const glow = useRef<GlowMesh>(null);
 
   return (
     <>
@@ -55,7 +59,9 @@ function Scene({ tier, debug, ...props }: IntroCanvasProps & { tier: DeviceTier 
         motionRef={motionRef}
         logoGroupRef={logoGroup}
         logoRef={logo}
+        glowRef={glow}
         loginLayerRef={props.loginLayerRef}
+        veilRef={props.veilRef}
         hintRef={props.hintRef}
         readoutRef={props.readoutRef}
         onLoginShown={props.onLoginShown}
@@ -63,6 +69,7 @@ function Scene({ tier, debug, ...props }: IntroCanvasProps & { tier: DeviceTier 
       <SpiralGallery tier={tier} turns={fit.turns} pitch={fit.pitch} fog={fit.fog} motionRef={motionRef} />
       {/* The logo sits on the column's axis and always draws on top of the cards. */}
       <group ref={logoGroup}>
+        <LightGlow ref={glow} />
         <Suspense fallback={null}>
           <PulseLogo ref={logo} />
         </Suspense>

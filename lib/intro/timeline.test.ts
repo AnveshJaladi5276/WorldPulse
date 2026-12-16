@@ -31,7 +31,9 @@ describe("pose (everything follows the scroll)", () => {
     const end = pose(1);
     expect(end.stage).toBe("login");
     expect(end.zoom).toBe(1);
-    expect(end.gapAim).toBe(1);
+    expect(end.entry).toBe(1);
+    expect(end.glide).toBe(1);
+    expect(end.flood).toBe(1);
     expect(end.login).toBe(1);
     expect(end.galleryOpacity).toBe(0);
   });
@@ -40,17 +42,31 @@ describe("pose (everything follows the scroll)", () => {
     let prev = pose(0);
     for (let p = 0.001; p <= 1; p += 0.001) {
       const t = pose(p);
-      for (const k of ["approach", "zoom", "gapAim", "blur", "login"] as const) expect(t[k]).toBeGreaterThanOrEqual(prev[k] - 1e-12);
+      for (const k of ["approach", "zoom", "entry", "glide", "glow", "flood", "blur", "login"] as const) expect(t[k]).toBeGreaterThanOrEqual(prev[k] - 1e-12);
       for (const k of ["galleryOpacity", "logoOpacity"] as const) expect(t[k]).toBeLessThanOrEqual(prev[k] + 1e-12);
       prev = t;
     }
+  });
+
+  it("lines up with the channel before the logo has grown much, and lights the gap from the hold", () => {
+    const hold = pose(0.55);
+    expect(hold.glow).toBeGreaterThan(0.15);
+    expect(hold.glide).toBe(0);
+    expect(pose(0.4).glow).toBe(0);
+    // Entry is finished while the dive has covered under a fifth of its zoom.
+    const lined = pose(0.66);
+    expect(lined.entry).toBe(1);
+    expect(lined.zoom).toBeLessThan(0.2);
+    // The light washes the screen fully while the login has only just begun to fade in over it.
+    expect(pose(0.9).flood).toBe(1);
+    expect(pose(0.9).login).toBeLessThan(0.25);
   });
 
   it("has no jumps: small scroll steps give small changes", () => {
     let prev = pose(0);
     for (let p = 0; p <= 1; p += 0.001) {
       const t = pose(p);
-      for (const k of ["approach", "zoom", "gapAim", "blur", "galleryOpacity", "logoOpacity", "login"] as const) {
+      for (const k of ["approach", "zoom", "entry", "glide", "glow", "flood", "blur", "galleryOpacity", "logoOpacity", "login"] as const) {
         expect(Math.abs(t[k] - prev[k])).toBeLessThan(0.03);
       }
       prev = t;
