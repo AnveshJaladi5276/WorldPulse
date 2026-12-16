@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { fillCode, formatCountdown, maskEmail } from "./format";
 import { TURN, turnEase, turnFrame, polyArea, roundedPath, clipPathFor } from "./pageTurn";
 import { setRocketHandoff, readRocketHandoff, clearRocketHandoff } from "./rocketHandoff";
@@ -138,9 +138,35 @@ describe("rocket hand-off to the dashboard", () => {
     expect(readRocketHandoff()).toBeNull();
     setRocketHandoff({ email: "a@example.com", code: "123456" }, 1000);
     expect(readRocketHandoff(1000 + 5000)?.email).toBe("a@example.com");
-    expect(readRocketHandoff(1000 + 60_000)).toBeNull();
+    // Same object each read (a stable snapshot for useSyncExternalStore).
+    expect(readRocketHandoff(1000 + 6000)).toBe(readRocketHandoff(1000 + 7000));
+    expect(readRocketHandoff(1000 + 61_000)).toBeNull();
     clearRocketHandoff();
     expect(readRocketHandoff()).toBeNull();
+  });
+
+  it("survives a full page load through this tab's storage, without the code", async () => {
+    const store = new Map<string, string>();
+    const fake = {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, v),
+      removeItem: (k: string) => void store.delete(k),
+    };
+    vi.stubGlobal("window", { sessionStorage: fake });
+    try {
+      setRocketHandoff({ email: "a@example.com", code: "123456", resendAt: 99 }, 1000);
+      expect([...store.values()].join("")).not.toContain("123456");
+      // A full page load: fresh module state, only the stored copy is left.
+      vi.resetModules();
+      const fresh = await import("./rocketHandoff");
+      const after = fresh.readRocketHandoff(1000 + 3000);
+      expect(after).toEqual({ email: "a@example.com", code: "", resendAt: 99 });
+      expect(fresh.readRocketHandoff(1000 + 61_000)).toBeNull();
+      fresh.clearRocketHandoff();
+      expect(store.size).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

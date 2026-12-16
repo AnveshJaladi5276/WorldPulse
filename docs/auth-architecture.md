@@ -23,7 +23,9 @@ Continue validates the address and requests a code (button disabled, "Sending co
 After the server accepts the code, the code page shows "Verified — opening your dashboard…" and the browser opens `/dashboard`. The dashboard opens under an exact copy of that verified code page. The line-art rocket grabs its bottom-left corner and turns the page away diagonally (about 2.2 s), revealing the dashboard.
 
 - `components/auth/RocketArrival.tsx` (on `/dashboard`) draws the copy and runs `PageTurnTransition.tsx`, using the page-turn geometry in `lib/auth/pageTurn.ts` and `RocketIcon.tsx`. All of these are restored from commit `415057b`.
-- `lib/auth/rocketHandoff.ts` passes the email and digits from the sign-in page in memory only. Nothing is stored or logged, the code is already used up, and the hand-off is cleared after the turn and ignored after 20 s.
+- `lib/auth/rocketHandoff.ts` passes the hand-off from the sign-in page to the dashboard, and it is cleared once the turn has played and ignored after 60 s.
+  - In memory it holds the email and the digits, which covers the normal in-app navigation. The code is already used up.
+  - The tab's sessionStorage holds only the email, the resend time and the verification time, never the code. This covers a full page load to `/dashboard`, for example after the dev server restarted; the copied boxes then show dots.
 - So the rocket plays only right after a sign-in in that tab: never on a reload or a direct visit to `/dashboard`, and never with reduced motion.
 - Scrolling is held during the turn. In development, `?flightAt=<ms>` freezes the turn at that moment.
 

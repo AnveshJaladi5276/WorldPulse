@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SPIN_PERIOD, makeMeteor, makeSky, meteorAt, nextMeteorDelay, seeded, skyAngle, starPosition, twinkle } from "./sky";
+import { MAX_STARS, SPIN_PERIOD, makeMeteor, makeSky, meteorAt, nextMeteorDelay, seeded, skyAngle, starPosition, twinkle } from "./sky";
 
 const visibleAt = (w: number, h: number, angle: number) => {
   const sky = makeSky(w, h);
@@ -10,6 +10,14 @@ const visibleAt = (w: number, h: number, angle: number) => {
 };
 
 describe("night sky", () => {
+  it("never explodes on a zero-size or odd canvas (a page being removed measures 0×0)", () => {
+    for (const [w, h] of [[0, 0], [0, 720], [1280, 0], [NaN, NaN], [1, 1], [8000, 8000]]) {
+      const sky = makeSky(w, h);
+      expect(sky.stars.length).toBeLessThanOrEqual(MAX_STARS);
+      expect(Number.isFinite(sky.rMax)).toBe(true);
+    }
+  });
+
   it("is the same for the same screen (both pages show the same stars)", () => {
     expect(makeSky(1280, 720)).toEqual(makeSky(1280, 720));
   });

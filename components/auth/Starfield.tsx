@@ -29,10 +29,12 @@ export function Starfield() {
     if (!canvas || !ctx) return;
     const still = window.matchMedia(RM).matches;
 
-    let sky: Sky = makeSky(1, 1);
+    let sky: Sky | null = null;
     let dpr = 1;
     const resize = () => {
       const { width, height } = canvas.getBoundingClientRect();
+      // Removed or hidden (0×0): keep the current sky and draw nothing new.
+      if (width < 2 || height < 2) return;
       dpr = Math.min(2, window.devicePixelRatio || 1);
       canvas.width = Math.max(1, Math.round(width * dpr));
       canvas.height = Math.max(1, Math.round(height * dpr));
@@ -48,7 +50,7 @@ export function Starfield() {
     const meteors: { m: Meteor; born: number }[] = [];
     let nextMeteor = performance.now() + 900;
 
-    function drawBand(angle: number) {
+    function drawBand(sky: Sky, angle: number) {
       // The Milky Way: a faint, soft band out from the pole, turning with the sky.
       ctx!.save();
       ctx!.translate(sky.pole.x, sky.pole.y);
@@ -82,12 +84,13 @@ export function Starfield() {
     }
 
     function draw(now: number) {
+      if (!sky) return;
       const t = now / 1000;
       const angle = still ? skyAngle(0) : skyAngle(Date.now());
       const { w, h } = sky;
       ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx!.clearRect(0, 0, w, h);
-      drawBand(angle);
+      drawBand(sky, angle);
 
       for (const s of sky.stars) {
         const p = starPosition(sky, s, angle);

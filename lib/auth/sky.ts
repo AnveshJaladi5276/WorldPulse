@@ -33,6 +33,8 @@ export const SPIN_PERIOD = 1800;
 /** Visible stars per screen pixel (with a floor, so phones are not sparse). */
 const DENSITY = 1 / 2600;
 const MIN_VISIBLE = 200;
+/** Hard cap on stars generated for the whole turning sky (memory and frame-time safety). */
+export const MAX_STARS = 6000;
 
 /** Star colours by temperature: hot blue-white → white → yellow → orange. */
 export const STAR_COLORS = ["#cad8ff", "#e6edff", "#f8f6ef", "#fff1d6", "#ffd9a8", "#ffc39a"] as const;
@@ -80,14 +82,17 @@ function pick<T>(items: readonly T[], weights: readonly number[], x: number): T 
 /** A gaussian-ish value in about [-1, 1] (sum of uniforms). */
 const bell = (rnd: Rnd) => (rnd() + rnd() + rnd() - 1.5) / 1.5;
 
-export function makeSky(w: number, h: number, seed = 20261216): Sky {
+export function makeSky(width: number, height: number, seed = 20261216): Sky {
+  // A canvas being removed or hidden can measure 0×0; never divide by a zero area.
+  const w = Math.max(1, Number.isFinite(width) ? width : 1);
+  const h = Math.max(1, Number.isFinite(height) ? height : 1);
   const rnd = seeded(seed ^ Math.round(w) * 7919 ^ Math.round(h) * 104729);
   const pole = { x: w * 0.5, y: -h * 0.55 };
   const rMin = Math.max(1, -pole.y - 4);
   const rMax = Math.hypot(Math.max(pole.x, w - pole.x), h - pole.y) + 4;
   const annulus = Math.PI * (rMax * rMax - rMin * rMin);
   const visible = Math.max(MIN_VISIBLE, w * h * DENSITY);
-  const count = Math.round((visible * annulus) / (w * h));
+  const count = Math.min(MAX_STARS, Math.round((visible * annulus) / (w * h)));
   const band = rnd() * Math.PI * 2;
   const bandWidth = 0.24;
 

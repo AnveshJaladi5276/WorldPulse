@@ -23,8 +23,8 @@ const noop = () => {};
 
 /**
  * Right after sign-in, the dashboard opens under a copy of the verified code page. The rocket
- * grabs that page's bottom-left corner and turns it away, revealing the dashboard. Only after a
- * sign-in in this tab (memory hand-off); never on reload, direct visits or with reduced motion.
+ * grabs that page's bottom-left corner and turns it away, revealing the dashboard. Only right after
+ * a sign-in in this tab (see rocketHandoff); never on reload, later visits or with reduced motion.
  */
 export function RocketArrival() {
   const handoff = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
@@ -56,7 +56,7 @@ export function RocketArrival() {
             success
             focusSignal={0}
             inert
-            initialCode={handoff.code}
+            initialCode={handoff.code || "••••••"}
             onVerify={noop}
             onResend={noop}
             onBack={noop}
