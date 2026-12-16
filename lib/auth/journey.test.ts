@@ -10,7 +10,7 @@ describe("arrival journey", () => {
     expect(f.domOpacity).toBe(1);
     expect(f.mass).toBe(0);
     expect(f.swallow).toBe(0);
-    expect(f.yaw).toBeCloseTo(0);
+    expect(f.galaxyIn).toBe(0);
     expect(f.overlay).toBe(1);
     expect(f.ui).toBe(0);
     expect(f.scene).toBe("deep");
@@ -23,19 +23,24 @@ describe("arrival journey", () => {
     expect(f.overlay).toBe(0);
     expect(f.globeFactor).toBe(1);
     expect(f.ui).toBe(1);
-    expect(f.yaw).toBeCloseTo(-Math.PI / 2);
+    expect(f.mass).toBe(0);
+    expect(f.galaxyIn).toBe(1);
     expect(f.scene).toBe("solar");
   });
 
-  it("swallows the whole page before the camera has turned far", () => {
-    const mid = (STAGES.turn[0] + STAGES.turn[1]) / 2;
+  it("swallows the whole page, then the black hole vanishes before the Milky Way is fully there", () => {
     expect(at(STAGES.swallow[1]).swallow).toBe(1);
-    expect(at(STAGES.swallow[1]).yaw).toBeGreaterThan(-Math.PI / 6);
-    expect(at(mid).swallow).toBe(1);
+    expect(at(STAGES.swallow[1]).mass).toBeGreaterThan(0.5); // still there while the last of the page falls in
+    expect(at(STAGES.vanish[1]).mass).toBe(0);
+    expect(at(STAGES.vanish[1]).disk).toBe(0);
+    expect(at(STAGES.vanish[1]).galaxyIn).toBeLessThan(0.3);
+    expect(at(STAGES.galaxyIn[0]).galaxyIn).toBe(0);
+    expect(at(STAGES.galaxy[0]).galaxy).toBe(0); // the flight starts once the galaxy is showing
+    expect(at(STAGES.galaxy[0]).galaxyIn).toBeGreaterThan(0.4);
   });
 
   it("only moves forward: every progress value is monotonic", () => {
-    const keys = ["mass", "disk", "swallow", "galaxy", "solar", "ui"] as const;
+    const keys = ["swallow", "galaxyIn", "galaxy", "solar", "ui"] as const;
     for (const k of keys) {
       let prev = -1;
       for (const t of samples) {
@@ -44,18 +49,15 @@ describe("arrival journey", () => {
         prev = v;
       }
     }
-    let prevYaw = 1;
     let prevFactor = Infinity;
     for (const t of samples) {
-      expect(at(t).yaw).toBeLessThanOrEqual(prevYaw + 1e-12);
       expect(at(t).globeFactor).toBeLessThanOrEqual(prevFactor + 1e-12);
-      prevYaw = at(t).yaw;
       prevFactor = at(t).globeFactor;
     }
   });
 
   it("has no jumps (continuous at every stage edge)", () => {
-    const keys = ["domOpacity", "mass", "disk", "swallow", "yaw", "galaxy", "glare", "solar", "overlay", "ui"] as const;
+    const keys = ["domOpacity", "mass", "disk", "swallow", "galaxyIn", "galaxy", "glare", "flash", "solar", "overlay", "ui"] as const;
     const dt = 1e-3;
     for (const t of samples) {
       for (const k of keys) expect(Math.abs(at(t + dt)[k] - at(t)[k])).toBeLessThan(0.02);

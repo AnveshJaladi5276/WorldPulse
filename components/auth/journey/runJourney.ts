@@ -3,9 +3,10 @@
  *
  * 1. "Deep" scene — the camera starts exactly where the page was: a plane showing the picture of
  *    the code page fills the view. A black hole grows in front of it; the final pass bends light
- *    around it, so the page is lensed while it spirals in. The camera turns 90° to the right to the
- *    Milky Way (230k stars, dust lanes, glowing gas), then dives on a log-scale path to the Sun,
- *    through a dense neighbourhood of stars that streak past.
+ *    around it, so the page is lensed while it spirals in. Then the hole collapses and vanishes, and
+ *    the Milky Way (230k stars, dust lanes, glowing gas) fades in straight ahead, where it was. The
+ *    camera dives on a log-scale path to the Sun, through a dense neighbourhood of stars that
+ *    streak past.
  * 2. At the height of the Sun's glare: the "solar" scene — the Sun, planets and their orbits — and a
  *    flight to Earth that ends exactly where the dashboard globe starts (same lens, sun, tilt, spin
  *    and place on screen), at GLOBE_START_FACTOR times its resting distance.
@@ -187,14 +188,16 @@ export function runJourney(o: JourneyOptions): JourneyControl {
   page.renderOrder = -1;
   deep.add(page);
 
-  // Galaxy, to the right (+X once the camera has turned), tilted to show its spiral.
+  // Galaxy, straight ahead beyond where the black hole was, tilted to show its spiral.
   const galaxy = makeGalaxy(counts);
   const galaxyGroup = new THREE.Group();
   deep.add(galaxyGroup);
-  const starMat = keep(pointsMaterial({ soft: 7, maxPx: 7, boost: tier === "high" ? 0.42 : 0.75 }));
+  const starBoost = tier === "high" ? 0.42 : 0.75;
+  const gasBoost = tier === "high" ? 0.03 : 0.055;
+  const starMat = keep(pointsMaterial({ soft: 7, maxPx: 7, boost: starBoost }));
   const nearMat = keep(pointsMaterial({ soft: 9, maxPx: 12, boost: 1.1 }));
   const starsPts = new THREE.Points(keep(geometryOf(galaxy.stars)), starMat);
-  const gasMat = keep(pointsMaterial({ soft: 2.2, maxPx: 400, boost: tier === "high" ? 0.03 : 0.055, fadePx: 260 }));
+  const gasMat = keep(pointsMaterial({ soft: 2.2, maxPx: 400, boost: gasBoost, fadePx: 260 }));
   const gasPts = new THREE.Points(keep(geometryOf(galaxy.gas)), gasMat);
   const dustMat = keep(
     new THREE.ShaderMaterial({
@@ -436,7 +439,6 @@ export function runJourney(o: JourneyOptions): JourneyControl {
   let galaxyCenter = new THREE.Vector3();
   let sunWorld = new THREE.Vector3();
   let rest = restDistance(W / H);
-  const qYaw = new THREE.Quaternion();
   const qLook = new THREE.Quaternion();
   const m4 = new THREE.Matrix4();
 
@@ -451,17 +453,17 @@ export function runJourney(o: JourneyOptions): JourneyControl {
     const hw = halfH * BH_DIST * aspect;
     const hh = halfH * BH_DIST;
     massFull = (0.95 * Math.min(hw, hh * 1.45)) / 15;
-    // Galaxy: fit it in view after the turn.
+    // Galaxy: fit it in view, straight ahead.
     const halfW = Math.atan(halfH * aspect);
     const dist = Math.max(RADIUS / (0.82 * Math.tan(halfW)), (RADIUS * Math.sin(GALAXY_ELEVATION) * 1.1) / (0.82 * halfH), RADIUS * 1.9);
-    galaxyCenter = new THREE.Vector3(dist, 0, 0);
+    galaxyCenter = new THREE.Vector3(0, 0, -dist);
     galaxyGroup.position.copy(galaxyCenter);
     // Disc normal: up, tilted back towards the camera (we look down on it at GALAXY_ELEVATION).
-    const n = new THREE.Vector3(-Math.sin(GALAXY_ELEVATION), Math.cos(GALAXY_ELEVATION), 0);
+    const n = new THREE.Vector3(0, Math.cos(GALAXY_ELEVATION), Math.sin(GALAXY_ELEVATION));
     const q1 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), n);
     // Spin it in its plane so the Sun sits on the near side, a little left: a long dive into the disc.
     const sunLocal = toVec(galaxy.sun);
-    const want = new THREE.Vector3(-1, 0, -0.55).normalize();
+    const want = new THREE.Vector3(-0.55, 0, 1).normalize(); // near side (+Z), a little left (−X)
     let best = 0;
     let bestScore = -Infinity;
     for (let k = 0; k < 360; k++) {
@@ -558,14 +560,13 @@ export function runJourney(o: JourneyOptions): JourneyControl {
     camera.near = 0.0002;
     camera.far = 6000;
     camera.clearViewOffset();
-    qYaw.setFromAxisAngle(new THREE.Vector3(0, 1, 0), f.yaw);
     // Dive: distance to the Sun shrinks on a log scale.
     const k = logLerp(1, 0.012 / sunWorld.length(), f.galaxy);
     camera.position.copy(sunWorld).multiplyScalar(1 - k);
     lookTarget.copy(galaxyCenter).lerp(sunWorld, smooth(clamp01(f.galaxy * 1.5)));
     m4.lookAt(camera.position, lookTarget, new THREE.Vector3(0, 1, 0));
     qLook.setFromRotationMatrix(m4);
-    camera.quaternion.copy(qYaw).slerp(qLook, smooth(clamp01((f.galaxy - 0.01) * 5)));
+    camera.quaternion.copy(qLook);
     camera.updateProjectionMatrix();
   }
 
@@ -624,6 +625,14 @@ export function runJourney(o: JourneyOptions): JourneyControl {
 
       if (f.scene === "deep") {
         placeDeep(f);
+        // The Milky Way stays hidden behind the black hole and fades in once it has gone.
+        const g = f.galaxyIn;
+        galaxyGroup.visible = rushPts.visible = g > 0;
+        starMat.uniforms.uBoost.value = starBoost * g;
+        nearMat.uniforms.uBoost.value = 1.1 * g;
+        gasMat.uniforms.uBoost.value = gasBoost * g;
+        dustMat.uniforms.uOpacity.value = 0.11 * g;
+        rushMat.uniforms.uBoost.value = g;
         skyDeep.position.copy(camera.position);
         page.visible = f.swallow < 0.999;
         pageMat.uniforms.uSwallow.value = f.swallow;
@@ -631,17 +640,16 @@ export function runJourney(o: JourneyOptions): JourneyControl {
         const vel = camera.position.clone().sub(prevCam);
         streakMat.uniforms.uStreak.value.copy(vel).multiplyScalar(-2.2);
         streakMat.uniforms.uGain.value = f.galaxy > 0.02 ? 0.9 : 0;
-        rushPts.visible = streaks.visible = f.galaxy > 0.0;
+        streaks.visible = f.galaxy > 0.0;
         // Up close the core's glow would fill the screen: fade it as we enter the disc.
         const toCore = camera.position.distanceTo(galaxyCenter);
-        (core.material as THREE.ShaderMaterial).uniforms.uIntensity.value = 0.75 * smooth(clamp01((toCore - 25) / 60));
+        (core.material as THREE.ShaderMaterial).uniforms.uIntensity.value = 0.75 * g * smooth(clamp01((toCore - 25) / 60));
         // The Sun: a star that brightens and grows only at the very end (the glare takes over).
         const toSun = Math.max(camera.position.distanceTo(sunWorld), 1e-5);
         sunStar.scale.setScalar(toSun * (0.01 + 0.16 * smooth(clamp01((f.galaxy - 0.88) / 0.12))));
         renderer.setRenderTarget(target);
         renderer.render(deep, camera);
-        const bhOn = f.yaw > -1.45 && f.mass > 0;
-        finalMat.uniforms.uM.value = bhOn ? massFull * f.mass : 0;
+        finalMat.uniforms.uM.value = massFull * f.mass;
         finalMat.uniforms.uDisk.value = f.disk;
         finalMat.uniforms.uTone.value = 1;
       } else {
@@ -661,7 +669,7 @@ export function runJourney(o: JourneyOptions): JourneyControl {
       finalMat.uniforms.uCamWorld.value.copy(camera.matrixWorld);
       finalMat.uniforms.uViewProj.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       finalMat.uniforms.uCamPos.value.copy(camera.position);
-      finalMat.uniforms.uGlare.value = f.glare;
+      finalMat.uniforms.uGlare.value = Math.max(f.glare, f.flash * 0.12);
       // Glare centred on the Sun ahead.
       finalMat.uniforms.uGlareAt.value.set(0.5, 0.5);
       renderer.setRenderTarget(null);

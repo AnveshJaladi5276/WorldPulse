@@ -1,7 +1,7 @@
 /**
- * The arrival journey after sign-in: a black hole swallows the verified code page, the camera turns
- * 90° to the right to face the Milky Way, flies into our spiral arm to the Sun, through the solar
- * system to Earth, and hands over to the dashboard's own globe.
+ * The arrival journey after sign-in: a black hole swallows the verified code page and then collapses
+ * and vanishes; the Milky Way appears where it was. The camera flies into our spiral arm to the Sun,
+ * through the solar system to Earth, and hands over to the dashboard's own globe.
  *
  * `journey(t)` is a pure function of the time since the journey started (seconds), so every stage
  * can be checked in tests and frozen in the browser (`?journeyAt=<s>`).
@@ -13,8 +13,9 @@ export const STAGES = {
   mass: [0.3, 1.5], // the black hole grows
   disk: [0.6, 1.9], // its accretion disc lights up
   swallow: [0.75, 2.6], // the page and its stars spiral in
-  turn: [2.35, 3.45], // camera turns 90° to the right
-  galaxy: [3.0, 5.35], // fly into the Milky Way to the Sun
+  vanish: [2.5, 3.1], // the black hole and its disc collapse to nothing
+  galaxyIn: [2.95, 3.7], // the Milky Way fades in where the hole was
+  galaxy: [3.3, 5.35], // fly into the Milky Way to the Sun
   glare: [5.05, 5.35, 5.7], // rise, peak (scene switch), fall
   solar: [5.35, 6.75], // solar system → Earth, arriving exactly where the dashboard globe starts
   handover: [6.75, 7.15], // the journey fades out over the dashboard's globe
@@ -45,8 +46,10 @@ export interface JourneyFrame {
   disk: number;
   /** How much of the page has fallen in, 0..1 (1 = all gone). */
   swallow: number;
-  /** Camera yaw in radians; negative turns right. */
-  yaw: number;
+  /** Flash of light where the black hole winks out, 0..1. */
+  flash: number;
+  /** Opacity of the Milky Way (it fades in once the black hole has gone). */
+  galaxyIn: number;
   /** Progress of the flight into the galaxy, 0..1 (eased). */
   galaxy: number;
   /** Sun glare over everything, 0..1. */
@@ -68,12 +71,16 @@ export function journey(t: number): JourneyFrame {
   const glare = t < gPeak ? smooth(range(t, [g0, gPeak])) : 1 - smooth(range(t, [gPeak, g1]));
   // The dashboard globe glides in on a log scale: equal times cover equal zoom ratios, slowing at the end.
   const z = easeOutCubic(range(t, STAGES.globeZoom));
+  const gone = range(t, STAGES.vanish);
   return {
     domOpacity: 1 - smooth(range(t, STAGES.domFade)),
-    mass: smooth(range(t, STAGES.mass)),
-    disk: smooth(range(t, STAGES.disk)),
+    // Collapses: the whole hole and its glowing disc shrink to a point, the disc dimming only at the end.
+    mass: smooth(range(t, STAGES.mass)) * (1 - smooth(gone)),
+    disk: smooth(range(t, STAGES.disk)) * (1 - smooth(clamp01((gone - 0.55) / 0.45))),
+    // A brief flash of light as it winks out.
+    flash: Math.max(0, 1 - Math.abs(t - STAGES.vanish[1]) / 0.18) ** 2,
     swallow: easeInOutCubic(range(t, STAGES.swallow)),
-    yaw: (-Math.PI / 2) * easeInOutCubic(range(t, STAGES.turn)),
+    galaxyIn: smooth(range(t, STAGES.galaxyIn)),
     galaxy: easeInOutCubic(range(t, STAGES.galaxy)),
     glare,
     scene: t < gPeak ? "deep" : "solar",
