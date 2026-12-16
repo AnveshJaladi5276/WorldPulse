@@ -10,9 +10,11 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "assets:logo": "node scripts/trace-logo.mjs && node scripts/bake-logo-sdf.mjs"
+    "assets:logo": "node scripts/trace-logo.mjs && node scripts/bake-logo-sdf.mjs",
+    "assets:earth": "node scripts/prepare-earth.mjs"
   },
   "dependencies": {
+    "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
     "next": "^16.5.1",
     "react": "^19.3.1",

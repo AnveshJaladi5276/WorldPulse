@@ -18,6 +18,13 @@ _Last updated: 2026-12-11_
 
 | 9 | Real email OTP sign-in (2026-12-11) | Done (code) — FastAPI + PostgreSQL 17 backend in `backend/`: hashed single-use 6-digit codes, 5-min expiry, resend cooldown, attempt and rate limits, httpOnly sessions, server-checked dashboard, demo mode removed. 24 backend tests + browser end-to-end run pass. **Real sending needs the user's Brevo API key and verified sender in `backend/.env`** — until then the API answers "couldn't send" |
 
+## Phase C — Global news dashboard (started 2026-12-16)
+
+| # | Stage | Status |
+|---|---|---|
+| C1 | Dev-only preview route + full-screen 3D Earth | Done — `/preview/dashboard` (404 in production builds). Realistic Earth (day map, city lights on the night side, clouds, normal-mapped relief, ocean glint, blue atmosphere, faint stars), auto-rotates west→east, drag to turn (pauses, resumes ~2 s after release with easing), zoom with ctrl/⌘ + scroll, pinch or the +/−/reset buttons; plain wheel scrolls the page. Phones: smaller textures, lower pixel ratio, vertical swipe scrolls. Reduced motion: no auto-rotation. No WebGL: still image. 6 spin unit tests + headless-Chrome checks pass |
+| C2 | Header, search, news sections, archive, intelligence, My Pulse | Next — waits for the user's review of C1 |
+
 ## Pending decisions / inputs
 - Brevo account, verified sender address and API key (user creates them; free plan, no card). Then a first real email to the user's own inbox.
 - The sign-in uses the supplied PULSE logo; the reference showed a different swirl icon (user chose the PULSE logo, 2026-12-11).

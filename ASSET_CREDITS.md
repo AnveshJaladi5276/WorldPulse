@@ -3,6 +3,9 @@
 ## PULSE logo
 Original artwork supplied by the project owner. `public/assets/logo/` contains a faithful vector trace and derived SDF textures.
 
+## Earth textures (dashboard globe)
+Day surface, night lights, clouds, normal and specular maps by [Solar System Scope](https://www.solarsystemscope.com/textures/) (based on NASA imagery), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Downloaded 2026-12-16 from `https://www.solarsystemscope.com/textures/download/<file>`: `8k_earth_daymap.jpg`, `8k_earth_nightmap.jpg`, `8k_earth_clouds.jpg`, `2k_earth_normal_map.tif`, `2k_earth_specular_map.tif`. Originals go in `assets-source/earth/` (git-ignored, ~20 MB). `npm run assets:earth` resizes them to the WebP files in `public/assets/earth/` (`lg-*` desktop, `sm-*` phones); clouds and specular are converted to greyscale. No other changes.
+
 ## News photography (spiral gallery)
 All images are from [Wikimedia Commons](https://commons.wikimedia.org/) under the licenses shown. Images were resized and cropped to 3:2 for use as gallery textures; no other changes were made.
 
