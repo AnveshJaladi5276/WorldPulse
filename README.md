@@ -2,7 +2,32 @@
 
 **The World, In Every Pulse.** — a global news intelligence platform.
 
-This repository currently contains **Phase A**: the cinematic intro, the sign-in with email + one-time code, and a placeholder dashboard. See `DEVELOPMENT_STATUS.md` for exactly what is done and tested.
+WORLD PULSE groups reporting around the real-world events it describes. It keeps every original source and adds context: timelines, history, countries, related events. Verified facts, reports and analysis are kept apart.
+
+**Current state (2026-12-16):**
+- Phase A (cinematic 3D intro) is done.
+- Phase C stages C1–C3 are done:
+  - email + one-time-code sign-in, with a FastAPI + PostgreSQL backend;
+  - the dashboard at `/dashboard` over a 3D Earth;
+  - the news API, plus an ingestion endpoint ready for n8n;
+  - My Pulse and the reading streak, saved to the account.
+- The news shown is a curated, labelled **demo** archive: 70 past events.
+- Live collection (n8n, Phase D) has not started.
+- Real email delivery waits for a Brevo key.
+
+## Documentation
+| Document | Contents |
+|---|---|
+| [Complete development history](docs/COMPLETE_PROJECT_DEVELOPMENT_HISTORY.md) | Every commit and phase, from the first scaffold to now; the intro in detail |
+| [Technical architecture](docs/TECHNICAL_ARCHITECTURE.md) | Stack, folders, authentication, backend and frontend design |
+| [Database](docs/DATABASE_DOCUMENTATION.md) | Every table, key and relationship |
+| [API](docs/API_DOCUMENTATION.md) | All 20 endpoints with examples |
+| [Feature inventory](docs/FEATURE_INVENTORY.md) | Each dashboard feature and its status; the streak rules; the demo dataset |
+| [Testing and verification](docs/TESTING_AND_VERIFICATION.md) | Latest test results and what is not tested |
+| [Status and roadmap](docs/CURRENT_STATUS_AND_ROADMAP.md) | Status table, known issues, Git, how to run, next phases |
+| [AI developer handoff](docs/AI_DEVELOPER_HANDOFF.md) | Rules, contracts and the next task for whoever continues |
+
+Older notes: `DEVELOPMENT_STATUS.md`, `docs/intro-architecture.md`, `docs/auth-architecture.md`, `docs/dashboard.md`, `docs/n8n-integration.md`, `docs/testing.md`, `backend/README.md`.
 
 ## What you see
 1. An endless spiral of news photos turning around the PULSE logo, drifting on its own.
@@ -34,6 +59,7 @@ Useful URLs while developing:
 | `/?debug` | Crosshair on the L–S gap target + live stage/progress readout |
 | `/?static` | The reduced-motion / no-WebGL fallback on any device (quickest way to the sign-in) |
 | `/dashboard` | Where a successful sign-in lands; the server checks the session with the API and redirects to `/` without one |
+| `/preview/dashboard` | Development only: the dashboard without signing in (not found in production builds) |
 
 ## Commands
 | Command | Purpose |
@@ -50,10 +76,11 @@ Useful URLs while developing:
 
 ## Folders
 - `app/` — Next.js App Router entry
-- `components/intro/` — 3D scene, spiral, logo, static fallback; `components/auth/` — sign-in and code entry; `components/dashboard/` — post-sign-in page
+- `components/intro/` — 3D scene, spiral, logo, static fallback; `components/auth/` — sign-in and code entry; `components/pulse/` — the dashboard (globe, header, views, story reader); `components/dashboard/` — old placeholder, unused
 - `lib/intro/` — pure, unit-tested logic (timeline, scroll controller, framing, layout, shaders)
 - `lib/auth/` — API client, server-side session check, formatting helpers
-- `backend/` — FastAPI sign-in API (codes, email, sessions) and its tests
+- `lib/pulse/` — dashboard data: types, news service, My Pulse store, streak, API client, curated dataset
+- `backend/` — FastAPI API (sign-in, news, My Pulse, ingestion) and its tests
 - `assets-source/` — untouched source artwork (logo, storyboard)
 - `public/assets/` — web-ready assets (logo textures, news photos)
 - `scripts/` — build-time asset scripts (not shipped to the browser)
