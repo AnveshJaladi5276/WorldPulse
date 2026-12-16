@@ -21,6 +21,7 @@ Continue validates the address and requests a code (button disabled, "Sending co
 
 ## Auth behaviour
 - **Request:** Continue → `POST /api/auth/otp/request`. The server creates a 6-digit code, stores only its keyed hash (5-minute expiry), and emails it through Brevo. The code page opens **only after the server confirms the email was accepted**. If sending fails, the email step shows "We couldn't send the verification email right now. Please try again." and the user can retry at once.
+- **Supabase mode (current, `WP_AUTH_PROVIDER=supabase`):** the API asks Supabase Auth to email the code through the SMTP set in the Supabase dashboard, and checks the code with Supabase. Its own limits, responses and session cookie are unchanged, so these pages didn't change. See `backend/README.md`.
 - **Verify:** `POST /api/auth/otp/verify`. The server checks the code, expiry, single use, that it is the latest code for that email, and the attempt count. On success it marks the code used, creates the user on first sign-in, and sets an httpOnly `wp_session` cookie. The browser then opens `/dashboard`.
 - **Dashboard:** the page is rendered on the server only after `/auth/me` confirms the cookie's session. Without one it redirects to `/`. Nothing in browser storage counts as signed in.
 - **Resend:** available after 60 s. It sends a new code and the old one stops working.

@@ -17,6 +17,7 @@ _Last updated: 2026-12-11_
 | 8 | Testing pass + documentation | Done — 27 unit tests; manual checklist in `docs/testing.md` run in the browser at desktop and phone sizes; README updated |
 
 | 9 | Real email OTP sign-in (2026-12-11) | Done (code) — FastAPI + PostgreSQL 17 backend in `backend/`: hashed single-use 6-digit codes, 5-min expiry, resend cooldown, attempt and rate limits, httpOnly sessions, server-checked dashboard, demo mode removed. 24 backend tests + browser end-to-end run pass. **Real sending needs the user's Brevo API key and verified sender in `backend/.env`** — until then the API answers "couldn't send" |
+| 10 | Codes through Supabase Auth (2026-12-16, branch `supabase-otp`) | Code done — with `WP_AUTH_PROVIDER=supabase` the backend has Supabase email and check the code (Gmail SMTP set in the Supabase dashboard); limits, sessions and pages unchanged. 57 backend tests. Verified 2026-12-16: a 6-digit code arrived in the user's Gmail inbox and signing in with it opened `/dashboard` (server session created 15:18). Supabase settings: OTP length 6, code-only templates (Magic link or OTP, Confirm sign up) |
 
 ## Phase C — Global news dashboard (started 2026-12-16)
 

@@ -5,7 +5,8 @@ POST /auth/otp/verify   { email, code }  → 200 { email } and an httpOnly sessi
 GET  /auth/me                            → 200 { email } for a valid session, else 401
 POST /auth/logout                        → 204, session revoked and cookie cleared
 
-Codes are never returned by the API and never logged.
+Codes are never returned by the API and never logged. With WP_AUTH_PROVIDER=supabase, Supabase
+generates, emails and checks the code; the limits, sessions and responses here stay the same.
 """
 
 import ipaddress
@@ -23,11 +24,15 @@ from .db import get_db
 from .mailer import EmailSendError, Mailer, get_mailer
 from .models import AuthSession, OtpCode, User, aware, utcnow
 from .security import generate_otp, hash_otp, hash_session_token, new_session_token, otp_matches
+from .supabase_otp import ProviderRateLimited, ProviderRejectedEmail, ProviderUnavailable, SupabaseOtp, get_supabase_otp
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
 DB = Annotated[Session, Depends(get_db)]
 Cfg = Annotated[Settings, Depends(get_settings)]
+Supabase = Annotated[SupabaseOtp | None, Depends(get_supabase_otp)]
+
+SEND_FAILED = "We couldn't send the verification email right now. Please try again."
 
 
 class RequestCodeIn(BaseModel):
@@ -65,7 +70,7 @@ def _too_many(detail: str, retry_after: int | None = None) -> HTTPException:
 
 
 @router.post("/otp/request")
-def request_code(body: RequestCodeIn, request: Request, db: DB, settings: Cfg, mailer: Annotated[Mailer, Depends(get_mailer)]):
+def request_code(body: RequestCodeIn, request: Request, db: DB, settings: Cfg, mailer: Annotated[Mailer, Depends(get_mailer)], supabase: Supabase):
     email = _normalise(body.email)
     now = utcnow()
     hour_ago = now - timedelta(hours=1)
@@ -104,6 +109,7 @@ def request_code(body: RequestCodeIn, request: Request, db: DB, settings: Cfg, m
         .where(OtpCode.email == email, OtpCode.consumed_at.is_(None), OtpCode.invalidated_at.is_(None))
         .values(invalidated_at=now)
     )
+    # With Supabase this local code is never sent: the row only records the request for the limits.
     code = generate_otp()
     row = OtpCode(
         email=email,
@@ -115,15 +121,25 @@ def request_code(body: RequestCodeIn, request: Request, db: DB, settings: Cfg, m
     db.add(row)
     db.commit()
 
-    try:
-        mailer.send_otp(email, code)
-    except EmailSendError:
+    def give_up(error: HTTPException) -> HTTPException:
         row.invalidated_at = utcnow()
         db.commit()
-        raise HTTPException(
-            status.HTTP_502_BAD_GATEWAY,
-            detail="We couldn't send the verification email right now. Please try again.",
-        ) from None
+        return error
+
+    if supabase is not None:
+        try:
+            supabase.send(email)
+        except ProviderRateLimited:
+            raise give_up(_too_many("Please wait a minute before requesting a new code.", 60)) from None
+        except ProviderRejectedEmail:
+            raise give_up(HTTPException(status.HTTP_400_BAD_REQUEST, detail="Please enter a valid email address.")) from None
+        except ProviderUnavailable:
+            raise give_up(HTTPException(status.HTTP_502_BAD_GATEWAY, detail=SEND_FAILED)) from None
+    else:
+        try:
+            mailer.send_otp(email, code)
+        except EmailSendError:
+            raise give_up(HTTPException(status.HTTP_502_BAD_GATEWAY, detail=SEND_FAILED)) from None
 
     row.sent_at = utcnow()
     db.commit()
@@ -131,7 +147,7 @@ def request_code(body: RequestCodeIn, request: Request, db: DB, settings: Cfg, m
 
 
 @router.post("/otp/verify")
-def verify_code(body: VerifyCodeIn, request: Request, response: Response, db: DB, settings: Cfg):
+def verify_code(body: VerifyCodeIn, request: Request, response: Response, db: DB, settings: Cfg, supabase: Supabase):
     email = _normalise(body.email)
     now = utcnow()
     hour_ago = now - timedelta(hours=1)
@@ -162,7 +178,14 @@ def verify_code(body: VerifyCodeIn, request: Request, response: Response, db: DB
         db.commit()
         raise HTTPException(status.HTTP_400_BAD_REQUEST, detail="This code has expired. Please request a new code.")
 
-    if not otp_matches(email, body.code, row.code_hash):
+    if supabase is not None:
+        try:
+            correct = supabase.verify(email, body.code)
+        except ProviderUnavailable:
+            raise HTTPException(status.HTTP_502_BAD_GATEWAY, detail="We couldn't check the code right now. Please try again.") from None
+    else:
+        correct = otp_matches(email, body.code, row.code_hash)
+    if not correct:
         row.attempts += 1
         left = settings.max_attempts_per_code - row.attempts
         if left <= 0:

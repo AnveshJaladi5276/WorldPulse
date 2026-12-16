@@ -15,6 +15,7 @@ if "WP_TEST_DATABASE_URL" not in os.environ and _env.exists():
 os.environ["DATABASE_URL"] = os.environ.get("WP_TEST_DATABASE_URL", "sqlite:///./test.sqlite3")
 os.environ["WP_ENV"] = "test"
 os.environ["WP_DEV_OUTBOX_DIR"] = ""
+os.environ["WP_AUTH_PROVIDER"] = "local"  # the Supabase path has its own tests with a fake
 os.environ.setdefault("WP_SECRET_KEY", "x" * 48)
 
 from fastapi.testclient import TestClient  # noqa: E402
@@ -22,6 +23,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.db import Base, get_engine  # noqa: E402
 from app.mailer import EmailSendError, get_mailer  # noqa: E402
 from app.main import create_app  # noqa: E402
+from app.supabase_otp import get_supabase_otp  # noqa: E402
 
 
 class RecordingMailer:
@@ -53,6 +55,7 @@ def client(mailer: RecordingMailer):
     Base.metadata.create_all(engine)
     app = create_app(run_init=False)
     app.dependency_overrides[get_mailer] = lambda: mailer
+    app.dependency_overrides[get_supabase_otp] = lambda: None
     with TestClient(app, base_url="http://testserver") as c:
         yield c
     Base.metadata.drop_all(engine)

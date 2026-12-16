@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     # Development/test only: write emails to this folder instead of sending them. Refused in production.
     wp_dev_outbox_dir: str = ""
 
+    # Who sends and checks sign-in codes: "local" (this API + Brevo/outbox above) or "supabase"
+    # (Supabase Auth emails the code through the SMTP set in its dashboard and checks it).
+    wp_auth_provider: Literal["local", "supabase"] = "local"
+    # Supabase project URL and publishable key (public values; no secret key is needed).
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
+
     # One-time code policy.
     otp_ttl_seconds: int = 300
     resend_cooldown_seconds: int = 60
@@ -52,6 +59,9 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def _production_rules(self) -> "Settings":
+        if self.wp_auth_provider == "supabase":
+            if not self.supabase_url.startswith("https://") or not self.supabase_publishable_key:
+                raise ValueError("WP_AUTH_PROVIDER=supabase needs SUPABASE_URL (https) and SUPABASE_PUBLISHABLE_KEY")
         if self.wp_env == "production":
             if self.wp_dev_outbox_dir:
                 raise ValueError("WP_DEV_OUTBOX_DIR must not be set in production")

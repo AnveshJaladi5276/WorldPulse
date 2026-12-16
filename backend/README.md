@@ -73,7 +73,19 @@ Tables are created on startup (`init_db`), and the curated records in `app/seed/
 ### Local outbox (development only)
 With `WP_DEV_OUTBOX_DIR=backend/outbox` (the `world-pulse-api-local-outbox` launch entry), emails are written as JSON files to that git-ignored folder instead of being sent. It is used for automated end-to-end tests without spending the Brevo quota. The setting is refused when `WP_ENV=production`.
 
-## Set up Brevo (you do this; ₹0)
+## Sign-in codes through Supabase (`WP_AUTH_PROVIDER=supabase`, used on this PC since 2026-12-16)
+Supabase Auth creates, emails and checks the code; this API still applies its own limits (cooldown, hourly and daily caps, 5 tries per code, 15 wrong tries per email per hour) and still issues its own `wp_session` cookie. So the sign-in pages, `/dashboard` and `/me/*` are unchanged. The Supabase session returned by a correct code is signed out at once, and nothing from Supabase is stored except the user's email in `users`.
+
+- **Settings** (`backend/.env`): `WP_AUTH_PROVIDER=supabase`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`. Both values are public; no Supabase secret key is used.
+- **In the Supabase dashboard** (you do this):
+  - **Authentication → Emails → SMTP Settings:** custom SMTP. On this project it is Gmail: host `smtp.gmail.com`, port 465, your Gmail address as sender and username, and a Google App Password.
+  - **Sign In / Providers → Email:** enabled, OTP length **6**.
+  - **Templates → Magic Link** and **Confirm signup**: include `{{ .Token }}` so the email carries the code.
+- **Code:** `app/supabase_otp.py` calls `POST /auth/v1/otp` and `POST /auth/v1/verify`. Tests use a fake Supabase (`tests/test_supabase_otp.py`).
+- **Limits:** Supabase's own email limit (30 an hour with custom SMTP, adjustable under Authentication → Rate Limits) and Gmail's (about 500 a day) also apply. If Supabase refuses for a rate limit, the page says to wait a minute.
+- **Going back to local codes:** set `WP_AUTH_PROVIDER=local` and restart the API.
+
+## Set up Brevo (you do this; ₹0) — only for `WP_AUTH_PROVIDER=local`
 1. Create a free account at https://www.brevo.com. The Free plan needs no card and allows 300 emails/day. Emails carry a small "Sent with Brevo" footer.
 2. **Senders, Domains & Dedicated IPs → Senders → Add a sender**: use the address the codes should come from, then click the confirmation link Brevo emails you.
 3. **SMTP & API → API Keys → Generate a new API key**. Copy it once.
