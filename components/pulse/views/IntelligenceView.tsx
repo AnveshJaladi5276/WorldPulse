@@ -1,0 +1,234 @@
+"use client";
+
+import { categoryName } from "@/lib/pulse/data/categories";
+import { countryName } from "@/lib/pulse/data/geography";
+import { formatFuzzy } from "@/lib/pulse/dates";
+import type { ClaimStatus, PulseEvent, SourceLink } from "@/lib/pulse/types";
+import { usePulse } from "../PulseProvider";
+import { Icon } from "../ui/Icon";
+import { DemoBadge, Panel, StoryCard, TextButton } from "../ui/primitives";
+import { FollowButton } from "./CategoriesView";
+import { ViewShell } from "./ExploreView";
+import { useToday } from "./HomeView";
+
+export const CLAIM: Record<ClaimStatus, { label: string; hint: string; cls: string }> = {
+  verified: { label: "Verified fact", hint: "Stated in the linked sources", cls: "border-wp-fg/70 text-wp-fg" },
+  reported: { label: "Reported", hint: "Reported or estimated; figures may vary between sources", cls: "border-white/30 border-dashed text-wp-fg/80" },
+  analysis: { label: "Analysis", hint: "Interpretation written by World Pulse editors, not a fact", cls: "border-white/20 text-wp-muted italic" },
+};
+
+export function IntelligenceView() {
+  const { service, route } = usePulse();
+  const event = route.params.event ? service.event(route.params.event) : undefined;
+  if (event) return <EventDetail event={event} />;
+  return (
+    <ViewShell
+      eyebrow="Intelligence"
+      title="Events, explained"
+      intro="Stories grouped into the events they belong to, with timelines, context and sources. Every statement is labelled as a verified fact, a report or analysis."
+    >
+      <DailyBriefing />
+      <Panel as="div" className="p-4 sm:p-6">
+        <ClaimLegend />
+        <ul className="mt-5 grid gap-3 md:grid-cols-2">
+          {service.events().map((e) => (
+            <li key={e.id}>
+              <EventCard event={e} />
+            </li>
+          ))}
+        </ul>
+      </Panel>
+    </ViewShell>
+  );
+}
+
+function EventCard({ event }: { event: PulseEvent }) {
+  const { navigate } = usePulse();
+  return (
+    <button type="button" onClick={() => navigate("intelligence", { event: event.id })} className="group flex h-full w-full flex-col rounded-2xl border border-white/[0.08] bg-black/40 p-5 text-left hover:border-white/25">
+      <p className="font-label text-[10.5px] tracking-[0.16em] text-wp-muted uppercase">
+        {categoryName(event.category, true)} · {formatFuzzy(event.timeline[0].date)} – {formatFuzzy(event.timeline[event.timeline.length - 1].date)}
+      </p>
+      <h2 className="mt-2 font-display text-[19px] leading-tight font-extrabold group-hover:underline group-hover:underline-offset-4">{event.title}</h2>
+      <p className="mt-2 text-[13.5px] leading-relaxed text-wp-fg/70">{event.overview}</p>
+      <p className="mt-auto pt-4 text-[12px] text-wp-muted">
+        {event.timeline.length} milestones · {event.keyPoints.length} key points
+      </p>
+    </button>
+  );
+}
+
+function ClaimLegend() {
+  return (
+    <div className="flex flex-wrap gap-x-5 gap-y-2 text-[12px] text-wp-muted">
+      {(Object.keys(CLAIM) as ClaimStatus[]).map((k) => (
+        <span key={k} className="inline-flex items-center gap-2">
+          <span className={`rounded-full border px-2 py-0.5 font-label text-[9.5px] tracking-[0.12em] uppercase not-italic ${CLAIM[k].cls}`}>{CLAIM[k].label}</span>
+          {CLAIM[k].hint}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Daily briefing. No AI model is connected (₹0 budget), so this is assembled by plain rules from
+ * the demo dataset and says so. Nothing here is presented as AI output.
+ */
+function DailyBriefing() {
+  const { service, openStory } = usePulse();
+  const today = useToday();
+  if (!today) return null;
+  const m = Number(today.slice(5, 7));
+  const d = Number(today.slice(8, 10));
+  const onDay = service.onThisDay(m, d);
+  const inMonth = service.thisMonthInHistory(m);
+  const top = service.query({ sort: "significance", limit: 3 });
+  const items = [
+    ...onDay.slice(0, 2).map((s) => ({ s, why: `On this day in ${s.date.value.slice(0, 4)}` })),
+    ...inMonth.filter((s) => !onDay.includes(s)).slice(0, 2).map((s) => ({ s, why: `This month in ${s.date.value.slice(0, 4)}` })),
+    ...top.filter((s) => !onDay.includes(s) && !inMonth.includes(s)).slice(0, 2).map((s) => ({ s, why: "Among the highest-impact events in the archive" })),
+  ].slice(0, 5);
+  return (
+    <Panel as="section" aria-labelledby="briefing-title" className="p-5 sm:p-7">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <p className="font-label text-[10.5px] tracking-[0.32em] text-wp-muted uppercase">Daily briefing</p>
+          <h2 id="briefing-title" className="mt-1.5 font-display text-[1.5rem] font-extrabold">
+            {new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
+          </h2>
+        </div>
+        <DemoBadge>Assembled by rules · not AI</DemoBadge>
+      </div>
+      <p className="mb-4 max-w-2xl text-[13px] text-wp-muted">
+        AI analysis isn&apos;t connected yet. This briefing is put together automatically from the demo archive — date matches and impact ratings — with no generated text.
+      </p>
+      <ol className="flex flex-col divide-y divide-white/[0.07]">
+        {items.map(({ s, why }) => (
+          <li key={s.id}>
+            <button type="button" onClick={() => openStory(s.id)} className="group flex w-full items-start gap-4 py-3 text-left">
+              <span className="w-36 shrink-0 pt-0.5 text-[12px] text-wp-muted">{why}</span>
+              <span className="text-[14.5px] leading-snug group-hover:underline group-hover:underline-offset-4">{s.headline}</span>
+            </button>
+          </li>
+        ))}
+      </ol>
+    </Panel>
+  );
+}
+
+function EventDetail({ event }: { event: PulseEvent }) {
+  const { service, navigate, openStory } = usePulse();
+  const stories = service.eventStories(event.id);
+  const sources = new Map<string, SourceLink>();
+  for (const s of stories) for (const src of s.sources) sources.set(src.url, src);
+  const publishers = [...new Set([...sources.values()].map((s) => s.publisher))];
+  const related = event.related.map((id) => service.event(id)).filter(Boolean) as PulseEvent[];
+
+  return (
+    <ViewShell eyebrow={`Intelligence · ${categoryName(event.category, true)}`} title={event.title} intro={event.overview}>
+      <Panel as="div" className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-2">
+          <FollowButton kind="topics" value={event.title} label="event" />
+          <span className="text-[12.5px] text-wp-muted">{event.countries.map(countryName).join(" · ")}</span>
+        </div>
+        <TextButton onClick={() => navigate("intelligence")}>All events</TextButton>
+      </Panel>
+
+      <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
+        <Panel aria-labelledby="ev-timeline" className="p-5 sm:p-7">
+          <h2 id="ev-timeline" className="mb-5 font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
+            Timeline
+          </h2>
+          <ol className="relative ml-1 border-l border-white/[0.12]">
+            {event.timeline.map((t) => (
+              <li key={t.label} className="relative pb-5 pl-6 last:pb-0">
+                <span aria-hidden className="absolute top-1.5 -left-[4.5px] size-2 rounded-full bg-wp-fg" />
+                <p className="font-label text-[11px] tracking-[0.1em] text-wp-muted uppercase">{formatFuzzy(t.date, true)}</p>
+                {t.storyId ? (
+                  <button type="button" onClick={() => openStory(t.storyId!)} className="mt-0.5 text-left text-[15px] hover:underline hover:underline-offset-4">
+                    {t.label}
+                  </button>
+                ) : (
+                  <p className="mt-0.5 text-[15px] text-wp-fg/85">{t.label}</p>
+                )}
+              </li>
+            ))}
+          </ol>
+        </Panel>
+
+        <div className="flex flex-col gap-6">
+          <Panel aria-labelledby="ev-points" className="p-5 sm:p-7">
+            <h2 id="ev-points" className="mb-4 font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
+              Key points
+            </h2>
+            <ul className="flex flex-col gap-3">
+              {event.keyPoints.map((k) => (
+                <li key={k.text} className="flex flex-col gap-1.5">
+                  <span className={`self-start rounded-full border px-2 py-0.5 font-label text-[9.5px] tracking-[0.12em] uppercase ${CLAIM[k.status].cls}`} title={CLAIM[k.status].hint}>
+                    {CLAIM[k.status].label}
+                  </span>
+                  <p className={`text-[14.5px] leading-relaxed ${k.status === "analysis" ? "text-wp-fg/70 italic" : ""}`}>{k.text}</p>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+          <Panel aria-labelledby="ev-why" className="p-5 sm:p-7">
+            <h2 id="ev-why" className="mb-2 flex items-center gap-3 font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
+              Why it matters <span className="rounded-full border border-white/20 px-2 py-0.5 text-[9px] tracking-[0.12em] italic">Analysis</span>
+            </h2>
+            <p className="text-[14.5px] leading-relaxed text-wp-fg/75 italic">{event.whyItMatters}</p>
+          </Panel>
+        </div>
+      </div>
+
+      <Panel aria-labelledby="ev-sources" className="p-5 sm:p-7">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <h2 id="ev-sources" className="font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
+            Sources & perspectives
+          </h2>
+          <p className="text-[12px] text-wp-muted">
+            {publishers.length} {publishers.length === 1 ? "source" : "sources"}: {publishers.join(", ")}. More perspectives appear when several publishers cover an event.
+          </p>
+        </div>
+        <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+          {[...sources.values()].map((s) => (
+            <li key={s.url}>
+              <a href={s.url} target="_blank" rel="noopener noreferrer" className="flex items-center justify-between gap-3 rounded-xl border border-white/10 px-4 py-3 text-[13.5px] hover:border-white/30">
+                <span className="min-w-0">
+                  <strong className="font-semibold">{s.publisher}</strong>
+                  <span className="ml-2 truncate text-[12px] text-wp-muted">{decodeURI(new URL(s.url).pathname).replace(/^\/wiki\//, "").replace(/_/g, " ")}</span>
+                </span>
+                <Icon name="external" className="size-4 shrink-0 text-wp-muted" />
+              </a>
+            </li>
+          ))}
+        </ul>
+      </Panel>
+
+      <Panel aria-labelledby="ev-stories" className="p-5 sm:p-7">
+        <h2 id="ev-stories" className="mb-5 font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
+          Coverage in World Pulse · {stories.length}
+        </h2>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {stories.map((s) => (
+            <StoryCard key={s.id} story={s} variant="feature" />
+          ))}
+        </div>
+      </Panel>
+
+      {related.length > 0 && (
+        <Panel aria-labelledby="ev-related" className="p-5 sm:p-7">
+          <h2 id="ev-related" className="mb-4 font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
+            Related developments
+          </h2>
+          <div className="grid gap-3 md:grid-cols-2">
+            {related.map((e) => (
+              <EventCard key={e.id} event={e} />
+            ))}
+          </div>
+        </Panel>
+      )}
+    </ViewShell>
+  );
+}

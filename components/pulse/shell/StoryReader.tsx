@@ -1,0 +1,185 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { categoryName } from "@/lib/pulse/data/categories";
+import { countryName } from "@/lib/pulse/data/geography";
+import { formatRange, localDay } from "@/lib/pulse/dates";
+import { pulseActions, usePulseState } from "@/lib/pulse/store";
+import { STREAK_RULE } from "@/lib/pulse/streak";
+import type { Story } from "@/lib/pulse/types";
+import { usePulse } from "../PulseProvider";
+import { Icon } from "../ui/Icon";
+import { DemoBadge, imageFor, SaveButton, StoryCard, StoryImage } from "../ui/primitives";
+
+/**
+ * Story reader drawer. Shows our short summary and links out to the original sources (no article
+ * text is reproduced). Reading time only counts while this drawer is open AND the tab is visible;
+ * after 10 s the story counts once toward today's streak.
+ */
+export function StoryReader() {
+  const { storyId, service, closeStory } = usePulse();
+  const story = storyId ? service.story(storyId) : undefined;
+  if (!story) return null;
+  return <Reader key={story.id} story={story} onClose={closeStory} />;
+}
+
+function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
+  const { service, navigate } = usePulse();
+  const { reads } = usePulseState();
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const counted = (reads[localDay()] ?? []).includes(story.id);
+  const [seconds, setSeconds] = useState(0);
+  const event = story.eventId ? service.event(story.eventId) : undefined;
+  const related = service.related(story, 4);
+  const im = imageFor(story);
+
+  // Active, visible reading time.
+  useEffect(() => {
+    if (counted) return;
+    let active = 0;
+    const tick = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      active += 1;
+      setSeconds(active);
+      if (active >= STREAK_RULE.secondsPerStory) {
+        pulseActions.finishedReading(story.id);
+        window.clearInterval(tick);
+      }
+    }, 1000);
+    return () => window.clearInterval(tick);
+  }, [story.id, counted]);
+
+  // Focus, Escape, scroll lock, and focus restore.
+  useEffect(() => {
+    const before = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    const html = document.documentElement;
+    html.style.setProperty("overflow", "hidden");
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      html.style.removeProperty("overflow");
+      before?.focus?.();
+    };
+  }, [onClose]);
+
+  const go = (fn: () => void) => {
+    onClose();
+    fn();
+  };
+
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-50 flex justify-end" role="presentation">
+      <button type="button" aria-label="Close story" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" />
+      <article
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="reader-title"
+        className="relative flex h-full w-full max-w-[40rem] flex-col overflow-y-auto border-l border-white/[0.08] bg-[#060606] shadow-2xl"
+      >
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/[0.07] bg-[#060606]/95 px-5 py-3 backdrop-blur">
+          <DemoBadge>Demo story · real past event</DemoBadge>
+          <div className="flex items-center gap-2">
+            <SaveButton id={story.id} />
+            <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-full border border-white/12 text-wp-fg/75 hover:border-white/35 hover:text-wp-fg">
+              <Icon name="close" className="size-4" />
+            </button>
+          </div>
+        </div>
+
+        <StoryImage story={story} sizes="(min-width: 640px) 640px, 100vw" className="aspect-[16/9] shrink-0" />
+        {im && (
+          <p className="px-5 pt-2 text-[11px] text-wp-muted">
+            Photo: {im.title} —{" "}
+            <a href={im.sourcePage} target="_blank" rel="noopener noreferrer" className="underline decoration-white/25 underline-offset-2 hover:text-wp-fg">
+              {im.author}, {im.license}
+            </a>
+          </p>
+        )}
+
+        <div className="flex flex-col gap-5 px-5 pt-5 pb-10 sm:px-7">
+          <div>
+            <p className="font-label text-[11px] tracking-[0.16em] text-wp-fg/80 uppercase">
+              {categoryName(story.category)} · {story.countries.map(countryName).join(", ")}
+            </p>
+            <h2 id="reader-title" className="mt-2 font-display text-[clamp(1.5rem,3.4vw,2.1rem)] leading-[1.08] font-extrabold tracking-[-0.01em]">
+              {story.headline}
+            </h2>
+            <p className="mt-2 text-[13px] text-wp-muted">
+              Event date: <time dateTime={story.date.value}>{formatRange(story.date, story.endDate)}</time>
+            </p>
+          </div>
+
+          <p className="text-[16px] leading-relaxed text-wp-fg/85">{story.summary}</p>
+          <p className="text-[12.5px] leading-relaxed text-wp-muted">
+            This is a short World Pulse summary written for the demo. Read the full account at the original sources below.
+          </p>
+
+          <section aria-labelledby="reader-sources">
+            <h3 id="reader-sources" className="font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">
+              Original sources
+            </h3>
+            <ul className="mt-2 flex flex-col gap-2">
+              {story.sources.map((s) => (
+                <li key={s.url}>
+                  <a
+                    href={s.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center justify-between gap-3 rounded-xl border border-white/10 px-4 py-3 text-[14px] hover:border-white/30"
+                  >
+                    <span>
+                      Read at <strong className="font-semibold">{s.publisher}</strong>
+                      <span className="ml-2 text-[12px] text-wp-muted">{s.kind === "official" ? "Official page" : s.kind === "reference" ? "Reference" : "Publisher"}</span>
+                    </span>
+                    <Icon name="external" className="size-4 shrink-0 text-wp-muted" />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <div className="flex flex-wrap gap-1.5">
+            {story.topics.map((t) => (
+              <button key={t} type="button" onClick={() => go(() => navigate("explore", { q: t }))} className="rounded-full border border-white/12 px-3 py-1 text-[12.5px] text-wp-fg/75 hover:border-white/30 hover:text-wp-fg">
+                {t}
+              </button>
+            ))}
+          </div>
+
+          {event && (
+            <button type="button" onClick={() => go(() => navigate("intelligence", { event: event.id }))} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left hover:border-white/30">
+              <span>
+                <span className="block font-label text-[10px] tracking-[0.2em] text-wp-muted uppercase">Part of an event</span>
+                <span className="text-[14.5px] font-semibold">{event.title}</span>
+                <span className="block text-[12.5px] text-wp-muted">Timeline, context and related developments</span>
+              </span>
+              <Icon name="arrow" className="size-4 shrink-0" />
+            </button>
+          )}
+
+          <p className="rounded-xl border border-white/[0.07] px-4 py-2.5 text-[12.5px] text-wp-muted" aria-live="polite">
+            <Icon name="flame" className="mr-1.5 inline size-3.5 -translate-y-px" />
+            {counted
+              ? "Counted toward today's Pulse Streak."
+              : `Counts toward your streak after ${STREAK_RULE.secondsPerStory} seconds of reading (${Math.min(seconds, STREAK_RULE.secondsPerStory)}/${STREAK_RULE.secondsPerStory}).`}
+          </p>
+
+          {related.length > 0 && (
+            <section aria-labelledby="reader-related" className="border-t border-white/[0.07] pt-5">
+              <h3 id="reader-related" className="mb-3 font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">
+                Related stories
+              </h3>
+              <div className="flex flex-col gap-4">
+                {related.map((r) => (
+                  <StoryCard key={r.id} story={r} variant="line" headingLevel={4} />
+                ))}
+              </div>
+            </section>
+          )}
+        </div>
+      </article>
+    </div>
+  );
+}

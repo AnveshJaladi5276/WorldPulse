@@ -12,14 +12,17 @@ const EarthCanvas = dynamic(() => import("./EarthCanvas"), { ssr: false });
 
 const noop = () => () => {};
 
+/** true / false once known on the client; null during server render. */
+export const useWebGLSupport = () => useSyncExternalStore(noop, hasWebGL, () => null);
+
 /**
  * Fixed, full-screen Earth behind the whole dashboard. The globe takes drags directly; page content
  * sits above it. Without WebGL a still image of Earth is shown instead.
  */
-export function EarthBackground({ centerY = 0.62 }: { centerY?: number }) {
+export function EarthBackground({ centerY = 0.62, controls = true }: { centerY?: number; controls?: boolean }) {
   const tier = useDeviceTier();
   const reducedMotion = useReducedMotion();
-  const webgl = useSyncExternalStore(noop, hasWebGL, () => null);
+  const webgl = useWebGLSupport();
   const handle = useRef<GlobeHandle | null>(null);
   const debug = useSyncExternalStore(noop, () => new URLSearchParams(location.search).has("debug"), () => false);
 
@@ -32,7 +35,7 @@ export function EarthBackground({ centerY = 0.62 }: { centerY?: number }) {
           <EarthCanvas tier={tier} reducedMotion={reducedMotion} handleRef={handle} centerY={centerY} debug={debug} />
         ) : null}
       </div>
-      {webgl && (
+      {webgl && controls && (
         <div className="fixed right-4 bottom-4 z-30 flex flex-col overflow-hidden rounded-full border border-wp-line bg-black/55 backdrop-blur-sm sm:right-6 sm:bottom-6">
           <ZoomButton label="Zoom in to Earth" onClick={() => handle.current?.zoom(1)}>
             +
