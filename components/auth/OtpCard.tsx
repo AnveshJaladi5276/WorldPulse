@@ -17,6 +17,8 @@ interface OtpCardProps {
   /** Changes whenever the first box should take focus (landing, new code, error). */
   focusSignal: number;
   inert?: boolean;
+  /** Digits to show from the start (only for the static copy of the page the rocket turns away). */
+  initialCode?: string;
   onVerify: (code: string) => void;
   onResend: () => void;
   onBack: () => void;
@@ -26,7 +28,9 @@ const EMPTY = Array.from({ length: OTP_LENGTH }, () => "");
 
 /** Step 2: six code boxes, resend countdown, verify. */
 export function OtpCard({ cardRef, ...p }: OtpCardProps) {
-  const [digits, setDigits] = useState<string[]>(EMPTY);
+  const [digits, setDigits] = useState<string[]>(() =>
+    p.initialCode ? EMPTY.map((_, i) => p.initialCode?.[i] ?? "") : EMPTY,
+  );
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
   const [now, setNow] = useState(() => Date.now());
 

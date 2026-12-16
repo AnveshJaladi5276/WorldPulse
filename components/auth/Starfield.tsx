@@ -1,71 +1,167 @@
-/** Quiet field of dots and four-point sparkles behind the sign-in page. Deterministic (seeded), so server and browser agree. */
+"use client";
 
-interface Star {
-  x: number; // % of width
-  y: number; // % of height
-  size: number; // px
-  sparkle: boolean;
-  opacity: number;
-  delay: number; // s
-  period: number; // s
-}
+import { useEffect, useRef } from "react";
+import {
+  makeMeteor,
+  makeSky,
+  meteorAt,
+  nextMeteorDelay,
+  skyAngle,
+  starPosition,
+  twinkle,
+  type Meteor,
+  type Sky,
+} from "@/lib/auth/sky";
 
-function seeded(seed: number) {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+const RM = "(prefers-reduced-motion: reduce)";
 
-function makeStars(): Star[] {
-  const rnd = seeded(20261211);
-  const stars: Star[] = [];
-  for (let i = 0; i < 34; i++) {
-    const sparkle = i < 9;
-    let x = rnd() * 100;
-    // Keep the big sparkles out of the centre column, where the logo and card sit.
-    if (sparkle && x > 30 && x < 70) x = x < 50 ? x - 24 : x + 24;
-    stars.push({
-      x,
-      y: rnd() * 100,
-      size: sparkle ? 11 + rnd() * 13 : 1.4 + rnd() * 1.8,
-      sparkle,
-      opacity: sparkle ? 0.75 + rnd() * 0.25 : 0.35 + rnd() * 0.55,
-      delay: -rnd() * 5,
-      period: 2.2 + rnd() * 3.3,
-    });
-  }
-  return stars;
-}
-
-const STARS = makeStars();
-const SPARKLE = "M10 0C10.7 6.3 13.7 9.3 20 10 13.7 10.7 10.7 13.7 10 20 9.3 13.7 6.3 10.7 0 10 6.3 9.3 9.3 6.3 10 0Z";
-
+/**
+ * The night sky behind the sign-in: it slowly turns, its stars flicker, a faint Milky Way crosses
+ * it and shooting stars streak by (see lib/auth/sky.ts). One canvas, redrawn each frame; with
+ * reduced motion it draws a single still sky.
+ */
 export function Starfield() {
-  return (
-    <div aria-hidden className="wp-stars pointer-events-none absolute inset-0 z-0 overflow-hidden text-wp-fg">
-      {STARS.map((s, i) => {
-        const style = {
-          left: `${s.x}%`,
-          top: `${s.y}%`,
-          width: s.size,
-          height: s.size,
-          ["--o" as string]: s.opacity,
-          animationDelay: `${s.delay}s`,
-          animationDuration: `${s.period}s`,
-        };
-        return s.sparkle ? (
-          <svg key={i} viewBox="0 0 20 20" className="wp-twinkle absolute -translate-1/2" style={style}>
-            <path d={SPARKLE} fill="currentColor" />
-          </svg>
-        ) : (
-          <span key={i} className="wp-twinkle absolute -translate-1/2 rounded-full bg-current" style={style} />
-        );
-      })}
-    </div>
-  );
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    const ctx = canvas?.getContext("2d");
+    if (!canvas || !ctx) return;
+    const still = window.matchMedia(RM).matches;
+
+    let sky: Sky = makeSky(1, 1);
+    let dpr = 1;
+    const resize = () => {
+      const { width, height } = canvas.getBoundingClientRect();
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.max(1, Math.round(width * dpr));
+      canvas.height = Math.max(1, Math.round(height * dpr));
+      sky = makeSky(Math.round(width), Math.round(height));
+    };
+    resize();
+    const ro = new ResizeObserver(() => {
+      resize();
+      if (still) draw(performance.now());
+    });
+    ro.observe(canvas);
+
+    const meteors: { m: Meteor; born: number }[] = [];
+    let nextMeteor = performance.now() + 900;
+
+    function drawBand(angle: number) {
+      // The Milky Way: a faint, soft band out from the pole, turning with the sky.
+      ctx!.save();
+      ctx!.translate(sky.pole.x, sky.pole.y);
+      ctx!.rotate(sky.band + angle);
+      const half = Math.sin(sky.bandWidth * 1.6) * sky.rMax;
+      const g = ctx!.createLinearGradient(0, -half, 0, half);
+      g.addColorStop(0, "rgba(190,200,255,0)");
+      g.addColorStop(0.5, "rgba(200,208,255,0.055)");
+      g.addColorStop(1, "rgba(190,200,255,0)");
+      ctx!.fillStyle = g;
+      ctx!.beginPath();
+      ctx!.moveTo(sky.rMin, 0);
+      ctx!.lineTo(sky.rMax, -half);
+      ctx!.lineTo(sky.rMax, half);
+      ctx!.closePath();
+      ctx!.fill();
+      ctx!.restore();
+    }
+
+    function drawGlint(x: number, y: number, r: number, a: number, color: string) {
+      // Soft four-point glint on the brightest stars.
+      ctx!.globalAlpha = a * 0.55;
+      ctx!.strokeStyle = color;
+      ctx!.lineWidth = 0.7;
+      ctx!.beginPath();
+      ctx!.moveTo(x - r, y);
+      ctx!.lineTo(x + r, y);
+      ctx!.moveTo(x, y - r);
+      ctx!.lineTo(x, y + r);
+      ctx!.stroke();
+    }
+
+    function draw(now: number) {
+      const t = now / 1000;
+      const angle = still ? skyAngle(0) : skyAngle(Date.now());
+      const { w, h } = sky;
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx!.clearRect(0, 0, w, h);
+      drawBand(angle);
+
+      for (const s of sky.stars) {
+        const p = starPosition(sky, s, angle);
+        if (p.x < -12 || p.x > w + 12 || p.y < -12 || p.y > h + 12) continue;
+        const a = Math.min(1, s.alpha * (still ? 1 : twinkle(s, t, p.y, h)));
+        ctx!.globalAlpha = a;
+        ctx!.fillStyle = s.color;
+        if (s.size < 0.9) {
+          ctx!.fillRect(p.x - s.size, p.y - s.size, s.size * 2, s.size * 2);
+        } else {
+          ctx!.beginPath();
+          ctx!.arc(p.x, p.y, s.size, 0, Math.PI * 2);
+          ctx!.fill();
+          if (s.size > 1.4) {
+            // A faint halo around bright stars.
+            ctx!.globalAlpha = a * 0.18;
+            ctx!.beginPath();
+            ctx!.arc(p.x, p.y, s.size * 2.6, 0, Math.PI * 2);
+            ctx!.fill();
+          }
+        }
+        if (s.spike) drawGlint(p.x, p.y, 3.5 + s.size * 3.2 * a, a, s.color);
+      }
+
+      if (!still) {
+        if (now >= nextMeteor) {
+          meteors.push({ m: makeMeteor(Math.random, w, h), born: now });
+          nextMeteor = now + nextMeteorDelay(Math.random) * 1000;
+        }
+        for (let i = meteors.length - 1; i >= 0; i--) {
+          const { m, born } = meteors[i];
+          const f = meteorAt(m, (now - born) / 1000);
+          if (!f) {
+            meteors.splice(i, 1);
+            continue;
+          }
+          const g = ctx!.createLinearGradient(f.head.x, f.head.y, f.tail.x, f.tail.y);
+          g.addColorStop(0, `rgba(255,252,240,${f.alpha})`);
+          g.addColorStop(0.25, `rgba(235,240,255,${f.alpha * 0.5})`);
+          g.addColorStop(1, "rgba(220,230,255,0)");
+          ctx!.globalAlpha = 1;
+          ctx!.strokeStyle = g;
+          ctx!.lineCap = "round";
+          ctx!.lineWidth = m.width;
+          ctx!.beginPath();
+          ctx!.moveTo(f.head.x, f.head.y);
+          ctx!.lineTo(f.tail.x, f.tail.y);
+          ctx!.stroke();
+          // Glowing head.
+          const glow = ctx!.createRadialGradient(f.head.x, f.head.y, 0, f.head.x, f.head.y, m.fireball ? 9 : 4);
+          glow.addColorStop(0, `rgba(255,250,235,${f.alpha})`);
+          glow.addColorStop(1, "rgba(255,250,235,0)");
+          ctx!.fillStyle = glow;
+          ctx!.beginPath();
+          ctx!.arc(f.head.x, f.head.y, m.fireball ? 9 : 4, 0, Math.PI * 2);
+          ctx!.fill();
+        }
+      }
+      ctx!.globalAlpha = 1;
+    }
+
+    if (still) {
+      draw(performance.now());
+      return () => ro.disconnect();
+    }
+    let raf = requestAnimationFrame(function frame(now) {
+      draw(now);
+      raf = requestAnimationFrame(frame);
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+    };
+  }, []);
+
+  return <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 z-0 h-full w-full" />;
 }

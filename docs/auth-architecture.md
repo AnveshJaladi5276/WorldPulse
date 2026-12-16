@@ -1,13 +1,13 @@
 # Sign-in
 
-The page the intro dives into (and the static fallback opens): a centred sign-in on a quiet starfield — logo, letter-spaced WORLD PULSE, the tagline **THE WORLD, IN EVERY PULSE**, an outlined card — on pure black with ivory (#F5F2E9) type. There is no theme switch. Email → code page (a short fade) → six-digit code → dashboard.
+The page the intro dives into (and the static fallback opens): a centred sign-in on a quiet starfield — logo, letter-spaced WORLD PULSE, the tagline **THE WORLD, IN EVERY PULSE**, an outlined card — on pure black with ivory (#F5F2E9) type. There is no theme switch. Email → code page (a short fade) → six-digit code → the rocket turns the page to the dashboard.
 
 ## Files
 | File | Role |
 |---|---|
 | `components/auth/AuthPage.tsx` | `PageFrame` (starfield, logo, name, tagline, card slot), step/phase state, calls the auth client, opens the dashboard |
 | `components/auth/BrandPanel.tsx` | `BrandHero` (logo, name, tagline above the card) and the small `BrandMark` used on the dashboard |
-| `components/auth/Starfield.tsx` | Seeded dots and four-point sparkles behind the page; gentle twinkle (off with reduced motion) |
+| `components/auth/Starfield.tsx`, `lib/auth/sky.ts` | A night sky on one canvas behind the page. It slowly turns around a pole above the screen (one turn per 30 min, a few pixels per second), so stars rise in on one side and set on the other. Many faint stars, few bright ones, colours from blue-white to orange, a faint Milky Way band, soft glints on the brightest. Stars flicker irregularly, more for bright stars and lower on the screen. Shooting stars at random every ~0.6–2.6 s (sometimes two together, occasionally a bright fireball). The layout is seeded from the screen size and the sky angle comes from the clock, so the dashboard's copy of the code page shows the same sky. With reduced motion it draws one still sky |
 | `components/auth/EmailCard.tsx` | "Sign in" card: email field, Continue (validates; disabled while sending) |
 | `components/auth/OtpCard.tsx` | "Verify code" card: masked address + Change, six boxes, resend countdown, Verify, Back to email entry |
 | `lib/auth/format.ts` | `maskEmail`, `fillCode` (typing/paste into the boxes), `formatCountdown` — unit-tested |
@@ -17,7 +17,15 @@ The page the intro dives into (and the static fallback opens): a centred sign-in
 | `backend/` | FastAPI service: generates, hashes, emails and checks codes; users and sessions in PostgreSQL (see `backend/README.md`) |
 
 ## Email → code
-Continue validates the address and requests a code (button disabled, "Sending code…"; it cannot be submitted twice). The code card then replaces the sign-in card with a short fade and the first code box is focused. There is no rocket or page-turn animation (removed at the user's request).
+Continue validates the address and requests a code (button disabled, "Sending code…"; it cannot be submitted twice). The code card then replaces the sign-in card with a short fade and the first code box is focused. There is no animation on this step; the rocket plays after the code is verified (below).
+
+## Code verified → rocket → dashboard (2026-12-16)
+After the server accepts the code, the code page shows "Verified — opening your dashboard…" and the browser opens `/dashboard`. The dashboard opens under an exact copy of that verified code page. The line-art rocket grabs its bottom-left corner and turns the page away diagonally (about 2.2 s), revealing the dashboard.
+
+- `components/auth/RocketArrival.tsx` (on `/dashboard`) draws the copy and runs `PageTurnTransition.tsx`, using the page-turn geometry in `lib/auth/pageTurn.ts` and `RocketIcon.tsx`. All of these are restored from commit `415057b`.
+- `lib/auth/rocketHandoff.ts` passes the email and digits from the sign-in page in memory only. Nothing is stored or logged, the code is already used up, and the hand-off is cleared after the turn and ignored after 20 s.
+- So the rocket plays only right after a sign-in in that tab: never on a reload or a direct visit to `/dashboard`, and never with reduced motion.
+- Scrolling is held during the turn. In development, `?flightAt=<ms>` freezes the turn at that moment.
 
 ## Auth behaviour
 - **Request:** Continue → `POST /api/auth/otp/request`. The server creates a 6-digit code, stores only its keyed hash (5-minute expiry), and emails it through Brevo. The code page opens **only after the server confirms the email was accepted**. If sending fails, the email step shows "We couldn't send the verification email right now. Please try again." and the user can retry at once.

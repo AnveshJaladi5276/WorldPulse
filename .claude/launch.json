@@ -17,7 +17,7 @@
       "name": "world-pulse-api-local-outbox",
       "runtimeExecutable": "backend/.venv/Scripts/python.exe",
       "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--app-dir", "backend", "--host", "127.0.0.1", "--port", "8000"],
-      "env": { "WP_DEV_OUTBOX_DIR": "backend/outbox" },
+      "env": { "WP_DEV_OUTBOX_DIR": "backend/outbox", "WP_AUTH_PROVIDER": "local" },
       "port": 8000
     }
   ]

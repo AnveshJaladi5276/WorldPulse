@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { EMAIL_PATTERN } from "@/lib/auth/client";
 import { createAuthClient } from "@/lib/auth/fastApiClient";
+import { setRocketHandoff } from "@/lib/auth/rocketHandoff";
 import { BrandHero } from "./BrandPanel";
 import { EmailCard } from "./EmailCard";
 import { OtpCard } from "./OtpCard";
@@ -20,8 +21,11 @@ interface AuthPageProps {
   onReplay?: () => void;
 }
 
-/** The sign-in page frame: starfield, logo, name, tagline and the card slot. */
-function PageFrame({ children, footer }: { children: ReactNode; footer: ReactNode }) {
+/**
+ * The sign-in page frame: starfield, logo, name, tagline and the card slot. The dashboard reuses
+ * it for the copy of the verified code page that the rocket turns away.
+ */
+export function PageFrame({ children, footer }: { children: ReactNode; footer: ReactNode }) {
   return (
     <>
       <Starfield />
@@ -41,7 +45,8 @@ function PageFrame({ children, footer }: { children: ReactNode; footer: ReactNod
 }
 
 /**
- * WORLD PULSE sign-in: email → code page → verify → dashboard. Talks only to the AuthClient interface; the server sends and checks every code.
+ * WORLD PULSE sign-in: email → code page → verify → the rocket turns the code page away to reveal
+ * the dashboard (played by RocketArrival on /dashboard). Talks only to the AuthClient interface; the server sends and checks every code.
  */
 export function AuthPage({ active, onReplay }: AuthPageProps) {
   const router = useRouter();
@@ -98,9 +103,11 @@ export function AuthPage({ active, onReplay }: AuthPageProps) {
         return;
       }
       setPhase("success");
+      // Memory-only hand-off: /dashboard draws this page once more and the rocket turns it away.
+      setRocketHandoff({ email: email.trim(), code, resendAt });
       router.push("/dashboard");
     },
-    [client, email, router],
+    [client, email, resendAt, router],
   );
 
   const resend = useCallback(async () => {

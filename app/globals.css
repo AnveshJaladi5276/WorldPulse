@@ -58,6 +58,26 @@ body {
   mask: url("/assets/logo/pulse-logo.png") center / contain no-repeat;
 }
 
+/* Line-art rocket: the three exhaust strokes flicker. */
+@keyframes wp-exhaust {
+  from {
+    transform: scaleY(0.7);
+    opacity: 0.7;
+  }
+  to {
+    transform: scaleY(1.12);
+    opacity: 1;
+  }
+}
+.wp-exhaust path {
+  transform-box: fill-box;
+  transform-origin: 50% 0;
+  animation: wp-exhaust 110ms ease-in-out infinite alternate;
+}
+.wp-exhaust path:nth-child(2) {
+  animation-delay: -55ms;
+}
+
 @keyframes wp-fade-in {
   from {
     opacity: 0;
@@ -72,28 +92,4 @@ body {
   animation: wp-fade-in 260ms ease-out both;
 }
 
-/* Each star fades almost out and shrinks, then brightens back, on its own rhythm. */
-@keyframes wp-twinkle {
-  0%,
-  100% {
-    opacity: var(--o, 1);
-    scale: 1;
-  }
-  45% {
-    opacity: calc(var(--o, 1) * 0.12);
-    scale: 0.5;
-  }
-  55% {
-    opacity: calc(var(--o, 1) * 0.12);
-    scale: 0.5;
-  }
-}
-.wp-twinkle {
-  opacity: var(--o, 1);
-  animation: wp-twinkle 4s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .wp-twinkle {
-    animation: none;
-  }
-}
+

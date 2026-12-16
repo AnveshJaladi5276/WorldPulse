@@ -46,7 +46,7 @@ Browser ── HTTPS* ──> │ /             intro + sign-in (client componen
 ```
 app/                    Next.js routes: page.tsx (intro), dashboard/page.tsx, preview/dashboard/page.tsx, layout, globals.css
 components/intro/       3D intro: IntroExperience, IntroCanvas, SceneDirector, SpiralGallery, PulseLogo, GapMarker, StaticIntro
-components/auth/        Sign-in: AuthPage, BrandPanel, EmailCard, OtpCard, Starfield, icons
+components/auth/        Sign-in: AuthPage, BrandPanel, EmailCard, OtpCard, Starfield, icons; RocketArrival, PageTurnTransition, RocketIcon (code page → dashboard)
 components/pulse/       Dashboard: DashboardApp, PulseProvider, globe/, shell/, views/, ui/
 components/dashboard/   Dashboard.tsx: OLD placeholder, no longer used by any route (kept)
 hooks/                  useDeviceTier, useReducedMotion
