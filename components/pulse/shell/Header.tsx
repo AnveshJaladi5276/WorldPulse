@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createAuthClient } from "@/lib/auth/fastApiClient";
 import { usePulseState } from "@/lib/pulse/store";
 import { href, usePulse, VIEW_LABEL, VIEWS, type View } from "../PulseProvider";
@@ -111,12 +111,13 @@ export function Header() {
         <div className="wp-glass-menu pointer-events-auto mx-auto mt-2 max-w-[1440px] rounded-[22px] px-4 pt-3 pb-5 lg:hidden">
           <GlobalSearch size="bar" onDone={() => setMenu(null)} />
           <nav aria-label="Main" className="mt-3 grid grid-cols-2 gap-1.5">
-            {VIEWS.map((v) => (
+            {VIEWS.map((v, i) => (
               <a
                 key={v}
                 href={href(v)}
                 aria-current={route.view === v ? "page" : undefined}
-                className="wp-glass-inset rounded-xl px-3.5 py-3 text-[14px] text-wp-fg/80 aria-[current=page]:border-wp-fg/60 aria-[current=page]:text-wp-fg"
+                style={{ "--i": i } as CSSProperties}
+                className="wp-menu-item wp-glass-inset rounded-xl px-3.5 py-3 text-[14px] text-wp-fg/80 aria-[current=page]:border-wp-fg/60 aria-[current=page]:text-wp-fg"
               >
                 {VIEW_LABEL[v]}
               </a>
