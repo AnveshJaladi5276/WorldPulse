@@ -3,8 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { categoryName } from "@/lib/pulse/data/categories";
-import { COUNTRIES, countryName } from "@/lib/pulse/data/geography";
-import { countryPoint } from "@/lib/pulse/globe/countryPoints";
+import { COUNTRIES, countryName, REGIONS } from "@/lib/pulse/data/geography";
 import { globeSearch, type GlobePlace, type SeekPhase } from "@/lib/pulse/globe/searchLink";
 import { resolveSearch, type GlobeHit, type GlobeSearchRequest } from "@/lib/pulse/globe/searchResults";
 import { usePulse } from "../PulseProvider";
@@ -19,15 +18,16 @@ interface Spot {
   /** The hit on the card, and the other countries' hits (small pins). */
   current: GlobeHit | null;
   hits: GlobeHit[];
+  /** Every match with a pin (several stories can share one place). */
+  all: GlobeHit[];
   /** Stories matching the search in all (including those with no place on the map). */
   total: number;
   status: "spinning" | "shown" | "none";
 }
 
-const place = (h: GlobeHit): GlobePlace => {
-  const [lat, lon] = countryPoint(h.code)!;
-  return { key: h.code, lat, lon };
-};
+const place = (h: GlobeHit): GlobePlace => ({ key: h.key, lat: h.lat, lon: h.lon });
+/** "Cannes, France" when the pin is on a place, else the country. */
+const where = (h: GlobeHit) => (h.place ? `${h.place}, ${countryName(h.code)}` : countryName(h.code));
 const CARD_W = 300;
 const GAP = 34;
 
@@ -45,6 +45,7 @@ export function SearchSpotlight() {
   const pinRef = useRef<HTMLDivElement>(null);
   const cardRef = useRef<HTMLDivElement>(null);
   const lineRef = useRef<SVGLineElement>(null);
+  const labelRef = useRef<HTMLSpanElement>(null);
   const otherRefs = useRef(new Map<string, HTMLButtonElement>());
   const titleRef = useRef<HTMLButtonElement>(null);
 
@@ -61,7 +62,7 @@ export function SearchSpotlight() {
   // The search runner: pick what to pin, then ask the globe to spin and land on it.
   const run = useCallback(
     (req: GlobeSearchRequest) => {
-      const r = resolveSearch(service, req, COUNTRIES, (c) => categoryName(c));
+      const r = resolveSearch(service, req, COUNTRIES, (c) => categoryName(c), REGIONS);
       const { top, others, total } = r;
       if (total && !top) {
         // Matches, but none with a place on the map: show them as a list, as before.
@@ -73,7 +74,7 @@ export function SearchSpotlight() {
       const start = () => {
         if (top) globeSearch.seek(place(top), others.map(place), reduced);
         else globeSearch.seek(null, [], reduced);
-        setSpot({ q: r.label, explore: r.explore, current: top, hits: top ? [top, ...others] : [], total, status: "spinning" });
+        setSpot({ q: r.label, explore: r.explore, current: top, hits: top ? [top, ...others] : [], all: r.all, total, status: "spinning" });
       };
       if (route.view !== "home") navigate("home");
       // From further down the page, go back up to the globe first.
@@ -113,14 +114,14 @@ export function SearchSpotlight() {
       }
       if (!s?.current) return;
       const byKey = new Map(f.pins.map((p) => [p.key, p]));
-      const main = byKey.get(s.current.code);
+      const main = byKey.get(s.current.key);
       const pin = pinRef.current;
       if (pin && main) {
         pin.style.translate = `${main.x}px ${main.y}px`;
         pin.style.opacity = String(Math.max(0, Math.min(1, (main.facing - 0.05) * 6)));
       }
-      for (const [code, el] of otherRefs.current) {
-        const p = byKey.get(code);
+      for (const [key, el] of otherRefs.current) {
+        const p = byKey.get(key);
         if (!p) continue;
         el.style.translate = `${p.x}px ${p.y}px`;
         const vis = p.facing > 0.12;
@@ -142,6 +143,12 @@ export function SearchSpotlight() {
         card.style.left = `${x}px`;
         card.style.top = `${y}px`;
         card.style.transformOrigin = right ? "0% 60%" : "100% 60%";
+        // The pin's name sits on the side away from the card.
+        const label = labelRef.current;
+        if (label) {
+          label.style.left = right ? "auto" : "16px";
+          label.style.right = right ? "16px" : "auto";
+        }
         card.style.opacity = main.facing > 0.05 ? "1" : "0";
         const line = lineRef.current;
         if (line) {
@@ -216,7 +223,7 @@ export function SearchSpotlight() {
   const pick = (h: GlobeHit) => {
     const s = spotRef.current;
     if (!s) return;
-    globeSearch.seek(place(h), s.hits.filter((o) => o.code !== h.code).map(place), true);
+    globeSearch.seek(place(h), s.hits.filter((o) => o.key !== h.key).map(place), true);
     setSpot({ ...s, current: h, status: "spinning" });
   };
 
@@ -224,13 +231,21 @@ export function SearchSpotlight() {
     spot?.status === "spinning"
       ? `Searching the world for ${spot.q}`
       : spot?.status === "shown" && spot.current
-        ? `${spot.current.story.headline}, in ${countryName(spot.current.code)}. ${spot.total} ${spot.total === 1 ? "story matches" : "stories match"}.`
+        ? `${spot.current.story.headline}, in ${where(spot.current)}. ${spot.total} ${spot.total === 1 ? "story matches" : "stories match"}.`
         : spot?.status === "none"
           ? `No stories found for ${spot.q}`
           : "";
 
   const story = spot?.current?.story;
   const shown = spot?.status === "shown" && story;
+  // Other stories at the same pin: step through them on the card, without turning Earth.
+  const here = spot?.current ? spot.all.filter((h) => h.key === spot.current!.key) : [];
+  const at = here.findIndex((h) => h.story.id === story?.id);
+  const step = (d: 1 | -1) => {
+    if (!spot || here.length < 2) return;
+    const next = here[(at + d + here.length) % here.length];
+    setSpot({ ...spot, current: next, hits: spot.hits.map((h) => (h.key === next.key ? next : h)) });
+  };
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20" aria-hidden={!spot}>
@@ -261,18 +276,18 @@ export function SearchSpotlight() {
           {/* Small pins: the other countries among the matches. */}
           {spot.status === "shown" &&
             spot.hits
-              .filter((h) => h.code !== spot.current!.code)
+              .filter((h) => h.key !== spot.current!.key)
               .map((h) => (
                 <button
-                  key={h.code}
+                  key={h.key}
                   ref={(el) => {
-                    if (el) otherRefs.current.set(h.code, el);
-                    else otherRefs.current.delete(h.code);
+                    if (el) otherRefs.current.set(h.key, el);
+                    else otherRefs.current.delete(h.key);
                   }}
                   type="button"
                   onClick={() => pick(h)}
-                  title={`${countryName(h.code)}: ${h.story.headline}`}
-                  aria-label={`Show the story from ${countryName(h.code)}: ${h.story.headline}`}
+                  title={`${where(h)}: ${h.story.headline}`}
+                  aria-label={`Show the story from ${where(h)}: ${h.story.headline}`}
                   className="wp-fade-in group absolute top-0 left-0 -mt-3 -ml-3 grid size-6 place-items-center rounded-full"
                   style={{ opacity: 0 }}
                 >
@@ -286,6 +301,9 @@ export function SearchSpotlight() {
                 <span className="wp-ping absolute -top-7 -left-7 size-14 rounded-full border border-wp-fg/40 [animation-delay:1.1s]" />
                 <span className="absolute -top-4 -left-4 size-8 rounded-full border border-wp-fg/55" />
                 <span className="absolute -top-[5px] -left-[5px] size-2.5 rounded-full bg-wp-fg shadow-[0_0_14px_rgb(245_242_233/0.8)]" />
+                <span ref={labelRef} className="wp-glass-chip wp-fade-in absolute -top-[11px] left-4 rounded-full px-2.5 py-0.5 font-label text-[10px] tracking-[0.14em] whitespace-nowrap text-wp-fg/90 uppercase">
+                  {spot.current.place ?? countryName(spot.current.code)}
+                </span>
               </>
             )}
           </div>
@@ -306,9 +324,24 @@ export function SearchSpotlight() {
                   <StoryImage story={story} sizes={mobile ? "112px" : "300px"} className={mobile ? "aspect-square w-24 rounded-xl" : "aspect-[2/1] rounded-t-[19px]"} />
                 </button>
                 <div className={mobile ? "min-w-0 flex-1" : "p-4 pb-3"}>
-                  <p className="mb-1.5 font-label text-[9.5px] tracking-[0.2em] text-wp-muted uppercase">
-                    {spot.total} {spot.total === 1 ? "story matches" : "stories match"} “{spot.q}”
-                  </p>
+                  <div className="mb-1.5 flex items-center justify-between gap-2">
+                    <p className="font-label text-[9.5px] tracking-[0.2em] text-wp-muted uppercase">
+                      {spot.total} {spot.total === 1 ? "story matches" : "stories match"} “{spot.q}”
+                    </p>
+                    {here.length > 1 && (
+                      <div className="flex shrink-0 items-center gap-0.5 text-wp-fg/75" aria-label={`Stories at ${spot.current!.place ?? countryName(spot.current!.code)}`} role="group">
+                        <button type="button" onClick={() => step(-1)} aria-label="Previous story here" className="grid size-6 place-items-center rounded-full hover:bg-white/[0.08] hover:text-wp-fg">
+                          <Icon name="arrow" className="size-3 rotate-180" />
+                        </button>
+                        <span className="font-label text-[10px] tabular-nums">
+                          {at + 1}/{here.length}
+                        </span>
+                        <button type="button" onClick={() => step(1)} aria-label="Next story here" className="grid size-6 place-items-center rounded-full hover:bg-white/[0.08] hover:text-wp-fg">
+                          <Icon name="arrow" className="size-3" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
                   <StoryMeta story={story} compact />
                   <h2 className="mt-1.5">
                     <button
