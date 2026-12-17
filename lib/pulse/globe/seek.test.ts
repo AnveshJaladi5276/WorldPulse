@@ -36,7 +36,9 @@ describe("search spin", () => {
     const s = createSpin(0);
     startSeek(s, 2);
     const speeds = run(s, SEEK.spinUp + 0.3);
-    for (let i = 1; i < speeds.length; i++) expect(Math.abs(speeds[i] - speeds[i - 1])).toBeLessThan(0.4);
+    // no jump bigger than the spin-up's own steepest frame (fast / rampTau per second)
+    const maxStep = (SEEK.fast / SEEK.rampTau / 60) * 1.05;
+    for (let i = 1; i < speeds.length; i++) expect(Math.abs(speeds[i] - speeds[i - 1])).toBeLessThan(maxStep);
   });
 
   it("reduced motion turns the short way, with no fast spin", () => {

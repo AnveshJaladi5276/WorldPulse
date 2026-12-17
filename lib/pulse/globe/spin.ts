@@ -13,12 +13,12 @@ export const SPIN = {
 
 /** Search on the globe: spin up fast, then ease to a stop with a chosen angle facing the viewer. */
 export const SEEK = {
-  /** Fast spin while "searching" (rad/s): about a turn every 1.5 s. */
-  fast: 4.2,
+  /** Fast spin while "searching" (rad/s): about a turn every 0.75 s. */
+  fast: 8.4,
   /** Seconds of fast spin before landing starts. */
   spinUp: 1.1,
-  /** Time constant (s) of the spin-up. */
-  rampTau: 0.28,
+  /** Time constant (s) of the spin-up: a quick kick, not a slow wind-up. */
+  rampTau: 0.18,
   /** Seconds to slow down from the fast spin and stop on the target. */
   land: 2.1,
   /** Seconds for a direct turn (reduced motion, or moving between results). */

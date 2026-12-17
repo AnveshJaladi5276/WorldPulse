@@ -53,11 +53,22 @@ Routes live in the URL hash so links, back and forward work without new server r
 Pressing **Search** (in the hero, or in the mobile menu) plays the search out on Earth instead of opening the results list. So does picking a country, category, topic or story from the suggestions; picking an event still opens its Intelligence page.
 
 What lands where (`resolveSearch` in `searchResults.ts`):
-- **A country:** a search that names a country (for example "india"), or a picked country suggestion, lands on that country. Stories mainly about it come first.
-- **A story:** a picked story lands on that story's country.
+- **A place:** a search that names a place, by name or alias, lands on that place. Examples: "Cannes", "Paris", "Kennedy Space Center", "Rio" / "Maracanã", "Tohoku". Stories that happened there come first, then other matches for the words.
+- **A country:** a search that names a country (for example "india"), or a picked country suggestion, lands on that country. Stories mainly about it come first, and each is pinned at its own place inside the country (Prayagraj, Ahmedabad, New Delhi…).
+- **A region:** a search that names a region ("Europe", "Asia", …) shows that region's stories.
+- **A story:** a picked story lands where it happened.
 - **Anything else:** ranked by significance.
 
-1. **Spin up.** Earth spins fast for about 1.1 s while "Searching the world…" shows.
+**Where a pin goes.** Every story is pinned where it happened, if that place is known, otherwise in the middle of its country:
+- `lib/pulse/data/places.ts` holds 32 places with coordinates, and `STORY_PLACE` ties 44 demo stories to them.
+- A test checks that each place lies in one of its story's countries.
+- A text mention alone is not enough: "Paris Agreement enters into force" stays on France, because it did not happen in Paris.
+
+**On the card:**
+- The pin shows the place's name, on the side away from the card.
+- When several stories happened at the same place (Paris has three, Kennedy Space Center six), a "1/3 ‹ ›" control steps through them without turning Earth.
+
+1. **Spin up.** Earth kicks into a fast spin (about a turn every 0.75 s) for about 1.1 s while "Searching the world…" shows.
 2. **Land.** It slows over about 2.1 s and stops with the best match's country facing you. The best match is the first one, by the rules above, that has a country on the map. The camera swings and zooms in a little, so the country is straight ahead.
 3. **Pop out.** The story pops out of a pulsing pin there, as a glass card with photo, meta, headline, summary, Read more, All results, Save and Close. On phones it is a bottom sheet.
 4. **Other countries.** Up to six other countries among the matches get small pins. Picking one turns Earth to it and shows its story.
