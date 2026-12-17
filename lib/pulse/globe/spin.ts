@@ -18,8 +18,8 @@ export const SPIN = {
  * turn, so within about a second), and the globe only ever slows down from there.
  */
 export const SEEK = {
-  /** Fast spin while "searching" (rad/s): about a turn every 0.42 s. */
-  fast: 15,
+  /** Fast spin while "searching" (rad/s): about a turn every 0.8 s. */
+  fast: 8,
   /** Shortest fast spin before the slow-down may start (s). */
   minSpinUp: 0.7,
   /** Safety net: start slowing by then whatever happens (s). */

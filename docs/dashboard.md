@@ -68,7 +68,7 @@ What lands where (`resolveSearch` in `searchResults.ts`):
 - The pin shows the place's name, on the side away from the card.
 - When several stories happened at the same place (Paris has three, Kennedy Space Center six), a "1/3 ‹ ›" control steps through them without turning Earth.
 
-1. **Spin up.** Earth kicks into a fast spin (about a turn every 0.42 s) for 0.7–1.6 s, until it is lined up to stop on the result, while "Searching the world…" shows.
+1. **Spin up.** Earth kicks into a fast spin (about a turn every 0.8 s) for 0.7–1.6 s, until it is lined up to stop on the result, while "Searching the world…" shows.
 2. **Land.** It slows over about 1.35 s, only ever slowing (2–3 s from click to stop in all) and stops with the best match's country facing you. The best match is the first one, by the rules above, that has a country on the map. The camera swings and zooms in a little, so the country is straight ahead.
 3. **Pop out.** The story pops out of a pulsing pin there, as a glass card with photo, meta, headline, summary, Read more, All results, Save and Close. On phones it is a bottom sheet.
 4. **Other countries.** Up to six other countries among the matches get small pins. Picking one turns Earth to it and shows its story.

@@ -32,7 +32,7 @@ describe("search spin", () => {
     expect(landingProgress(s)).toBe(1);
   });
 
-  it("the whole search spin takes 2–3 s, about three to four turns", () => {
+  it("the whole search spin takes 2–3 s, about one and a half to two and a half turns", () => {
     for (const target of [0, 1, 2, 3, 4, 5, 6]) {
       const s = createSpin(0.7);
       startSeek(s, target);
@@ -44,8 +44,8 @@ describe("search spin", () => {
       expect(t).toBeGreaterThanOrEqual(2);
       expect(t).toBeLessThanOrEqual(3);
       const turns = (s.angle - 0.7) / TAU;
-      expect(turns).toBeGreaterThan(2.5);
-      expect(turns).toBeLessThan(4.5);
+      expect(turns).toBeGreaterThan(1);
+      expect(turns).toBeLessThan(3);
     }
   });
 
