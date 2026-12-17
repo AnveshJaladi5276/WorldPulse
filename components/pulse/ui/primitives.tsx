@@ -3,6 +3,7 @@
 import Image from "next/image";
 import type { ReactNode } from "react";
 import { NEWS_IMAGES } from "@/lib/assets/newsImages";
+import { floatStyle } from "@/lib/pulse/ui/float";
 import { categoryName } from "@/lib/pulse/data/categories";
 import { countryName } from "@/lib/pulse/data/geography";
 import { formatRange } from "@/lib/pulse/dates";
@@ -14,10 +15,32 @@ import { Icon } from "./Icon";
 const IMAGE_BY_ID = new Map(NEWS_IMAGES.map((i) => [i.id, i]));
 export const imageFor = (s: Story) => (s.image ? IMAGE_BY_ID.get(s.image.id) : undefined);
 
-/** Dark translucent surface that keeps text readable over the globe. */
-export function Panel({ children, className = "", as: Tag = "section", ...rest }: { children: ReactNode; className?: string; as?: "section" | "div" | "aside"; id?: string; role?: string; "aria-label"?: string; "aria-labelledby"?: string }) {
+/**
+ * A floating glass panel in front of the globe (Glass Float). `depth` keeps the hierarchy:
+ * 3 = primary sections (nearest, deepest shadow), 2 = standard, 1 = small or secondary ones.
+ * Each panel drifts on its own slow cycle, keyed by its label so neighbours move out of step.
+ */
+export function Panel({
+  children,
+  className = "",
+  as: Tag = "section",
+  depth = 2,
+  floatKey,
+  ...rest
+}: {
+  children: ReactNode;
+  className?: string;
+  as?: "section" | "div" | "aside";
+  depth?: 1 | 2 | 3;
+  floatKey?: string;
+  id?: string;
+  role?: string;
+  "aria-label"?: string;
+  "aria-labelledby"?: string;
+}) {
+  const key = floatKey ?? rest["aria-labelledby"] ?? rest.id ?? rest["aria-label"] ?? className;
   return (
-    <Tag {...rest} className={`pointer-events-auto rounded-[20px] border border-white/[0.08] bg-[#050505]/[0.82] backdrop-blur-[6px] ${className}`}>
+    <Tag {...rest} style={floatStyle(key, depth)} className={`wp-glass wp-glass-${depth} wp-float pointer-events-auto ${className}`}>
       {children}
     </Tag>
   );
@@ -44,7 +67,7 @@ export function relativeTime(iso: string): string {
 
 export function DemoBadge({ children = "Demo data · not live" }: { children?: ReactNode }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-2xl border border-dashed border-white/20 px-2.5 py-0.5 font-label text-[10px] tracking-[0.14em] text-wp-muted uppercase">
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-2xl border border-dashed border-wp-line px-2.5 py-0.5 font-label text-[10px] tracking-[0.14em] text-wp-muted uppercase">
       <span aria-hidden className="size-1 shrink-0 rounded-full bg-wp-muted" />
       {children}
     </span>
@@ -155,7 +178,7 @@ export function StoryImage({ story, sizes, className = "", priority = false }: {
       {story.image?.illustrative && (
         <span
           title="Illustrative photo: related, but not of this exact moment"
-          className={`absolute rounded-full bg-black/75 font-label tracking-[0.1em] text-wp-fg/80 uppercase ${small ? "bottom-1 left-1 px-1.5 text-[8px]" : "bottom-2 left-2 px-2 py-0.5 text-[9.5px]"}`}
+          className={`wp-glass-chip absolute rounded-full font-label tracking-[0.1em] text-wp-fg/80 uppercase ${small ? "bottom-1 left-1 px-1.5 text-[8px]" : "bottom-2 left-2 px-2 py-0.5 text-[9.5px]"}`}
         >
           {small ? "Illus." : "Illustrative photo"}
         </span>
@@ -181,7 +204,7 @@ export function StoryCard({ story, variant, headingLevel = 3 }: { story: Story; 
 
   if (variant === "lead")
     return (
-      <article className="grid h-full grid-rows-[auto_1fr] overflow-hidden rounded-[18px] border border-white/[0.08] bg-black/40">
+      <article className="wp-glass-inset grid h-full grid-rows-[auto_1fr] overflow-hidden rounded-[20px]">
         <button type="button" onClick={open} tabIndex={-1} aria-hidden className="block">
           <StoryImage story={story} sizes="(min-width: 1024px) 60vw, 100vw" className="aspect-[16/9]" priority />
         </button>
@@ -199,7 +222,7 @@ export function StoryCard({ story, variant, headingLevel = 3 }: { story: Story; 
 
   if (variant === "feature")
     return (
-      <article className="flex h-full flex-col overflow-hidden rounded-[16px] border border-white/[0.08] bg-black/40">
+      <article className="wp-glass-inset flex h-full flex-col overflow-hidden rounded-[16px]">
         <button type="button" onClick={open} tabIndex={-1} aria-hidden className="block">
           <StoryImage story={story} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" className="aspect-[3/2]" />
         </button>

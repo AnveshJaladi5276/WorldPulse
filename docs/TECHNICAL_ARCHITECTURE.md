@@ -154,6 +154,14 @@ DashboardApp (email | preview)
 
 ### Styling and design system
 - **Palette.** One dark palette: black `#000000`, ivory text `#f5f2e9`, muted `#9b978d`, translucent ivory lines, and danger `#f08a73`. These are exposed as the Tailwind tokens `wp-bg`, `wp-fg`, `wp-muted`, `wp-line`, `wp-card`, `wp-field`, `wp-btn`, `wp-soft` and `wp-danger`.
+- **Glass Float (dashboard).** Every dashboard section is a floating dark-glass panel in front of the Earth (`app/globals.css`, scoped by `.wp-dash`):
+  - The glass is `rgb(12 12 12 / 0.55)` with an ivory border at 0.14, a faint top sheen and a rim highlight. On the dashboard, muted text is ivory at 0.48.
+  - The blur sits on a `::before` layer: 16 px, or 10 px on phones. Because of that, a panel or bar never becomes a "backdrop root", so menus inside the header can still blur the page.
+  - `Panel` takes `depth` 1–3 to keep the hierarchy: primary sections have a larger radius and a deeper shadow; small ones are lighter.
+  - `.wp-glass-bar` styles the header bar and footer, `.wp-glass-menu` the profile, notification, mobile and search menus, and `.wp-glass-inset` the cards inside a panel (no blur of their own). Photos are never blurred; only the "Illustrative photo" chip is glass.
+  - **Motion:** each panel drifts 1.5–3.5 px on its own 9–13 s cycle, driven by the CSS `translate` property only. Timings come from `lib/pulse/ui/float.ts`, keyed by the panel's label. On hover a panel rises 3 px and its rim brightens.
+  - **Fallbacks:** `prefers-reduced-motion` turns off the float and the lift. Without `backdrop-filter`, the glass becomes 0.88 opaque.
+  - The scroll scrim over the globe is lighter (at most 0.45), so the Earth shows through.
 - **Type.** Archivo (display, 700–900), Inter (body), JetBrains Mono (labels, letter-spaced uppercase).
 - **Responsive.** Tailwind breakpoints. The header collapses to a mobile menu below `lg`; on small screens search becomes an icon, and the globe zoom buttons hide after the hero.
 - **No light theme yet.** The brief's light/dark toggle is not implemented.

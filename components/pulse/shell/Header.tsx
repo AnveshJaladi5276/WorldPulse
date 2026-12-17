@@ -48,8 +48,8 @@ export function Header() {
   };
 
   return (
-    <header ref={root} className="pointer-events-auto sticky top-0 z-30 border-b border-white/[0.07] bg-black/70 backdrop-blur-md">
-      <div className="mx-auto flex h-16 max-w-[1440px] items-center gap-2 px-3 sm:gap-4 sm:px-8">
+    <header ref={root} className="pointer-events-none sticky top-0 z-30 px-2 pt-2 sm:px-4 sm:pt-3">
+      <div className="wp-glass-bar pointer-events-auto mx-auto flex h-16 max-w-[1440px] items-center gap-2 rounded-[22px] px-3 sm:gap-4 sm:px-6">
         <a href={href("home")} className="flex shrink-0 items-center gap-2.5" aria-label="WORLD PULSE home">
           <span aria-hidden className="wp-logo block aspect-[883/664] w-8 sm:w-9" />
           <span className="font-display text-[13px] font-extrabold tracking-[0.12em] whitespace-nowrap sm:text-[15px] sm:tracking-[0.18em]">WORLD PULSE</span>
@@ -108,7 +108,7 @@ export function Header() {
         </Popover>
       )}
       {menu === "mobile" && (
-        <div className="border-t border-white/[0.07] bg-black px-4 pt-3 pb-5 lg:hidden">
+        <div className="wp-glass-menu pointer-events-auto mx-auto mt-2 max-w-[1440px] rounded-[22px] px-4 pt-3 pb-5 lg:hidden">
           <GlobalSearch size="bar" onDone={() => setMenu(null)} />
           <nav aria-label="Main" className="mt-3 grid grid-cols-2 gap-1.5">
             {VIEWS.map((v) => (
@@ -116,7 +116,7 @@ export function Header() {
                 key={v}
                 href={href(v)}
                 aria-current={route.view === v ? "page" : undefined}
-                className="rounded-xl border border-white/[0.08] px-3.5 py-3 text-[14px] text-wp-fg/80 aria-[current=page]:border-wp-fg/60 aria-[current=page]:text-wp-fg"
+                className="wp-glass-inset rounded-xl px-3.5 py-3 text-[14px] text-wp-fg/80 aria-[current=page]:border-wp-fg/60 aria-[current=page]:text-wp-fg"
               >
                 {VIEW_LABEL[v]}
               </a>
@@ -160,8 +160,8 @@ function HeaderButton({ icon, label, onClick, active, expanded, badge, className
 
 function Popover({ children, narrow = false }: { children: ReactNode; narrow?: boolean }) {
   return (
-    <div className="absolute top-[calc(100%+8px)] right-3 z-40 sm:right-8">
-      <div className={`overflow-hidden rounded-2xl border border-white/10 bg-[#0a0a09]/97 shadow-2xl backdrop-blur-md ${narrow ? "w-[17rem]" : "w-[min(24rem,calc(100vw-1.5rem))]"}`}>{children}</div>
+    <div className="pointer-events-auto absolute top-[calc(100%+8px)] right-3 z-40 sm:right-6">
+      <div className={`wp-glass-menu wp-fade-in overflow-hidden rounded-[20px] ${narrow ? "w-[17rem]" : "w-[min(24rem,calc(100vw-1.5rem))]"}`}>{children}</div>
     </div>
   );
 }

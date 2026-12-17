@@ -94,7 +94,7 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
         onFocus={() => setOpen(true)}
         onBlur={() => setTimeout(() => setOpen(false), 120)}
         onKeyDown={onKey}
-        className={`w-full rounded-full border border-white/15 bg-black/65 text-wp-fg backdrop-blur-md placeholder:text-wp-muted focus:border-wp-fg/50 focus:outline-none ${
+        className={`w-full rounded-full border border-wp-line bg-[rgb(12_12_12/0.55)] text-wp-fg shadow-[inset_0_1px_0_rgb(245_242_233/0.08),0_18px_40px_-18px_rgb(0_0_0/0.9)] backdrop-blur-xl transition-colors placeholder:text-wp-muted hover:border-[rgb(245_242_233/0.26)] focus:border-wp-fg/50 focus:outline-none ${
           hero ? "h-14 pr-14 pl-12 text-[15px] sm:pr-28 sm:pl-13" : "h-10 pr-3 pl-10 text-[13.5px]"
         }`}
       />
@@ -110,7 +110,7 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
           id={listId}
           role="listbox"
           aria-label="Search suggestions"
-          className="absolute top-full right-0 left-0 z-40 mt-2 max-h-[min(60vh,26rem)] overflow-auto rounded-2xl border border-white/10 bg-[#0a0a09]/97 p-1.5 text-left shadow-2xl backdrop-blur-md"
+          className="wp-glass-menu absolute top-full right-0 left-0 z-40 mt-2 max-h-[min(60vh,26rem)] overflow-auto rounded-[20px] p-1.5 text-left"
         >
           {text.trim().length < 2 && (
             <li role="presentation" className="flex items-center justify-between px-3 pt-1.5 pb-1 font-label text-[10px] tracking-[0.2em] text-wp-muted uppercase">

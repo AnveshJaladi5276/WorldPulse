@@ -102,7 +102,7 @@ export function CategoriesView() {
           {shown.map((c) => {
             const following = follows.categories.includes(c.slug);
             return (
-              <li key={c.slug} className="flex flex-col rounded-2xl border border-white/[0.08] bg-black/40 p-4">
+              <li key={c.slug} className="wp-glass-inset flex flex-col rounded-2xl p-4">
                 <a href={href("categories", { c: c.slug })} className="group">
                   <h2 className="text-[15.5px] font-semibold group-hover:underline group-hover:underline-offset-4">{c.name}</h2>
                   <p className="mt-1 text-[12.5px] leading-relaxed text-wp-muted">{c.description}</p>

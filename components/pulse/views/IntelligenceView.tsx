@@ -45,7 +45,7 @@ export function IntelligenceView() {
 function EventCard({ event }: { event: PulseEvent }) {
   const { navigate } = usePulse();
   return (
-    <button type="button" onClick={() => navigate("intelligence", { event: event.id })} className="group flex h-full w-full flex-col rounded-2xl border border-white/[0.08] bg-black/40 p-5 text-left hover:border-white/25">
+    <button type="button" onClick={() => navigate("intelligence", { event: event.id })} className="wp-glass-inset group flex h-full w-full flex-col rounded-2xl p-5 text-left">
       <p className="font-label text-[10.5px] tracking-[0.16em] text-wp-muted uppercase">
         {categoryName(event.category, true)} · {formatFuzzy(event.timeline[0].date)} – {formatFuzzy(event.timeline[event.timeline.length - 1].date)}
       </p>
@@ -90,7 +90,7 @@ function DailyBriefing() {
     ...top.filter((s) => !onDay.includes(s) && !inMonth.includes(s)).slice(0, 2).map((s) => ({ s, why: "Among the highest-impact events in the archive" })),
   ].slice(0, 5);
   return (
-    <Panel as="section" aria-labelledby="briefing-title" className="p-5 sm:p-7">
+    <Panel depth={3} as="section" aria-labelledby="briefing-title" className="p-5 sm:p-7">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="font-label text-[10.5px] tracking-[0.32em] text-wp-muted uppercase">Daily briefing</p>

@@ -74,7 +74,7 @@ function Hero({ webgl }: { webgl: boolean }) {
             Drag to turn Earth<span className="hidden sm:inline"> · ctrl + scroll or pinch to zoom</span>
           </p>
         )}
-        <a href="#snapshot" className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/50 px-4 py-2 text-[12.5px] text-wp-fg/80 backdrop-blur hover:border-white/35 hover:text-wp-fg">
+        <a href="#snapshot" className="wp-glass-bar pointer-events-auto inline-flex items-center gap-2 rounded-full px-4 py-2 text-[12.5px] text-wp-fg/80 transition-colors hover:border-[rgb(245_242_233/0.3)] hover:text-wp-fg">
           Today&apos;s briefing <Icon name="arrow" className="size-3.5 rotate-90" />
         </a>
       </div>
@@ -94,7 +94,7 @@ function Snapshot() {
     [`${s.firstYear}–${s.lastYear}`, "Years covered"],
   ];
   return (
-    <Panel id="snapshot" aria-labelledby="snapshot-title" className="scroll-mt-20 p-5 sm:p-7">
+    <Panel depth={3} id="snapshot" aria-labelledby="snapshot-title" className="scroll-mt-20 p-5 sm:p-7">
       <SectionHeader
         id="snapshot-title"
         eyebrow="Global snapshot"
@@ -105,9 +105,9 @@ function Snapshot() {
             : "Counts of the curated demonstration dataset — not live global statistics."
         }
       />
-      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.07] sm:grid-cols-3 lg:grid-cols-6">
+      <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-wp-line bg-wp-line sm:grid-cols-3 lg:grid-cols-6">
         {stats.map(([v, l]) => (
-          <div key={l} className="bg-[#070707] px-4 py-4">
+          <div key={l} className="bg-[rgb(8_8_8/0.72)] px-4 py-4">
             <dt className="text-[12px] text-wp-muted">{l}</dt>
             <dd className="mt-1 font-display text-[1.6rem] font-extrabold tabular-nums">{v}</dd>
           </div>
@@ -128,7 +128,7 @@ function TopHeadlines() {
     return { lead, features, more };
   }, [service]);
   return (
-    <Panel aria-labelledby="headlines-title" className="p-4 sm:p-7">
+    <Panel depth={3} aria-labelledby="headlines-title" className="p-4 sm:p-7">
       <SectionHeader
         id="headlines-title"
         eyebrow="Top headlines"
@@ -191,7 +191,7 @@ function BreakingNews() {
             ["Time-stamped", "When it was first reported"],
             ["Linked", "Straight to the publisher"],
           ].map(([a, b]) => (
-            <div key={a} className="rounded-xl border border-white/[0.07] px-3.5 py-3">
+            <div key={a} className="wp-glass-inset rounded-xl px-3.5 py-3">
               <p className="text-wp-fg/85">{a}</p>
               <p className="text-[12px]">{b}</p>
             </div>
@@ -212,7 +212,7 @@ function StreakMini() {
   const streak = today ? currentStreak(reads, today) : 0;
   const pct = Math.min(1, readToday / STREAK_RULE.storiesPerDay);
   return (
-    <Panel aria-labelledby="streak-title" className="flex flex-col p-5 sm:p-7">
+    <Panel depth={1} aria-labelledby="streak-title" className="flex flex-col p-5 sm:p-7">
       <SectionHeader id="streak-title" eyebrow="My Pulse" title="Pulse Streak" badge={<DemoBadge>{email ? "Synced to your account" : "Saved on this device"}</DemoBadge>} />
       <div className="flex flex-1 items-center gap-6">
         <div className="relative grid size-28 shrink-0 place-items-center">
@@ -341,7 +341,7 @@ function RegionalPulse() {
           const stories = service.query({ region: r.id });
           const top = stories[0];
           return (
-            <div key={r.id} className="flex flex-col rounded-2xl border border-white/[0.08] bg-black/40 p-4">
+            <div key={r.id} className="wp-glass-inset flex flex-col rounded-2xl p-4">
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-display text-[17px] font-extrabold">{r.name}</h3>
                 <span className="text-[12px] text-wp-muted tabular-nums">{stories.length} stories</span>
@@ -378,7 +378,7 @@ function CategorySpotlight() {
       <SectionHeader id="cats-title" eyebrow="Categories" title="Browse by subject" action={<TextButton onClick={() => navigate("categories")}>All categories</TextButton>} />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
         {CATEGORIES.map((c) => (
-          <a key={c.slug} href={href("categories", { c: c.slug })} className="group rounded-xl border border-white/[0.08] px-3.5 py-3 hover:border-white/30">
+          <a key={c.slug} href={href("categories", { c: c.slug })} className="wp-glass-inset group rounded-xl px-3.5 py-3">
             <span className="block text-[13.5px] leading-snug text-wp-fg/90">{c.name}</span>
             <span className="text-[11.5px] text-wp-muted tabular-nums">{counts.get(c.slug) ?? 0} stories</span>
           </a>
@@ -397,7 +397,7 @@ function ArchiveTeaser() {
   const inMonth = today ? service.thisMonthInHistory(month).slice(0, 4) : [];
   const list = onDay.length ? onDay : inMonth;
   return (
-    <Panel aria-labelledby="archive-teaser" className="flex flex-col p-5 sm:p-7">
+    <Panel depth={1} aria-labelledby="archive-teaser" className="flex flex-col p-5 sm:p-7">
       <SectionHeader id="archive-teaser" eyebrow="Historical archive" title={onDay.length ? "On this day" : `${today ? monthName(month) : "This month"} in history`} />
       <div className="flex flex-col gap-4">
         {list.map((s) => (
@@ -415,7 +415,7 @@ function ArchiveTeaser() {
 function IntelligenceTeaser() {
   const { service, navigate } = usePulse();
   return (
-    <Panel aria-labelledby="intel-teaser" className="flex flex-col p-5 sm:p-7">
+    <Panel depth={1} aria-labelledby="intel-teaser" className="flex flex-col p-5 sm:p-7">
       <SectionHeader id="intel-teaser" eyebrow="Intelligence" title="Events, explained" />
       <ul className="flex flex-col divide-y divide-white/[0.07]">
         {service.events().slice(0, 5).map((e) => (

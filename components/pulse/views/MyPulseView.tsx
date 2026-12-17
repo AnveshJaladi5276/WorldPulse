@@ -120,7 +120,7 @@ function Overview() {
       </Panel>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-5">
         {stats.map(([l, v]) => (
-          <Panel as="div" key={l} className="px-4 py-4">
+          <Panel as="div" key={l} depth={1} floatKey={l} className="px-4 py-4">
             <dt className="text-[12px] text-wp-muted">{l}</dt>
             <dd className="mt-1 font-display text-[1.6rem] font-extrabold tabular-nums">{v}</dd>
           </Panel>
@@ -148,7 +148,7 @@ function Recommended() {
     )
     .slice(0, 4);
   return (
-    <Panel className="p-5 sm:p-7" aria-labelledby="foryou-title">
+    <Panel depth={3} className="p-5 sm:p-7" aria-labelledby="foryou-title">
       <h2 id="foryou-title" className="mb-4 font-display text-[1.3rem] font-extrabold">
         For you
       </h2>
@@ -221,7 +221,7 @@ function Following() {
   const addable = COUNTRIES.filter((c) => !follows.countries.includes(c.code));
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <Panel className="p-5 sm:p-6" aria-labelledby="f-cats">
+      <Panel depth={1} className="p-5 sm:p-6" aria-labelledby="f-cats">
         <h2 id="f-cats" className="mb-3 text-[15px] font-semibold">
           Categories
         </h2>
@@ -233,7 +233,7 @@ function Following() {
           ))}
         </div>
       </Panel>
-      <Panel className="p-5 sm:p-6" aria-labelledby="f-countries">
+      <Panel depth={1} className="p-5 sm:p-6" aria-labelledby="f-countries">
         <h2 id="f-countries" className="mb-3 text-[15px] font-semibold">
           Countries
         </h2>
@@ -249,7 +249,7 @@ function Following() {
           <Select label="Follow a country" value="" onChange={(v) => v && pulseActions.toggleFollow("countries", v)} options={[["", "Follow a country…"], ...addable.map((c) => [c.code, c.name] as [string, string])]} />
         </div>
       </Panel>
-      <Panel className="p-5 sm:p-6" aria-labelledby="f-topics">
+      <Panel depth={1} className="p-5 sm:p-6" aria-labelledby="f-topics">
         <h2 id="f-topics" className="mb-3 text-[15px] font-semibold">
           Topics & events
         </h2>

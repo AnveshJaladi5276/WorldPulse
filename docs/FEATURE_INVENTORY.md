@@ -25,7 +25,7 @@ _Audit date 2026-12-16; code at `f0ec24f`._
 | Notifications | `NotificationsPanel.tsx`: shows "No alerts yet" and the alert preferences. **No alerts are generated or delivered**, because no live data and no notification system exist | Partial (preferences only) |
 | Saved stories | A bookmark button with a count; opens My Pulse → Saved | Implemented |
 | Profile | Shows the signed-in email and the storage mode; Sign out calls the logout API | Implemented; sign-out tested in the E2E run |
-| Mobile menu | Below the `lg` breakpoint: a solid panel with a grid of views; search becomes an icon | Implemented; checked at 375 px |
+| Mobile menu | Below the `lg` breakpoint: a floating glass panel with a grid of views; search becomes an icon | Implemented; checked at 375 px |
 
 ## Home (`views/HomeView.tsx`)
 | Section | Implementation | Status |

@@ -30,7 +30,7 @@ function Dashboard() {
   const home = route.view === "home";
   const scrolled = useScrolledPastHero();
   return (
-    <div className="relative min-h-[100svh] bg-black font-body text-wp-fg">
+    <div className="wp-dash relative min-h-[100svh] bg-black font-body text-wp-fg">
       <EarthBackground controls={home && !scrolled} />
       <div data-arrival-hide>
         <Scrim home={home} />
@@ -45,7 +45,7 @@ function Dashboard() {
         )}
         <Header />
         {data.source === "bundled" && (
-          <p role="status" className="pointer-events-auto border-b border-white/[0.07] bg-[#151514]/95 px-4 py-2 text-center text-[12.5px] text-wp-fg/80">
+          <p role="status" className="wp-glass-bar pointer-events-auto mx-2 mt-2 rounded-2xl px-4 py-2 text-center text-[12.5px] text-wp-fg/80 sm:mx-4">
             The news service can&apos;t be reached, so the built-in curated archive is shown.{" "}
             <button type="button" onClick={reloadNews} className="underline underline-offset-2">
               Try again
@@ -60,7 +60,7 @@ function Dashboard() {
           {route.view === "intelligence" && <IntelligenceView />}
           {route.view === "my-pulse" && <MyPulseView />}
         </main>
-        <footer className="pointer-events-auto border-t border-white/[0.07] bg-black/80 px-5 py-6 text-center text-[12px] text-wp-muted">
+        <footer className="wp-glass-bar pointer-events-auto border-x-0 border-b-0 px-5 py-6 text-center text-[12px] text-wp-muted">
           WORLD PULSE · The World, In Every Pulse. · Curated stories are real past events shown as demonstration data; reports from publishers link to the original. Earth
           imagery: Solar System Scope (CC BY 4.0).
         </footer>
@@ -91,14 +91,14 @@ function Scrim({ home }: { home: boolean }) {
     const el = ref.current;
     if (!el) return;
     if (!home) {
-      el.style.setProperty("opacity", "0.72");
+      el.style.setProperty("opacity", "0.5");
       return;
     }
     let raf = 0;
     const update = () => {
       raf = 0;
       const t = Math.min(1, window.scrollY / (window.innerHeight * 0.8));
-      el.style.setProperty("opacity", String(t * 0.72));
+      el.style.setProperty("opacity", String(t * 0.45));
     };
     const onScroll = () => {
       if (!raf) raf = requestAnimationFrame(update);
