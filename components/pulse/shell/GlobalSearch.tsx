@@ -1,5 +1,6 @@
 "use client";
 
+import { globeSearch } from "@/lib/pulse/globe/searchLink";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { pulseActions, usePulseState } from "@/lib/pulse/store";
 import type { SearchSuggestion } from "@/lib/pulse/types";
@@ -41,8 +42,14 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
     if (!q) return;
     pulseActions.rememberSearch(q);
     setOpen(false);
-    setText("");
-    navigate("explore", { q });
+    // With the 3D globe on screen, the search plays out on Earth (spin, then the story pops out of
+    // its country); otherwise, or with no place to pin, the results list opens as before.
+    if (globeSearch.run(q)) {
+      if (size !== "hero") setText("");
+    } else {
+      setText("");
+      navigate("explore", { q });
+    }
     onDone?.();
   };
   const onKey = (e: KeyboardEvent) => {

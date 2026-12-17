@@ -1,0 +1,348 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useReducedMotion } from "@/hooks/useReducedMotion";
+import { countryName } from "@/lib/pulse/data/geography";
+import { countryPoint } from "@/lib/pulse/globe/countryPoints";
+import { globeSearch, type GlobePlace, type SeekPhase } from "@/lib/pulse/globe/searchLink";
+import { globeHits, type GlobeHit } from "@/lib/pulse/globe/searchResults";
+import { usePulse } from "../PulseProvider";
+import { Icon } from "../ui/Icon";
+import { SaveButton, StoryImage, StoryMeta, TextButton } from "../ui/primitives";
+
+interface Spot {
+  q: string;
+  /** The hit on the card, and the other countries' hits (small pins). */
+  current: GlobeHit | null;
+  hits: GlobeHit[];
+  /** Stories matching the search in all (including those with no place on the map). */
+  total: number;
+  status: "spinning" | "shown" | "none";
+}
+
+const place = (h: GlobeHit): GlobePlace => {
+  const [lat, lon] = countryPoint(h.code)!;
+  return { key: h.code, lat, lon };
+};
+const CARD_W = 300;
+const GAP = 34;
+
+/**
+ * Search on the globe: Earth spins up while it "looks", slows down and stops with the best match's
+ * country facing you, and the story pops out of a pin there. Other matching countries get small
+ * pins you can pick. Registered as the dashboard's search runner (see `globeSearch`).
+ */
+export function SearchSpotlight() {
+  const { service, navigate, openStory, route } = usePulse();
+  const reduced = useReducedMotion();
+  const [spot, setSpot] = useState<Spot | null>(null);
+  const [mobile, setMobile] = useState(false);
+  const spotRef = useRef(spot);
+  const pinRef = useRef<HTMLDivElement>(null);
+  const cardRef = useRef<HTMLDivElement>(null);
+  const lineRef = useRef<SVGLineElement>(null);
+  const otherRefs = useRef(new Map<string, HTMLButtonElement>());
+  const titleRef = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => {
+    spotRef.current = spot;
+  });
+
+  const close = useCallback(() => {
+    if (!spotRef.current) return;
+    globeSearch.release();
+    setSpot(null);
+  }, []);
+
+  // The search runner: pick what to pin, then ask the globe to spin and land on it.
+  const run = useCallback(
+    (q: string) => {
+      const results = service.query({ text: q, sort: "significance" });
+      const { top, others } = globeHits(results);
+      if (results.length && !top) {
+        // Matches, but none with a place on the map: show them as a list, as before.
+        globeSearch.release();
+        setSpot(null);
+        navigate("explore", { q });
+        return;
+      }
+      const start = () => {
+        if (top) globeSearch.seek(place(top), others.map(place), reduced);
+        else globeSearch.seek(null, [], reduced);
+        setSpot({ q, current: top, hits: top ? [top, ...others] : [], total: results.length, status: "spinning" });
+      };
+      if (route.view !== "home") navigate("home");
+      // From further down the page, go back up to the globe first.
+      if (window.scrollY > 4) {
+        window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+        const t0 = performance.now();
+        const wait = () => (window.scrollY <= 4 || performance.now() - t0 > 1200 ? start() : requestAnimationFrame(wait));
+        requestAnimationFrame(wait);
+      } else start();
+    },
+    [service, navigate, route.view, reduced],
+  );
+
+  useEffect(() => {
+    globeSearch.setRunner(run);
+    return () => globeSearch.setRunner(null);
+  }, [run]);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const on = () => setMobile(mq.matches);
+    on();
+    mq.addEventListener("change", on);
+    return () => mq.removeEventListener("change", on);
+  }, []);
+
+  // Follow the globe every frame: phase changes, and where the pins are on screen.
+  useEffect(() => {
+    let phase: SeekPhase = globeSearch.current().phase;
+    return globeSearch.subscribe((f) => {
+      const s = spotRef.current;
+      if (f.phase !== phase) {
+        const was = phase;
+        phase = f.phase;
+        if (s?.status === "spinning" && f.phase === "landed") setSpot({ ...s, status: "shown" });
+        if (s?.status === "spinning" && f.phase === "idle" && was === "land") setSpot({ ...s, status: "none" });
+      }
+      if (!s?.current) return;
+      const byKey = new Map(f.pins.map((p) => [p.key, p]));
+      const main = byKey.get(s.current.code);
+      const pin = pinRef.current;
+      if (pin && main) {
+        pin.style.translate = `${main.x}px ${main.y}px`;
+        pin.style.opacity = String(Math.max(0, Math.min(1, (main.facing - 0.05) * 6)));
+      }
+      for (const [code, el] of otherRefs.current) {
+        const p = byKey.get(code);
+        if (!p) continue;
+        el.style.translate = `${p.x}px ${p.y}px`;
+        const vis = p.facing > 0.12;
+        el.style.opacity = vis ? String(Math.min(1, (p.facing - 0.12) * 5)) : "0";
+        el.style.pointerEvents = vis ? "auto" : "none";
+      }
+      const card = cardRef.current;
+      if (card && main && !mobile) {
+        // Card beside the pin: to the right and above when there is room, otherwise flipped/clamped.
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const h = card.offsetHeight;
+        const right = main.x + GAP + CARD_W < vw - 12;
+        const x = right ? main.x + GAP : Math.max(12, main.x - GAP - CARD_W);
+        // Keep clear of the header and the hero's search box.
+        const box = document.querySelector("[data-hero-search]")?.getBoundingClientRect();
+        const minTop = Math.max(84, box && box.bottom > 0 ? box.bottom + 16 : 84);
+        const y = Math.min(vh - h - 12, Math.max(minTop, main.y - h * 0.5));
+        card.style.left = `${x}px`;
+        card.style.top = `${y}px`;
+        card.style.transformOrigin = right ? "0% 60%" : "100% 60%";
+        card.style.opacity = main.facing > 0.05 ? "1" : "0";
+        const line = lineRef.current;
+        if (line) {
+          line.setAttribute("x1", String(main.x));
+          line.setAttribute("y1", String(main.y));
+          line.setAttribute("x2", String(right ? x : x + CARD_W));
+          line.setAttribute("y2", String(Math.min(y + h - 24, Math.max(y + 24, main.y))));
+          line.style.opacity = main.facing > 0.05 ? "1" : "0";
+        }
+      }
+    });
+  }, [mobile]);
+
+  // Close on Esc, on a click (not a drag) on empty globe, when scrolling into the sections, or leaving Home.
+  useEffect(() => {
+    if (!spot) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") close();
+    };
+    let down: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      down = (e.target as Element).closest?.("[data-globe]") ? { x: e.clientX, y: e.clientY } : null;
+    };
+    const onUp = (e: PointerEvent) => {
+      if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6) close();
+      down = null;
+    };
+    const onScroll = () => {
+      if (window.scrollY > window.innerHeight * 0.5) close();
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("pointerdown", onDown);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [spot, close]);
+
+  useEffect(() => {
+    if (route.view !== "home") close();
+  }, [route.view, close]);
+
+  // On phones the card is a bottom sheet; the globe's zoom buttons step aside while it is open.
+  const sheet = mobile && spot?.status === "shown";
+  useEffect(() => {
+    if (!sheet) return;
+    document.documentElement.dataset.searchSheet = "";
+    return () => {
+      delete document.documentElement.dataset.searchSheet;
+    };
+  }, [sheet]);
+
+  // "No stories" notice goes away by itself.
+  useEffect(() => {
+    if (spot?.status !== "none") return;
+    const id = window.setTimeout(close, 6000);
+    return () => window.clearTimeout(id);
+  }, [spot?.status, close]);
+
+  // When the card appears, move focus to it (unless the reader has gone elsewhere meanwhile).
+  useEffect(() => {
+    if (spot?.status !== "shown") return;
+    const a = document.activeElement;
+    if (!a || a === document.body || a.matches("input[type=search]")) titleRef.current?.focus({ preventScroll: true });
+  }, [spot?.status, spot?.current?.story.id]);
+
+  /** Another country's pin: turn Earth to it and show its story. */
+  const pick = (h: GlobeHit) => {
+    const s = spotRef.current;
+    if (!s) return;
+    globeSearch.seek(place(h), s.hits.filter((o) => o.code !== h.code).map(place), true);
+    setSpot({ ...s, current: h, status: "spinning" });
+  };
+
+  const live =
+    spot?.status === "spinning"
+      ? `Searching the world for ${spot.q}`
+      : spot?.status === "shown" && spot.current
+        ? `${spot.current.story.headline}, in ${countryName(spot.current.code)}. ${spot.total} ${spot.total === 1 ? "story matches" : "stories match"}.`
+        : spot?.status === "none"
+          ? `No stories found for ${spot.q}`
+          : "";
+
+  const story = spot?.current?.story;
+  const shown = spot?.status === "shown" && story;
+
+  return (
+    <div className="pointer-events-none fixed inset-0 z-20" aria-hidden={!spot}>
+      <p role="status" aria-live="polite" className="sr-only">
+        {live}
+      </p>
+      {spot?.status === "spinning" && !reduced && (
+        <p className="wp-fade-in absolute inset-x-0 bottom-[18%] text-center font-label text-[11px] tracking-[0.34em] text-wp-fg/70 uppercase">Searching the world…</p>
+      )}
+      {spot?.status === "none" && (
+        <div className="wp-glass-menu wp-fade-in pointer-events-auto absolute bottom-[16%] left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full py-2 pr-2 pl-5 text-[13.5px]">
+          <span>
+            No stories found for <q>{spot.q}</q>
+          </span>
+          <button type="button" onClick={close} aria-label="Dismiss" className="grid size-7 place-items-center rounded-full text-wp-fg/70 hover:bg-white/10 hover:text-wp-fg">
+            <Icon name="close" className="size-3.5" />
+          </button>
+        </div>
+      )}
+
+      {spot?.current && (
+        <>
+          {spot.status === "shown" && !mobile && (
+            <svg className="absolute inset-0 size-full overflow-visible" aria-hidden>
+              <line ref={lineRef} stroke="rgb(245 242 233 / 0.55)" strokeWidth="1.25" style={{ opacity: 0 }} />
+            </svg>
+          )}
+          {/* Small pins: the other countries among the matches. */}
+          {spot.status === "shown" &&
+            spot.hits
+              .filter((h) => h.code !== spot.current!.code)
+              .map((h) => (
+                <button
+                  key={h.code}
+                  ref={(el) => {
+                    if (el) otherRefs.current.set(h.code, el);
+                    else otherRefs.current.delete(h.code);
+                  }}
+                  type="button"
+                  onClick={() => pick(h)}
+                  title={`${countryName(h.code)}: ${h.story.headline}`}
+                  aria-label={`Show the story from ${countryName(h.code)}: ${h.story.headline}`}
+                  className="wp-fade-in group absolute top-0 left-0 -mt-3 -ml-3 grid size-6 place-items-center rounded-full"
+                  style={{ opacity: 0 }}
+                >
+                  <span className="size-2.5 rounded-full border border-black/40 bg-wp-fg/80 shadow-[0_0_0_4px_rgb(245_242_233/0.14)] transition-transform group-hover:scale-125" />
+                </button>
+              ))}
+          <div ref={pinRef} className="absolute top-0 left-0" style={{ opacity: 0 }} aria-hidden>
+            {spot.status === "shown" && (
+              <>
+                <span className="wp-ping absolute -top-7 -left-7 size-14 rounded-full border border-wp-fg/50" />
+                <span className="wp-ping absolute -top-7 -left-7 size-14 rounded-full border border-wp-fg/40 [animation-delay:1.1s]" />
+                <span className="absolute -top-4 -left-4 size-8 rounded-full border border-wp-fg/55" />
+                <span className="absolute -top-[5px] -left-[5px] size-2.5 rounded-full bg-wp-fg shadow-[0_0_14px_rgb(245_242_233/0.8)]" />
+              </>
+            )}
+          </div>
+
+          {shown && (
+            <div
+              ref={cardRef}
+              role="region"
+              aria-label={`Search result for ${spot.q}`}
+              key={story.id}
+              className={`wp-glass-menu wp-pop pointer-events-auto absolute overflow-hidden ${
+                mobile ? "inset-x-2 bottom-2 rounded-[22px]" : "rounded-[20px]"
+              }`}
+              style={mobile ? undefined : { width: CARD_W, opacity: 0 }}
+            >
+              <div className={mobile ? "flex gap-3 p-3" : ""}>
+                <button type="button" onClick={() => openStory(story.id)} tabIndex={-1} aria-hidden className={mobile ? "shrink-0" : "block w-full"}>
+                  <StoryImage story={story} sizes={mobile ? "112px" : "300px"} className={mobile ? "aspect-square w-24 rounded-xl" : "aspect-[2/1] rounded-t-[19px]"} />
+                </button>
+                <div className={mobile ? "min-w-0 flex-1" : "p-4 pb-3"}>
+                  <p className="mb-1.5 font-label text-[9.5px] tracking-[0.2em] text-wp-muted uppercase">
+                    {spot.total} {spot.total === 1 ? "story matches" : "stories match"} “{spot.q}”
+                  </p>
+                  <StoryMeta story={story} compact />
+                  <h2 className="mt-1.5">
+                    <button
+                      ref={titleRef}
+                      type="button"
+                      onClick={() => openStory(story.id)}
+                      className="text-left text-[15.5px] leading-snug font-semibold hover:underline hover:decoration-white/30 hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wp-fg/50"
+                    >
+                      {story.headline}
+                    </button>
+                  </h2>
+                  {!mobile && <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-wp-fg/65">{story.summary}</p>}
+                </div>
+              </div>
+              <div className={`flex items-center justify-between gap-2 border-t border-wp-line ${mobile ? "px-3 py-2" : "px-4 py-2.5"}`}>
+                <TextButton onClick={() => openStory(story.id)}>Read more</TextButton>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const q = spot.q;
+                      close();
+                      navigate("explore", { q });
+                    }}
+                    className="rounded-full px-2.5 py-1 text-[12px] text-wp-fg/70 hover:bg-white/[0.07] hover:text-wp-fg"
+                  >
+                    All results
+                  </button>
+                  <SaveButton id={story.id} />
+                  <button type="button" onClick={close} aria-label="Close search result" className="grid size-8 place-items-center rounded-full text-wp-fg/70 hover:bg-white/[0.07] hover:text-wp-fg">
+                    <Icon name="close" className="size-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

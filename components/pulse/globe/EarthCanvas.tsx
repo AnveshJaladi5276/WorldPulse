@@ -5,7 +5,9 @@ import * as THREE from "three";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { OrbitControls, useTexture } from "@react-three/drei";
 import { atmosphereFragment, cloudFragment, earthFragment, earthVertex } from "@/lib/pulse/globe/earthShaders";
-import { beginInteraction, createSpin, endInteraction, fitDistance, stepSpin } from "@/lib/pulse/globe/spin";
+import { beginInteraction, createSpin, endInteraction, fitDistance, landingProgress, releaseSeek, seekPhase, startSeek, stepSpin } from "@/lib/pulse/globe/spin";
+import { facingAngle, surfaceVector } from "@/lib/pulse/globe/countryPoints";
+import { globeSearch, type GlobePlace, type PinOnScreen } from "@/lib/pulse/globe/searchLink";
 import { globeLink } from "@/lib/pulse/globe/arrivalLink";
 import { ATMOSPHERE_RADIUS, FOV, START_LONGITUDE, SUN_DIR, TILT as TILT_RAD } from "@/lib/pulse/globe/view";
 import type { DeviceTier } from "@/hooks/useDeviceTier";
@@ -64,6 +66,10 @@ function Earth({ tier, reducedMotion, handleRef, centerY, debug }: EarthCanvasPr
   const cloudMesh = useRef<THREE.Mesh>(null);
   const spin = useRef(createSpin(START_LONGITUDE));
   const zoomTarget = useRef<number | null>(null);
+  // Search on the globe: the places pinned, and the camera move that goes with a landing.
+  const places = useRef<GlobePlace[]>([]);
+  const camMove = useRef<{ from: THREE.Vector3; to: THREE.Vector3 } | null>(null);
+  const tmp = useMemo(() => ({ v: new THREE.Vector3(), q: new THREE.Vector3(), m: new THREE.Matrix4() }), []);
 
   useMemo(() => {
     const aniso = Math.min(8, gl.capabilities.getMaxAnisotropy());
@@ -169,14 +175,53 @@ function Earth({ tier, reducedMotion, handleRef, centerY, debug }: EarthCanvasPr
   // Tell the sign-in arrival journey the globe is on screen (it waits for this before handing over).
   useEffect(() => {
     globeLink.setReady(true);
+    globeSearch.setAttached(true);
     return () => {
       globeLink.setReady(false);
       globeLink.setAngle(null);
+      globeSearch.setAttached(false);
+      globeSearch.publish({ phase: "idle", pins: [] });
     };
   }, []);
 
+  /** Starts a search spin: lands with `target` turned towards the camera, the camera easing to face it. */
+  const beginSearch = (target: GlobePlace | null, others: GlobePlace[], direct: boolean) => {
+    const s = spin.current;
+    places.current = target ? [target, ...others] : [];
+    camMove.current = null;
+    if (!target) {
+      startSeek(s, null, direct);
+      return;
+    }
+    const p = surfaceVector(target.lat, target.lon);
+    // Camera direction in the globe's axis frame (undo the tilt), then the spin that faces it.
+    const camDir = tmp.v.copy(camera.position).normalize();
+    const q = tmp.q.copy(camDir).applyAxisAngle(new THREE.Vector3(0, 0, 1), -TILT);
+    const a = facingAngle(p, [q.x, q.y, q.z]);
+    startSeek(s, a, direct);
+    // Where the place will be once landed (world space), clamped to the orbit's allowed elevation.
+    const end = new THREE.Vector3(...p).applyAxisAngle(new THREE.Vector3(0, 1, 0), a).applyAxisAngle(new THREE.Vector3(0, 0, 1), TILT);
+    const maxEl = Math.PI * 0.32;
+    const el = THREE.MathUtils.clamp(Math.asin(THREE.MathUtils.clamp(end.y, -1, 1)), -maxEl, maxEl);
+    const flat = Math.hypot(end.x, end.z) || 1;
+    end.set((end.x / flat) * Math.cos(el), Math.sin(el), (end.z / flat) * Math.cos(el));
+    camMove.current = { from: camDir.clone(), to: end };
+    zoomTarget.current = Math.min(camera.position.length(), fit * 0.84);
+  };
+
   useFrame((state, dt) => {
     const s = spin.current;
+    if (globeLink.factor() === null) {
+      const req = globeSearch.takeRequest();
+      if (req) beginSearch(req.target, req.others, req.direct || reducedMotion);
+      if (globeSearch.takeRelease()) {
+        releaseSeek(s);
+        places.current = [];
+        camMove.current = null;
+        zoomTarget.current = fit;
+      }
+    }
+    const landing = seekPhase(s) === "land";
     stepSpin(s, dt, state.clock.elapsedTime, reducedMotion);
     if (spinGroup.current) spinGroup.current.rotation.y = s.angle;
     if (debug) document.documentElement.dataset.globeSpin = `${s.speed.toFixed(5)} ${s.interacting ? "drag" : "free"}`;
@@ -192,13 +237,40 @@ function Earth({ tier, reducedMotion, handleRef, centerY, debug }: EarthCanvasPr
       return;
     }
 
+    // Search landing: swing the camera round with the spin so the place ends up straight ahead.
+    const cm = camMove.current;
+    if (cm && (landing || seekPhase(s) === "landed")) {
+      const u = landingProgress(s);
+      const d = camera.position.length();
+      tmp.v.copy(cm.from).lerp(cm.to, u).normalize().multiplyScalar(d);
+      camera.position.copy(tmp.v);
+      camera.lookAt(0, 0, 0);
+      if (u >= 1) camMove.current = null;
+    }
+    const seeking = seekPhase(s) === "spinup" || seekPhase(s) === "land";
+    if (controls.current && seeking) controls.current.enabled = false;
+
     if (zoomTarget.current !== null) {
       const d = camera.position.length();
       const next = THREE.MathUtils.damp(d, zoomTarget.current, 6, dt);
       camera.position.setLength(next);
       if (Math.abs(next - zoomTarget.current) < 0.002) zoomTarget.current = null;
     }
-    controls.current?.update();
+    if (!seeking) controls.current?.update();
+
+    // Where the pinned places are on screen (for the DOM pins and the result card).
+    const pins: PinOnScreen[] = [];
+    if (places.current.length && spinGroup.current) {
+      spinGroup.current.updateWorldMatrix(true, false);
+      const camDir = tmp.q.copy(camera.position).normalize();
+      for (const pl of places.current) {
+        const w = tmp.v.set(...surfaceVector(pl.lat, pl.lon)).applyMatrix4(spinGroup.current.matrixWorld);
+        const facing = w.dot(camDir);
+        w.project(camera);
+        pins.push({ key: pl.key, x: ((w.x + 1) / 2) * size.width, y: ((1 - w.y) / 2) * size.height, facing });
+      }
+    }
+    globeSearch.publish({ phase: seekPhase(s), pins });
   });
 
   return (

@@ -259,3 +259,68 @@ html[data-arrival] [data-arrival-hide] {
     transform: none;
   }
 }
+
+/* On phones the search result is a bottom sheet: the globe's zoom buttons step aside meanwhile. */
+[data-globe-zoom] {
+  transition: opacity 0.3s ease;
+}
+html[data-search-sheet] [data-globe-zoom] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Search on the globe: the pin's pulse and the result card popping out of it. */
+@keyframes wp-ping {
+  0% {
+    transform: scale(0.35);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.6);
+    opacity: 0;
+  }
+}
+.wp-ping {
+  animation: wp-ping 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+@keyframes wp-pop {
+  0% {
+    transform: scale(0.4);
+    filter: blur(6px);
+  }
+  60% {
+    transform: scale(1.03);
+    filter: blur(0);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.wp-pop {
+  animation: wp-pop 520ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+}
+@media (max-width: 639px) {
+  .wp-pop {
+    transform-origin: 50% 100%;
+    animation-name: wp-pop-sheet;
+  }
+}
+@keyframes wp-pop-sheet {
+  from {
+    transform: translateY(40px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wp-ping {
+    animation: none;
+    opacity: 0.4;
+  }
+  .wp-pop {
+    animation: wp-fade-in 260ms ease-out both;
+  }
+}

@@ -22,6 +22,7 @@ _Audit date 2026-12-16; code at `f0ec24f`._
 | Navigation | Home, Explore, Categories, Archive, Intelligence and My Pulse as hash routes | Implemented |
 | Back/forward | **No dedicated buttons.** Browser back and forward work because every view and filter is in the URL hash | Implemented (browser only) |
 | Global search | `GlobalSearch.tsx`: suggestions for stories, countries, categories, topics and events; recent searches stored on the device (`wp-recent-searches`) and clearable | Implemented; suggestion logic unit-tested |
+| Search on the globe | `SearchSpotlight.tsx`: pressing Search spins Earth up, stops on the best match's country, and the story pops out of a pin (bottom sheet on phones); other matching countries get small pins; reduced-motion and no-WebGL fallbacks | Implemented; checked at 1440 px and 375 px |
 | Notifications | `NotificationsPanel.tsx`: shows "No alerts yet" and the alert preferences. **No alerts are generated or delivered**, because no live data and no notification system exist | Partial (preferences only) |
 | Saved stories | A bookmark button with a count; opens My Pulse → Saved | Implemented |
 | Profile | Shows the signed-in email and the storage mode; Sign out calls the logout API | Implemented; sign-out tested in the E2E run |

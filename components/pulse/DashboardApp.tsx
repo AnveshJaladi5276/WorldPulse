@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { EarthBackground, useWebGLSupport } from "./globe/EarthBackground";
+import { SearchSpotlight } from "./globe/SearchSpotlight";
 import { PulseProvider, usePulse } from "./PulseProvider";
 import { Header } from "./shell/Header";
 import { StoryReader } from "./shell/StoryReader";
@@ -60,6 +61,7 @@ function Dashboard() {
           {route.view === "intelligence" && <IntelligenceView />}
           {route.view === "my-pulse" && <MyPulseView />}
         </main>
+        {webgl && <SearchSpotlight />}
         <footer className="wp-glass-bar pointer-events-auto border-x-0 border-b-0 px-5 py-6 text-center text-[12px] text-wp-muted">
           WORLD PULSE · The World, In Every Pulse. · Curated stories are real past events shown as demonstration data; reports from publishers link to the original. Earth
           imagery: Solar System Scope (CC BY 4.0).

@@ -26,7 +26,8 @@ Routes live in the URL hash so links, back and forward work without new server r
 |---|---|
 | `components/pulse/PulseProvider.tsx` | Hash router, the news service, and the open story |
 | `components/pulse/shell/Header.tsx` | Sticky header: logo, nav, notifications, saved, profile, mobile menu |
-| `components/pulse/shell/GlobalSearch.tsx` | Search with suggestions (stories, countries, categories, topics, events) and recent searches |
+| `components/pulse/shell/GlobalSearch.tsx` | Search with suggestions (stories, countries, categories, topics, events) and recent searches. Pressing Search plays the search out on the globe (below) |
+| `components/pulse/globe/SearchSpotlight.tsx` | Search on the globe: Earth spins up, stops on the best match's country, and the story pops out of a pin there (a bottom sheet on phones). Other matching countries get small pins |
 | `components/pulse/shell/StoryReader.tsx` | Story drawer: summary, original-source links, photo credit, related stories, reading timer |
 | `components/pulse/shell/NotificationsPanel.tsx` | Notification centre (empty until live sources) and preferences |
 | `components/pulse/views/*` | Home sections, Explore, Categories, Archive, Intelligence, My Pulse |
@@ -47,3 +48,26 @@ Routes live in the URL hash so links, back and forward work without new server r
 - The dashboard loads news from the API (`/api/news/*`, proxied to FastAPI). It first renders the bundled curated records (identical to the seeded ones), then switches to the API's data. If the API can't be reached, a notice says the built-in archive is shown, with a retry.
 - Labels follow the data: "Demo data · not live" while only curated records exist; "Curated archive + live sources" once ingested reports exist. Ingested stories show the publisher and publish time; Breaking news lists reports from the last 24 h, labelled as reported by publishers, and otherwise stays empty.
 - Signed in, My Pulse lives in the account (`/api/me/*`): nothing personal is written to the browser, and the streak only counts readings the server accepts. Recent searches stay on the device.
+
+## Search on the globe
+Pressing **Search** (in the hero, or in the mobile menu) plays the search out on Earth instead of opening the results list:
+
+1. **Spin up.** Earth spins fast for about 1.1 s while "Searching the world…" shows.
+2. **Land.** It slows over about 2.1 s and stops with the best match's country facing you. Matches are ranked by significance, and the best match is the first one that has a country on the map. The camera swings and zooms in a little, so the country is straight ahead.
+3. **Pop out.** The story pops out of a pulsing pin there, as a glass card with photo, meta, headline, summary, Read more, All results, Save and Close. On phones it is a bottom sheet.
+4. **Other countries.** Up to six other countries among the matches get small pins. Picking one turns Earth to it and shows its story.
+
+Rules:
+- **Closing.** The card closes on Esc, the close button, a click (not a drag) on empty globe, scrolling into the sections, or leaving Home. Earth then eases back into its slow rotation.
+- **From further down the page** (or another view), it goes back up to the globe first.
+- **No match.** Earth spins, slows and carries on, with a "No stories found" notice. Nothing is pinned.
+- **Matches but none with a country** (for example a space story): the Explore results list opens, as before.
+- **Reduced motion.** No fast spin; Earth turns the short way to the country (1.3 s), and the card fades in.
+- **Without WebGL** the search opens Explore as before.
+
+Code:
+- `lib/pulse/globe/spin.ts`: `startSeek` / `releaseSeek`. The landing is a cubic Hermite curve from the spin speed to rest, so it never reverses or overshoots.
+- `countryPoints.ts`: a point per country and the spin angle that faces it.
+- `searchResults.ts`: which stories to pin.
+- `searchLink.ts`: the link between the search, the globe and the overlay. The globe publishes the pins' screen positions every frame, so the card follows Earth while it is dragged.
+- Tests: `seek.test.ts` and `searchResults.test.ts`.

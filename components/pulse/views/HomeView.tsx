@@ -65,7 +65,7 @@ function Hero({ webgl }: { webgl: boolean }) {
       <p className="relative font-label text-[11px] tracking-[0.42em] text-wp-muted uppercase">The world. Connected.</p>
       <h1 className="relative mt-4 font-display text-[clamp(2.4rem,7vw,5.6rem)] leading-[0.92] font-black tracking-[-0.01em] uppercase">The world, right now.</h1>
       <p className="relative mt-4 text-[clamp(0.95rem,1.4vw,1.15rem)] text-wp-fg/75">The World, In Every Pulse.</p>
-      <div className="pointer-events-auto relative z-20 mt-8 w-full max-w-2xl">
+      <div data-hero-search className="pointer-events-auto relative z-20 mt-8 w-full max-w-2xl">
         <GlobalSearch />
       </div>
       <div className="relative mt-auto mb-6 flex flex-col items-center gap-3">
