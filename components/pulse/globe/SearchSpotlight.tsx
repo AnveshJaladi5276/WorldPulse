@@ -2,16 +2,20 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { countryName } from "@/lib/pulse/data/geography";
+import { categoryName } from "@/lib/pulse/data/categories";
+import { COUNTRIES, countryName } from "@/lib/pulse/data/geography";
 import { countryPoint } from "@/lib/pulse/globe/countryPoints";
 import { globeSearch, type GlobePlace, type SeekPhase } from "@/lib/pulse/globe/searchLink";
-import { globeHits, type GlobeHit } from "@/lib/pulse/globe/searchResults";
+import { resolveSearch, type GlobeHit, type GlobeSearchRequest } from "@/lib/pulse/globe/searchResults";
 import { usePulse } from "../PulseProvider";
 import { Icon } from "../ui/Icon";
 import { SaveButton, StoryImage, StoryMeta, TextButton } from "../ui/primitives";
 
 interface Spot {
+  /** What was searched, as shown on the card. */
   q: string;
+  /** Where "All results" goes. */
+  explore: Record<string, string>;
   /** The hit on the card, and the other countries' hits (small pins). */
   current: GlobeHit | null;
   hits: GlobeHit[];
@@ -56,20 +60,20 @@ export function SearchSpotlight() {
 
   // The search runner: pick what to pin, then ask the globe to spin and land on it.
   const run = useCallback(
-    (q: string) => {
-      const results = service.query({ text: q, sort: "significance" });
-      const { top, others } = globeHits(results);
-      if (results.length && !top) {
+    (req: GlobeSearchRequest) => {
+      const r = resolveSearch(service, req, COUNTRIES, (c) => categoryName(c));
+      const { top, others, total } = r;
+      if (total && !top) {
         // Matches, but none with a place on the map: show them as a list, as before.
         globeSearch.release();
         setSpot(null);
-        navigate("explore", { q });
+        navigate("explore", r.explore);
         return;
       }
       const start = () => {
         if (top) globeSearch.seek(place(top), others.map(place), reduced);
         else globeSearch.seek(null, [], reduced);
-        setSpot({ q, current: top, hits: top ? [top, ...others] : [], total: results.length, status: "spinning" });
+        setSpot({ q: r.label, explore: r.explore, current: top, hits: top ? [top, ...others] : [], total, status: "spinning" });
       };
       if (route.view !== "home") navigate("home");
       // From further down the page, go back up to the globe first.
@@ -325,9 +329,9 @@ export function SearchSpotlight() {
                   <button
                     type="button"
                     onClick={() => {
-                      const q = spot.q;
+                      const to = spot.explore;
                       close();
-                      navigate("explore", { q });
+                      navigate("explore", to);
                     }}
                     className="rounded-full px-2.5 py-1 text-[12px] text-wp-fg/70 hover:bg-white/[0.07] hover:text-wp-fg"
                   >

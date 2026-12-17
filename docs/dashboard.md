@@ -50,10 +50,15 @@ Routes live in the URL hash so links, back and forward work without new server r
 - Signed in, My Pulse lives in the account (`/api/me/*`): nothing personal is written to the browser, and the streak only counts readings the server accepts. Recent searches stay on the device.
 
 ## Search on the globe
-Pressing **Search** (in the hero, or in the mobile menu) plays the search out on Earth instead of opening the results list:
+Pressing **Search** (in the hero, or in the mobile menu) plays the search out on Earth instead of opening the results list. So does picking a country, category, topic or story from the suggestions; picking an event still opens its Intelligence page.
+
+What lands where (`resolveSearch` in `searchResults.ts`):
+- **A country:** a search that names a country (for example "india"), or a picked country suggestion, lands on that country. Stories mainly about it come first.
+- **A story:** a picked story lands on that story's country.
+- **Anything else:** ranked by significance.
 
 1. **Spin up.** Earth spins fast for about 1.1 s while "Searching the world…" shows.
-2. **Land.** It slows over about 2.1 s and stops with the best match's country facing you. Matches are ranked by significance, and the best match is the first one that has a country on the map. The camera swings and zooms in a little, so the country is straight ahead.
+2. **Land.** It slows over about 2.1 s and stops with the best match's country facing you. The best match is the first one, by the rules above, that has a country on the map. The camera swings and zooms in a little, so the country is straight ahead.
 3. **Pop out.** The story pops out of a pulsing pin there, as a glass card with photo, meta, headline, summary, Read more, All results, Save and Close. On phones it is a bottom sheet.
 4. **Other countries.** Up to six other countries among the matches get small pins. Picking one turns Earth to it and shows its story.
 

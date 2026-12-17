@@ -1,3 +1,5 @@
+import type { GlobeSearchRequest } from "./searchResults";
+
 /**
  * Link between the dashboard search and the 3D globe. The search asks the globe to spin and land on
  * a place; each frame the globe reports where the pinned places are on screen, so the DOM pins and
@@ -30,7 +32,7 @@ let request: GlobeRequest | null = null;
 let releaseAsked = false;
 let attached = false;
 let nextId = 1;
-let runner: ((q: string) => void) | null = null;
+let runner: ((r: GlobeSearchRequest) => void) | null = null;
 let last: Frame = { phase: "idle", pins: [] };
 const listeners = new Set<(f: Frame) => void>();
 
@@ -38,13 +40,13 @@ export const globeSearch = {
   /** True while a 3D globe is on screen to search on. */
   available: () => attached && runner !== null,
   /** The dashboard registers what a search on the globe does (spin, pin, card). */
-  setRunner(fn: ((q: string) => void) | null) {
+  setRunner(fn: ((r: GlobeSearchRequest) => void) | null) {
     runner = fn;
   },
   /** Runs a search on the globe; false if there is no globe (the caller falls back to Explore). */
-  run(q: string) {
+  run(r: GlobeSearchRequest) {
     if (!attached || !runner) return false;
-    runner(q);
+    runner(r);
     return true;
   },
   setAttached(v: boolean) {

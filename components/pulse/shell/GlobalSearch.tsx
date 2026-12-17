@@ -30,10 +30,22 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
 
   const go = (s: SearchSuggestion) => {
     setOpen(false);
-    setText("");
-    if (s.kind !== "story") pulseActions.rememberSearch(s.kind === "topic" ? s.label : s.label);
-    if (s.target.view === "story") openStory(s.target.params!.id);
-    else navigate(s.target.view as View, s.target.params);
+    if (s.kind !== "story") pulseActions.rememberSearch(s.label);
+    // Picked suggestions play out on the globe too (countries, categories, topics and stories);
+    // events open their Intelligence page.
+    const p = s.target.params ?? {};
+    const onGlobe =
+      s.target.view === "story"
+        ? globeSearch.run({ storyId: p.id, q: text.trim() })
+        : s.target.view === "explore" && (p.country || p.category || p.q)
+          ? globeSearch.run({ country: p.country, category: p.category, q: p.q })
+          : false;
+    if (onGlobe) setText(size === "hero" ? s.label : "");
+    else {
+      setText("");
+      if (s.target.view === "story") openStory(p.id);
+      else navigate(s.target.view as View, s.target.params);
+    }
     onDone?.();
   };
   const submit = () => {
@@ -44,7 +56,7 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
     setOpen(false);
     // With the 3D globe on screen, the search plays out on Earth (spin, then the story pops out of
     // its country); otherwise, or with no place to pin, the results list opens as before.
-    if (globeSearch.run(q)) {
+    if (globeSearch.run({ q })) {
       if (size !== "hero") setText("");
     } else {
       setText("");
