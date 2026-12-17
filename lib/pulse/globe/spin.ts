@@ -11,16 +11,23 @@ export const SPIN = {
   ease: 0.9,
 } as const;
 
-/** Search on the globe: spin up fast, then ease to a stop with a chosen angle facing the viewer. */
+/**
+ * Search on the globe: spin up fast, then slow down and stop with a chosen angle facing the viewer.
+ * The whole spin takes 2–3 s: at least `minSpinUp` of fast spin, then the slow-down starts at the
+ * moment a `land`-second slow-down ends exactly on the target (that moment comes round once per
+ * turn, so within about a second), and the globe only ever slows down from there.
+ */
 export const SEEK = {
-  /** Fast spin while "searching" (rad/s): about a turn every 0.75 s. */
-  fast: 8.4,
-  /** Seconds of fast spin before landing starts. */
-  spinUp: 1.1,
+  /** Fast spin while "searching" (rad/s): about a turn every 0.42 s. */
+  fast: 15,
+  /** Shortest fast spin before the slow-down may start (s). */
+  minSpinUp: 0.7,
+  /** Safety net: start slowing by then whatever happens (s). */
+  maxSpinUp: 1.7,
   /** Time constant (s) of the spin-up: a quick kick, not a slow wind-up. */
-  rampTau: 0.18,
+  rampTau: 0.15,
   /** Seconds to slow down from the fast spin and stop on the target. */
-  land: 2.1,
+  land: 1.35,
   /** Seconds for a direct turn (reduced motion, or moving between results). */
   turn: 1.3,
 } as const;
@@ -69,21 +76,32 @@ export function startSeek(s: SpinState, target: number | null, direct = false) {
   else s.seek = { phase: "spinup", t: 0, target, a0: s.angle, dist: 0, m0: 0, dur: 0 };
 }
 
-function beginLanding(s: SpinState, target: number | null, direct: boolean) {
-  const dur = direct ? SEEK.turn : SEEK.land;
-  const v0 = direct ? 0 : Math.max(0, s.speed);
-  let dist: number;
-  if (target === null) dist = v0 * dur * 0.45;
-  else if (direct) {
-    dist = (((target - s.angle) % TAU) + TAU) % TAU; // shortest way round
-    if (dist > Math.PI) dist -= TAU;
-  } else {
-    // Land at least ~0.42·v·T further on (so the curve slows smoothly, never reversing), on the target.
-    const min = v0 * dur * 0.42;
-    dist = target - s.angle;
-    dist = dist - TAU * Math.floor((dist - min) / TAU);
+/**
+ * Slow-down shape: the landing covers `LAND_RATIO · v0 · duration`. Between 1/3 and 1/2 the Hermite
+ * curve's speed falls all the way from v0 to 0 without ever rising or reversing; 0.42 also eases
+ * gently into the stop.
+ */
+const LAND_RATIO = 0.42;
+
+/** How far a slow-down from the current speed travels, wrapped onto the target. */
+function landingDistance(s: SpinState, target: number) {
+  const want = LAND_RATIO * s.speed * SEEK.land;
+  const d = target - s.angle;
+  return d - TAU * Math.round((d - want) / TAU);
+}
+
+function beginLanding(s: SpinState, target: number | null, direct: boolean, dist?: number) {
+  if (direct) {
+    let d = target === null ? 0 : (((target - s.angle) % TAU) + TAU) % TAU; // shortest way round
+    if (d > Math.PI) d -= TAU;
+    s.seek = { phase: "land", t: 0, target, a0: s.angle, dist: d, m0: 0, dur: SEEK.turn };
+    return;
   }
-  s.seek = { phase: "land", t: 0, target, a0: s.angle, dist, m0: v0 * dur, dur };
+  const v0 = Math.max(1e-3, s.speed);
+  const d = dist ?? LAND_RATIO * v0 * SEEK.land;
+  // Duration that keeps the curve's shape for this distance (≈ SEEK.land).
+  const dur = Math.max(0.2, d / (LAND_RATIO * v0));
+  s.seek = { phase: "land", t: 0, target, a0: s.angle, dist: d, m0: v0 * dur, dur };
 }
 
 /** Releases Earth after a search: it eases back into its usual slow rotation. */
@@ -122,7 +140,15 @@ export function stepSpin(s: SpinState, dt: number, now: number, still = false) {
     if (k.phase === "spinup") {
       s.speed += (SEEK.fast - s.speed) * (1 - Math.exp(-dtc / SEEK.rampTau));
       s.angle += s.speed * dtc;
-      if (k.t >= SEEK.spinUp) beginLanding(s, k.target, false);
+      if (k.t >= SEEK.minSpinUp) {
+        if (k.target === null) beginLanding(s, null, false);
+        else {
+          // Start slowing when a standard slow-down would end on the target (or at the latest).
+          const d = landingDistance(s, k.target);
+          const want = LAND_RATIO * s.speed * SEEK.land;
+          if (Math.abs(d - want) <= s.speed * dtc || k.t >= SEEK.maxSpinUp) beginLanding(s, k.target, false, d > 0.2 ? d : d + TAU);
+        }
+      }
       return;
     }
     // Cubic Hermite from (a0, speed v0) to (a0 + dist, speed 0): smooth, no overshoot.

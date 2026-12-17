@@ -20,9 +20,9 @@ describe("search spin", () => {
     const s = createSpin(3.75);
     startSeek(s, 1.234);
     expect(seekPhase(s)).toBe("spinup");
-    run(s, SEEK.spinUp * 0.9);
+    run(s, SEEK.minSpinUp * 0.95);
     expect(s.speed).toBeGreaterThan(SEEK.fast * 0.9);
-    const speeds = run(s, SEEK.spinUp + SEEK.land);
+    const speeds = run(s, 3);
     expect(seekPhase(s)).toBe("landed");
     expect(wrap(s.angle)).toBeCloseTo(wrap(1.234), 6);
     // never turns backwards, and slows down without a jump at the end
@@ -32,10 +32,43 @@ describe("search spin", () => {
     expect(landingProgress(s)).toBe(1);
   });
 
+  it("the whole search spin takes 2–3 s, about three to four turns", () => {
+    for (const target of [0, 1, 2, 3, 4, 5, 6]) {
+      const s = createSpin(0.7);
+      startSeek(s, target);
+      let t = 0;
+      while (seekPhase(s) !== "landed" && t < 10) {
+        stepSpin(s, 1 / 60, 100 + t);
+        t += 1 / 60;
+      }
+      expect(t).toBeGreaterThanOrEqual(2);
+      expect(t).toBeLessThanOrEqual(3);
+      const turns = (s.angle - 0.7) / TAU;
+      expect(turns).toBeGreaterThan(2.5);
+      expect(turns).toBeLessThan(4.5);
+    }
+  });
+
+  it("once it starts slowing down it never speeds up again", () => {
+    for (const target of [0.3, 2.1, 4.4, 5.9]) {
+      const s = createSpin(1.1);
+      startSeek(s, target);
+      let last = Infinity;
+      for (let t = 0; t < 3.5; t += 1 / 60) {
+        stepSpin(s, 1 / 60, 100 + t);
+        if (seekPhase(s) === "land") {
+          expect(s.speed).toBeLessThanOrEqual(last + 1e-9);
+          last = s.speed;
+        }
+      }
+      expect(seekPhase(s)).toBe("landed");
+    }
+  });
+
   it("speed is continuous when landing starts", () => {
     const s = createSpin(0);
     startSeek(s, 2);
-    const speeds = run(s, SEEK.spinUp + 0.3);
+    const speeds = run(s, 2.2);
     // no jump bigger than the spin-up's own steepest frame (fast / rampTau per second)
     const maxStep = (SEEK.fast / SEEK.rampTau / 60) * 1.05;
     for (let i = 1; i < speeds.length; i++) expect(Math.abs(speeds[i] - speeds[i - 1])).toBeLessThan(maxStep);
@@ -53,7 +86,7 @@ describe("search spin", () => {
   it("with no result it slows down and then rotates as usual once released", () => {
     const s = createSpin(0);
     startSeek(s, null);
-    run(s, SEEK.spinUp + SEEK.land + 0.1);
+    run(s, 3);
     expect(seekPhase(s)).toBe("idle");
     run(s, 8);
     expect(s.speed).toBeGreaterThan(0.02);
