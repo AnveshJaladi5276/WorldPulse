@@ -1,0 +1,83 @@
+# WORLD PULSE on Render. Dashboard -> New -> Blueprint -> pick this repository.
+#
+# Everything here uses Render's Free plan (budget: 0). Limits to know about:
+# - The free database EXPIRES 30 DAYS after it is created and is deleted 14 days later. To keep
+#   the data, point DATABASE_URL at another PostgreSQL before then.
+# - Free web services sleep after 15 idle minutes; the next visit takes about a minute to wake them.
+#
+# No secrets belong in this file. Render asks for the `sync: false` values when the Blueprint is
+# created, and generates the `generateValue` ones itself.
+
+databases:
+  - name: world-pulse-db
+    plan: free
+    region: singapore
+    databaseName: world_pulse
+    user: world_pulse
+    ipAllowList: [] # reachable only from the services below, not from the internet
+
+services:
+  # FastAPI backend. Creates and updates its tables and loads the demo stories when it starts.
+  - type: web
+    name: world-pulse-api
+    runtime: python
+    plan: free
+    region: singapore
+    branch: main
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.3
+      - key: WP_ENV
+        value: production
+      - key: WP_COOKIE_SECURE
+        value: "true"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: world-pulse-db
+          property: connectionString
+      - key: WP_SECRET_KEY
+        generateValue: true
+      - key: WP_INGEST_TOKEN # the bearer token n8n will send; read it in the Render dashboard
+        generateValue: true
+      # Its own address, so no other site may call it from a browser. The World Pulse site does not
+      # need to: it forwards /api/* server to server.
+      - key: WP_FRONTEND_ORIGIN
+        fromService:
+          name: world-pulse-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL
+      # Sign-in codes are emailed and checked by Supabase Auth.
+      - key: WP_AUTH_PROVIDER
+        value: supabase
+      - key: SUPABASE_URL # https://<project>.supabase.co
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY # the publishable key, never the secret one
+        sync: false
+
+  # Next.js site. The browser only talks to this one; it forwards /api/* to the backend.
+  - type: web
+    name: world-pulse
+    runtime: node
+    plan: free
+    region: singapore
+    branch: main
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /
+    buildFilter:
+      ignoredPaths:
+        - backend/**
+        - docs/**
+    envVars:
+      - key: NODE_VERSION
+        value: 24.16.0
+      # Read while building: changing it needs a new deploy, not just a restart.
+      - key: WP_API_ORIGIN
+        fromService:
+          name: world-pulse-api
+          type: web
+          envVarKey: RENDER_EXTERNAL_URL

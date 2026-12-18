@@ -3,6 +3,8 @@ import { API_ORIGIN } from "./lib/auth/apiOrigin";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // A sleeping free-plan backend takes about a minute to wake; the default proxy limit is 30 s.
+  experimental: { proxyTimeout: 120_000 },
   async rewrites() {
     // The browser calls /api/auth/* on this site; Next.js forwards it to the FastAPI backend.
     // Same origin means the httpOnly session cookie is first-party and needs no CORS.

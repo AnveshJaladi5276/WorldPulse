@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, model_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -56,6 +56,15 @@ class Settings(BaseSettings):
 
     session_days: int = 7
     session_cookie_name: str = "wp_session"
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_pg8000(cls, url: str) -> str:
+        """Hosts such as Render give postgres:// or postgresql:// URLs; this app's driver is pg8000."""
+        for scheme in ("postgres://", "postgresql://"):
+            if url.startswith(scheme):
+                return "postgresql+pg8000://" + url[len(scheme):]
+        return url
 
     @model_validator(mode="after")
     def _production_rules(self) -> "Settings":

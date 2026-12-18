@@ -304,6 +304,11 @@ def test_brevo_request_shape_and_failure(monkeypatch):
         BrevoMailer("k", "s@example.com", "W").send_otp("r@example.com", "1")
 
 
+@pytest.mark.parametrize("given", ["postgres://u:p@h/d", "postgresql://u:p@h/d", "postgresql+pg8000://u:p@h/d"])
+def test_hosted_database_urls_use_the_installed_driver(given):
+    assert Settings(database_url=given, wp_secret_key="y" * 48, _env_file=None).database_url == "postgresql+pg8000://u:p@h/d"
+
+
 def test_production_refuses_dev_outbox_and_insecure_cookies():
     base = dict(database_url="sqlite://", wp_secret_key="y" * 48, wp_env="production", _env_file=None)
     with pytest.raises(ValueError):
