@@ -17,6 +17,8 @@ const PATHS = {
   calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2",
   trend: "M22 7l-8.5 8.5-5-5L2 17M16 7h6v6",
   spark: "M12 3l1.9 5.8L20 10l-6.1 1.2L12 17l-1.9-5.8L4 10l6.1-1.2z",
+  info: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20M12 16v-4M12 8h.01",
+  chevron: "M6 9l6 6 6-6",
 } as const;
 
 export type IconName = keyof typeof PATHS;

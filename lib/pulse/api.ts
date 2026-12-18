@@ -1,6 +1,6 @@
 "use client";
 
-import type { PulseEvent, Story } from "./types";
+import type { Category, CategoryAlias, Country, Organisation, Place, PulseEvent, Region, Story } from "./types";
 
 /** Browser calls to the FastAPI backend through this site's /api proxy (same origin, cookie included). */
 
@@ -40,15 +40,36 @@ export interface NewsStatus {
 }
 
 /** Everything the dashboard shows, fetched once (the archive is small; views filter in memory). */
-export async function loadNews(): Promise<{ stories: Story[]; events: PulseEvent[]; status: NewsStatus }> {
-  const [status, events] = await Promise.all([call<NewsStatus>("/news/status"), call<{ items: PulseEvent[] }>("/news/events")]);
+export interface TaxonomyData {
+  categories: Category[];
+  aliases: CategoryAlias[];
+  regions: Region[];
+  countries: Country[];
+  places: Place[];
+  organisations: Organisation[];
+}
+
+export async function loadNews(): Promise<{ stories: Story[]; events: PulseEvent[]; status: NewsStatus; taxonomy: TaxonomyData }> {
+  const [status, events, taxonomy] = await Promise.all([
+    call<NewsStatus>("/news/status"),
+    call<{ items: PulseEvent[] }>("/news/events"),
+    call<TaxonomyData>("/news/taxonomy"),
+  ]);
   const stories: Story[] = [];
   for (let offset = 0; offset < 5000; offset += 500) {
     const page = await call<{ total: number; items: Story[] }>(`/news/articles?limit=500&offset=${offset}`);
     stories.push(...page.items);
     if (stories.length >= page.total || page.items.length === 0) break;
   }
-  return { stories, events: events.items, status };
+  return { stories, events: events.items, status, taxonomy: {
+      categories: taxonomy.categories,
+      aliases: taxonomy.aliases ?? [],
+      regions: taxonomy.regions ?? [],
+      countries: taxonomy.countries ?? [],
+      places: taxonomy.places ?? [],
+      organisations: taxonomy.organisations ?? [],
+    },
+  };
 }
 
 export interface ServerPulse {

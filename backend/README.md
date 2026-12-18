@@ -55,7 +55,7 @@ No response ever contains a code, and codes are never logged.
 
 News (`app/news_models.py`): `regions`, `countries`, `categories`, `sources`, `articles` (date value + precision + first/last possible day; `origin` curated | ingested; canonical URL, published time, author for ingested), `article_countries`, `article_links`, `events` (timeline and key points as JSON), `ingestion_runs`. Personal: `bookmarks`, `follows`, `reading_logs`, `user_prefs`.
 
-Tables are created on startup (`init_db`), and the curated records in `app/seed/curated.json` are loaded/updated (`WP_SEED_CURATED`, default on); ingested articles and user data are never touched by the seed. Regenerate the JSON with `npm run seed:export` after editing `lib/pulse/data`. Migrations (Alembic) can come in when the schema starts changing.
+The schema is managed by Alembic migrations (`migrations/`), applied on startup by `init_db` (a pre-migration database is stamped as the baseline first). The curated records in `app/seed/curated.json` are loaded/updated (`WP_SEED_CURATED`, default on); ingested articles and user data are never touched by the seed. Regenerate the JSON with `npm run seed:export` after editing `lib/pulse/data`. Run migrations by hand with `.venv\Scripts\python -m alembic upgrade head`; back up with `pg_dump` first (`backups/` is git-ignored).
 
 ## Run locally (Windows)
 1. **PostgreSQL 17** (installed with `winget install PostgreSQL.PostgreSQL.17`) runs as the `postgresql-17` service. It has a `world_pulse` database, a `world_pulse_test` database for the tests, and a `world_pulse` login role.

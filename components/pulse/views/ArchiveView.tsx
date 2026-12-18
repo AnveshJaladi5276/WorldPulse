@@ -1,11 +1,10 @@
 "use client";
 
 import { useMemo } from "react";
-import { CATEGORIES } from "@/lib/pulse/data/categories";
-import { COUNTRIES } from "@/lib/pulse/data/geography";
 import { endOf, formatFuzzy, monthName } from "@/lib/pulse/dates";
 import type { Story } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
+import { GeoFilters } from "../ui/GeoFilters";
 import { Panel, StoryCard } from "../ui/primitives";
 import { ViewShell } from "./ExploreView";
 import { Select } from "./HomeView";
@@ -14,8 +13,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
 const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 /**
- * Historical archive: browse by year → month → day, or by a custom date range, with country and
- * category filters. Results show as a timeline. Dates are only as precise as the record.
+ * Historical archive: browse by year → month → day, or by a custom date range, with region,
+ * country, place and category filters. Results show as a timeline. Dates are only as precise as the record.
  */
 export function ArchiveView() {
   const { service, route, setParams } = usePulse();
@@ -31,7 +30,13 @@ export function ArchiveView() {
     from = `${year}-${pad(month ?? 1)}-${pad(day ?? 1)}`;
     to = `${year}-${pad(month ?? 12)}-${pad(day ?? lastDay(year, month ?? 12))}`;
   }
-  const stories = service.query({ from, to, country: p.country || undefined, category: p.category || undefined, sort: p.sort === "newest" ? "newest" : "oldest" });
+  const tax = service.taxonomy;
+  const category = p.category ? (tax.resolve(p.category) ?? p.category) : "";
+  const subs = category ? tax.children(category) : [];
+  const geo = service.geo;
+  const counts = useMemo(() => service.geoCounts(), [service]);
+  const country = p.country ? (geo.resolveCountry(p.country) ?? p.country) : "";
+  const stories = service.query({ from, to, region: p.region || undefined, country: country || undefined, place: p.place || undefined, category: category || undefined, subcategory: p.subcategory || undefined, sort: p.sort === "newest" ? "newest" : "oldest" });
   const years = useMemo(() => service.years(), [service]);
   const monthsInYear = useMemo(() => {
     if (!year) return [];
@@ -112,8 +117,11 @@ export function ArchiveView() {
           <div className="flex flex-wrap items-end gap-3 border-t border-white/[0.07] pt-4">
             <DateField label="From" value={p.from ?? ""} onChange={(v) => set({ from: v, year: "", month: "", day: "" })} />
             <DateField label="To" value={p.to ?? ""} onChange={(v) => set({ to: v, year: "", month: "", day: "" })} />
-            <Select label="Country" value={p.country ?? ""} onChange={(v) => set({ country: v })} options={[["", "All countries"], ...COUNTRIES.map((c) => [c.code, c.name] as [string, string])]} />
-            <Select label="Category" value={p.category ?? ""} onChange={(v) => set({ category: v })} options={[["", "All categories"], ...CATEGORIES.map((c) => [c.slug, c.name] as [string, string])]} />
+            <GeoFilters geo={geo} counts={counts} value={{ region: p.region, country, place: p.place }} onChange={(g) => set(g)} />
+            <Select label="Category" value={category} onChange={(v) => set({ category: v, subcategory: "" })} options={[["", "All categories"], ...tax.top.map((c) => [c.slug, c.name] as [string, string])]} />
+            {subs.length > 0 && (
+              <Select label="Subcategory" value={p.subcategory ?? ""} onChange={(v) => set({ subcategory: v })} options={[["", `All of ${tax.name(category, true)}`], ...subs.map((c) => [c.slug, c.name] as [string, string])]} />
+            )}
             <Select label="Order" value={p.sort === "newest" ? "newest" : "oldest"} onChange={(v) => set({ sort: v })} options={[["oldest", "Oldest first"], ["newest", "Newest first"]]} />
             {Object.values(p).some(Boolean) && (
               <button type="button" onClick={() => setParams({})} className="h-8 text-[12.5px] text-wp-muted underline underline-offset-2 hover:text-wp-fg">

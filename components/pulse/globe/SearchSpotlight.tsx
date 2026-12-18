@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { categoryName } from "@/lib/pulse/data/categories";
 import { COUNTRIES, countryName, REGIONS } from "@/lib/pulse/data/geography";
 import { globeSearch, type GlobePlace, type SeekPhase } from "@/lib/pulse/globe/searchLink";
 import { resolveSearch, type GlobeHit, type GlobeSearchRequest } from "@/lib/pulse/globe/searchResults";
@@ -62,7 +61,7 @@ export function SearchSpotlight() {
   // The search runner: pick what to pin, then ask the globe to spin and land on it.
   const run = useCallback(
     (req: GlobeSearchRequest) => {
-      const r = resolveSearch(service, req, COUNTRIES, (c) => categoryName(c), REGIONS);
+      const r = resolveSearch(service, req, COUNTRIES, (c) => service.taxonomy.name(c), REGIONS);
       const { top, others, total } = r;
       if (total && !top) {
         // Matches, but none with a place on the map: show them as a list, as before.

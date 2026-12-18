@@ -1,14 +1,14 @@
 "use client";
 
-import { CATEGORIES, categoryName } from "@/lib/pulse/data/categories";
 import { COUNTRIES, countryName } from "@/lib/pulse/data/geography";
 import { pulseActions, usePulseState } from "@/lib/pulse/store";
 import { currentStreak, longestStreak, STREAK_RULE, totalRead, week } from "@/lib/pulse/streak";
 import type { Story } from "@/lib/pulse/types";
-import { usePulse } from "../PulseProvider";
+import { usePulse, useTaxonomy } from "../PulseProvider";
 import { NotificationPreferences } from "../shell/NotificationsPanel";
 import { Icon } from "../ui/Icon";
 import { Chip, DemoBadge, Panel, StoryCard } from "../ui/primitives";
+import { followedCategory } from "./CategoriesView";
 import { ViewShell } from "./ExploreView";
 import { Select, useToday } from "./HomeView";
 
@@ -141,7 +141,7 @@ function Recommended() {
     .filter((s) => !seen.has(s.id))
     .filter(
       (s) =>
-        follows.categories.includes(s.category) ||
+        follows.categories.some((f) => service.taxonomy.ofStory(s).has(service.taxonomy.resolve(f) ?? f)) ||
         s.countries.some((c) => follows.countries.includes(c)) ||
         (s.eventId && follows.topics.includes(service.event(s.eventId)?.title ?? "")) ||
         s.topics.some((t) => follows.topics.includes(t)),
@@ -218,6 +218,7 @@ function History() {
 
 function Following() {
   const { follows } = usePulseState();
+  const tax = useTaxonomy();
   const addable = COUNTRIES.filter((c) => !follows.countries.includes(c.code));
   return (
     <div className="grid gap-6 lg:grid-cols-3">
@@ -226,11 +227,14 @@ function Following() {
           Categories
         </h2>
         <div className="flex flex-wrap gap-1.5">
-          {CATEGORIES.map((c) => (
-            <Chip key={c.slug} active={follows.categories.includes(c.slug)} onClick={() => pulseActions.toggleFollow("categories", c.slug)}>
-              {categoryName(c.slug, true)}
-            </Chip>
-          ))}
+          {tax.top.map((c) => {
+            const stored = followedCategory(follows.categories, c.slug, tax);
+            return (
+              <Chip key={c.slug} active={stored !== undefined} onClick={() => pulseActions.toggleFollow("categories", stored ?? c.slug)}>
+                {c.short}
+              </Chip>
+            );
+          })}
         </div>
       </Panel>
       <Panel depth={1} className="p-5 sm:p-6" aria-labelledby="f-countries">

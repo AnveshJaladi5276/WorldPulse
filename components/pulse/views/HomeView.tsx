@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { CATEGORIES, categoryName } from "@/lib/pulse/data/categories";
 import { COUNTRIES, countryName } from "@/lib/pulse/data/geography";
 import { formatFuzzy, localDay, monthName } from "@/lib/pulse/dates";
 import { usePulseState } from "@/lib/pulse/store";
@@ -247,11 +246,11 @@ function Trending() {
   const { service, navigate, data } = usePulse();
   const [mode, setMode] = useState<TrendMode>("worldwide");
   const [country, setCountry] = useState("IN");
-  const [category, setCategory] = useState("space");
+  const [category, setCategory] = useState("space-astronomy");
   const all = useMemo(() => service.query(), [service]);
   const topics = useMemo(() => {
     if (mode === "country") return service.topicCounts(all.filter((s) => s.countries.includes(country)));
-    if (mode === "category") return service.topicCounts(all.filter((s) => s.category === category));
+    if (mode === "category") return service.topicCounts(service.query({ category }));
     if (mode === "emerging") {
       const newest = Number(all[0].date.value.slice(0, 4));
       return service.topicCounts(all.filter((s) => Number(s.date.value.slice(0, 4)) >= newest - 2));
@@ -287,7 +286,7 @@ function Trending() {
         {mode === "country" && (
           <Select label="Country" value={country} onChange={setCountry} options={countriesWithStories.map((c) => [c.code, c.name])} />
         )}
-        {mode === "category" && <Select label="Category" value={category} onChange={setCategory} options={CATEGORIES.map((c) => [c.slug, c.name])} />}
+        {mode === "category" && <Select label="Category" value={category} onChange={setCategory} options={service.taxonomy.top.map((c) => [c.slug, c.name])} />}
       </div>
       <ol className="mt-5 grid gap-x-10 gap-y-1 md:grid-cols-2">
         {topics.slice(0, 10).map((t, i) => (
@@ -337,7 +336,8 @@ function RegionalPulse() {
     <Panel aria-labelledby="regions-title" className="p-5 sm:p-7">
       <SectionHeader id="regions-title" eyebrow="Regional pulse" title="Around the world" />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {service.regions.map((r) => {
+        {/* Continents with stories (the collection has none in Antarctica yet). */}
+        {service.regions.filter((r) => service.query({ region: r.id, limit: 1 }).length > 0).map((r) => {
           const stories = service.query({ region: r.id });
           const top = stories[0];
           return (
@@ -368,19 +368,15 @@ function RegionalPulse() {
 
 function CategorySpotlight() {
   const { service, navigate } = usePulse();
-  const counts = useMemo(() => {
-    const m = new Map<string, number>();
-    for (const s of service.query()) m.set(s.category, (m.get(s.category) ?? 0) + 1);
-    return m;
-  }, [service]);
+  const counts = useMemo(() => service.categoryCounts(), [service]);
   return (
     <Panel aria-labelledby="cats-title" className="p-5 sm:p-7">
       <SectionHeader id="cats-title" eyebrow="Categories" title="Browse by subject" action={<TextButton onClick={() => navigate("categories")}>All categories</TextButton>} />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
-        {CATEGORIES.map((c) => (
+        {service.taxonomy.top.map((c) => (
           <a key={c.slug} href={href("categories", { c: c.slug })} className="wp-glass-inset group rounded-xl px-3.5 py-3">
             <span className="block text-[13.5px] leading-snug text-wp-fg/90">{c.name}</span>
-            <span className="text-[11.5px] text-wp-muted tabular-nums">{counts.get(c.slug) ?? 0} stories</span>
+            <span className="text-[11.5px] text-wp-muted tabular-nums">{counts.get(c.slug) ? `${counts.get(c.slug)} stories` : "No stories yet"}</span>
           </a>
         ))}
       </div>
@@ -424,7 +420,7 @@ function IntelligenceTeaser() {
               <span>
                 <span className="block text-[14.5px] font-semibold group-hover:underline group-hover:underline-offset-4">{e.title}</span>
                 <span className="text-[12px] text-wp-muted">
-                  {categoryName(e.category, true)} · {e.timeline.length} milestones · {formatFuzzy(e.timeline[0].date)}–{formatFuzzy(e.timeline[e.timeline.length - 1].date)}
+                  {service.taxonomy.name(e.category, true)} · {e.timeline.length} milestones · {formatFuzzy(e.timeline[0].date)}–{formatFuzzy(e.timeline[e.timeline.length - 1].date)}
                 </span>
               </span>
               <Icon name="arrow" className="size-4 shrink-0 text-wp-muted" />

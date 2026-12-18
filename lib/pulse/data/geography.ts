@@ -1,60 +1,39 @@
 import type { Country, Region, RegionId } from "../types";
+import { SUBREGIONS, WORLD_COUNTRIES } from "./worldCountries.ts";
 
+/** The continents. Subregions (UN M49) are in SUBREGIONS and REGIONS_ALL. */
 export const REGIONS: Region[] = [
-  { id: "asia", name: "Asia", blurb: "From the Middle East to the Pacific rim" },
-  { id: "europe", name: "Europe", blurb: "The European Union, the UK and beyond" },
-  { id: "africa", name: "Africa", blurb: "Fifty-four countries, one continent" },
-  { id: "north-america", name: "North America", blurb: "Canada, the US, Mexico, Central America and the Caribbean" },
-  { id: "south-america", name: "South America", blurb: "From the Andes to the Amazon" },
-  { id: "oceania", name: "Oceania", blurb: "Australia, New Zealand and the Pacific islands" },
+  { id: "asia", name: "Asia", blurb: "From the Middle East to the Pacific rim", kind: "continent" },
+  { id: "europe", name: "Europe", blurb: "The European Union, the UK and beyond", kind: "continent" },
+  { id: "africa", name: "Africa", blurb: "Fifty-four countries, one continent", kind: "continent" },
+  { id: "north-america", name: "North America", blurb: "Canada, the US, Mexico, Central America and the Caribbean", kind: "continent" },
+  { id: "south-america", name: "South America", blurb: "From the Andes to the Amazon", kind: "continent" },
+  { id: "oceania", name: "Oceania", blurb: "Australia, New Zealand and the Pacific islands", kind: "continent" },
+  { id: "antarctica", name: "Antarctica", blurb: "The southern polar continent", kind: "continent" },
 ];
 
-export const COUNTRIES: Country[] = [
-  { code: "IN", name: "India", region: "asia" },
-  { code: "CN", name: "China", region: "asia" },
-  { code: "JP", name: "Japan", region: "asia" },
-  { code: "TH", name: "Thailand", region: "asia" },
-  { code: "PK", name: "Pakistan", region: "asia" },
-  { code: "IQ", name: "Iraq", region: "asia" },
-  { code: "TN", name: "Tunisia", region: "africa" },
-  { code: "ZA", name: "South Africa", region: "africa" },
-  { code: "CD", name: "DR Congo", region: "africa" },
-  { code: "NG", name: "Nigeria", region: "africa" },
-  { code: "EG", name: "Egypt", region: "africa" },
-  { code: "LR", name: "Liberia", region: "africa" },
-  { code: "SL", name: "Sierra Leone", region: "africa" },
-  { code: "GN", name: "Guinea", region: "africa" },
-  { code: "DE", name: "Germany", region: "europe" },
-  { code: "FR", name: "France", region: "europe" },
-  { code: "NL", name: "Netherlands", region: "europe" },
-  { code: "CH", name: "Switzerland", region: "europe" },
-  { code: "GB", name: "United Kingdom", region: "europe" },
-  { code: "UA", name: "Ukraine", region: "europe" },
-  { code: "RU", name: "Russia", region: "europe" },
-  { code: "EU", name: "European Union", region: "europe" },
-  { code: "US", name: "United States", region: "north-america" },
-  { code: "HT", name: "Haiti", region: "north-america" },
-  { code: "CA", name: "Canada", region: "north-america" },
-  { code: "BR", name: "Brazil", region: "south-america" },
-  { code: "AR", name: "Argentina", region: "south-america" },
-  { code: "CL", name: "Chile", region: "south-america" },
-  { code: "AU", name: "Australia", region: "oceania" },
-  { code: "NZ", name: "New Zealand", region: "oceania" },
-  { code: "ID", name: "Indonesia", region: "asia" },
-  { code: "LK", name: "Sri Lanka", region: "asia" },
-  { code: "NP", name: "Nepal", region: "asia" },
-  { code: "MX", name: "Mexico", region: "north-america" },
-  { code: "PA", name: "Panama", region: "north-america" },
-  { code: "SU", name: "Soviet Union (historical)", region: "europe" },
+export { SUBREGIONS };
+
+/** Continents, then subregions. */
+export const REGIONS_ALL: Region[] = [...REGIONS, ...SUBREGIONS];
+
+/** Entries that are not ISO 3166-1 countries but appear in stories. */
+const SPECIAL: Country[] = [
+  { code: "EU", name: "European Union", region: "europe", kind: "supranational" },
+  { code: "SU", name: "Soviet Union (historical)", region: "europe", kind: "historical", aliases: ["USSR", "Soviet Union"] },
 ];
+
+/** Every ISO 3166-1 country and area (UN M49 regions), plus the EU and the Soviet Union; by name. */
+export const COUNTRIES: Country[] = [...WORLD_COUNTRIES, ...SPECIAL].sort((a, b) => a.name.localeCompare(b.name, "en"));
 
 export const COUNTRY_BY_CODE = new Map(COUNTRIES.map((c) => [c.code, c]));
-export const REGION_BY_ID = new Map(REGIONS.map((r) => [r.id, r]));
+export const REGION_BY_ID = new Map(REGIONS_ALL.map((r) => [r.id, r]));
 
 export function countryName(code: string) {
   return COUNTRY_BY_CODE.get(code)?.name ?? code;
 }
 
-export function countriesIn(region: RegionId) {
-  return COUNTRIES.filter((c) => c.region === region);
+/** Countries in a continent or a subregion. */
+export function countriesIn(region: RegionId, countries: Country[] = COUNTRIES) {
+  return countries.filter((c) => c.region === region || c.subregion === region);
 }

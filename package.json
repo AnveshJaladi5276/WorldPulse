@@ -12,7 +12,9 @@
     "test": "vitest run",
     "assets:logo": "node scripts/trace-logo.mjs && node scripts/bake-logo-sdf.mjs",
     "assets:earth": "node scripts/prepare-earth.mjs",
-    "seed:export": "node --no-warnings scripts/export-pulse-seed.mjs"
+    "seed:export": "node --no-warnings scripts/export-pulse-seed.mjs",
+    "sources:check": "node scripts/check-sources.mjs",
+    "sources:report": "node --no-warnings scripts/source-audit-report.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",

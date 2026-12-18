@@ -4,7 +4,6 @@ import Image from "next/image";
 import type { ReactNode } from "react";
 import { NEWS_IMAGES } from "@/lib/assets/newsImages";
 import { floatStyle } from "@/lib/pulse/ui/float";
-import { categoryName } from "@/lib/pulse/data/categories";
 import { countryName } from "@/lib/pulse/data/geography";
 import { formatRange } from "@/lib/pulse/dates";
 import { pulseActions, usePulseState } from "@/lib/pulse/store";
@@ -116,11 +115,11 @@ export function Chip({ active, onClick, children, title }: { active?: boolean; o
 }
 
 export function StoryMeta({ story, compact = false }: { story: Story; compact?: boolean }) {
-  const { navigate } = usePulse();
+  const { navigate, service } = usePulse();
   return (
     <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-wp-muted">
       <button type="button" onClick={() => navigate("explore", { category: story.category })} className="font-label tracking-[0.12em] text-wp-fg/80 uppercase hover:text-wp-fg">
-        {categoryName(story.category, true)}
+        {service.taxonomy.name(story.category, true)}
       </button>
       <span aria-hidden>·</span>
       <span>{story.countries.slice(0, compact ? 1 : 3).map(countryName).join(", ")}</span>

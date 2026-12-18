@@ -1,0 +1,253 @@
+# ISO 3166-1 officially assigned codes, copied from the table "Current codes" at
+# https://en.wikipedia.org/wiki/ISO_3166-1 (read 2026-12-17; used as a reference table only, not as a
+# news source). Columns: alpha-2, alpha-3, "Independent" as given in that table, English short name.
+alpha2	alpha3	independent	name
+AF	AFG	Yes	Afghanistan
+AX	ALA	No	Åland Islands
+AL	ALB	Yes	Albania
+DZ	DZA	Yes	Algeria
+AS	ASM	No	American Samoa
+AD	AND	Yes	Andorra
+AO	AGO	Yes	Angola
+AI	AIA	No	Anguilla
+AQ	ATA	No	Antarctica
+AG	ATG	Yes	Antigua and Barbuda
+AR	ARG	Yes	Argentina
+AM	ARM	Yes	Armenia
+AW	ABW	No	Aruba
+AU	AUS	Yes	Australia
+AT	AUT	Yes	Austria
+AZ	AZE	Yes	Azerbaijan
+BS	BHS	Yes	Bahamas
+BH	BHR	Yes	Bahrain
+BD	BGD	Yes	Bangladesh
+BB	BRB	Yes	Barbados
+BY	BLR	Yes	Belarus
+BE	BEL	Yes	Belgium
+BZ	BLZ	Yes	Belize
+BJ	BEN	Yes	Benin
+BM	BMU	No	Bermuda
+BT	BTN	Yes	Bhutan
+BO	BOL	Yes	Bolivia, Plurinational State of
+BQ	BES	No	Bonaire, Sint Eustatius and Saba
+BA	BIH	Yes	Bosnia and Herzegovina
+BW	BWA	Yes	Botswana
+BV	BVT	No	Bouvet Island
+BR	BRA	Yes	Brazil
+IO	IOT	No	British Indian Ocean Territory
+BN	BRN	Yes	Brunei Darussalam
+BG	BGR	Yes	Bulgaria
+BF	BFA	Yes	Burkina Faso
+BI	BDI	Yes	Burundi
+CV	CPV	Yes	Cabo Verde
+KH	KHM	Yes	Cambodia
+CM	CMR	Yes	Cameroon
+CA	CAN	Yes	Canada
+KY	CYM	No	Cayman Islands
+CF	CAF	Yes	Central African Republic
+TD	TCD	Yes	Chad
+CL	CHL	Yes	Chile
+CN	CHN	Yes	China
+CX	CXR	No	Christmas Island
+CC	CCK	No	Cocos (Keeling) Islands
+CO	COL	Yes	Colombia
+KM	COM	Yes	Comoros
+CG	COG	Yes	Congo
+CD	COD	Yes	Congo, Democratic Republic of the
+CK	COK	No	Cook Islands
+CR	CRI	Yes	Costa Rica
+CI	CIV	Yes	Côte d'Ivoire
+HR	HRV	Yes	Croatia
+CU	CUB	Yes	Cuba
+CW	CUW	No	Curaçao
+CY	CYP	Yes	Cyprus
+CZ	CZE	Yes	Czechia
+DK	DNK	Yes	Denmark
+DJ	DJI	Yes	Djibouti
+DM	DMA	Yes	Dominica
+DO	DOM	Yes	Dominican Republic
+EC	ECU	Yes	Ecuador
+EG	EGY	Yes	Egypt
+SV	SLV	Yes	El Salvador
+GQ	GNQ	Yes	Equatorial Guinea
+ER	ERI	Yes	Eritrea
+EE	EST	Yes	Estonia
+SZ	SWZ	Yes	Eswatini
+ET	ETH	Yes	Ethiopia
+FK	FLK	No	Falkland Islands (Malvinas)
+FO	FRO	No	Faroe Islands
+FJ	FJI	Yes	Fiji
+FI	FIN	Yes	Finland
+FR	FRA	Yes	France
+GF	GUF	No	French Guiana
+PF	PYF	No	French Polynesia
+TF	ATF	No	French Southern Territories
+GA	GAB	Yes	Gabon
+GM	GMB	Yes	Gambia
+GE	GEO	Yes	Georgia
+DE	DEU	Yes	Germany
+GH	GHA	Yes	Ghana
+GI	GIB	No	Gibraltar
+GR	GRC	Yes	Greece
+GL	GRL	No	Greenland
+GD	GRD	Yes	Grenada
+GP	GLP	No	Guadeloupe
+GU	GUM	No	Guam
+GT	GTM	Yes	Guatemala
+GG	GGY	No	Guernsey
+GN	GIN	Yes	Guinea
+GW	GNB	Yes	Guinea-Bissau
+GY	GUY	Yes	Guyana
+HT	HTI	Yes	Haiti
+HM	HMD	No	Heard Island and McDonald Islands
+VA	VAT	Yes	Holy See
+HN	HND	Yes	Honduras
+HK	HKG	No	Hong Kong
+HU	HUN	Yes	Hungary
+IS	ISL	Yes	Iceland
+IN	IND	Yes	India
+ID	IDN	Yes	Indonesia
+IR	IRN	Yes	Iran, Islamic Republic of
+IQ	IRQ	Yes	Iraq
+IE	IRL	Yes	Ireland
+IM	IMN	No	Isle of Man
+IL	ISR	Yes	Israel
+IT	ITA	Yes	Italy
+JM	JAM	Yes	Jamaica
+JP	JPN	Yes	Japan
+JE	JEY	No	Jersey
+JO	JOR	Yes	Jordan
+KZ	KAZ	Yes	Kazakhstan
+KE	KEN	Yes	Kenya
+KI	KIR	Yes	Kiribati
+KP	PRK	Yes	Korea, Democratic People's Republic of
+KR	KOR	Yes	Korea, Republic of
+KW	KWT	Yes	Kuwait
+KG	KGZ	Yes	Kyrgyzstan
+LA	LAO	Yes	Lao People's Democratic Republic
+LV	LVA	Yes	Latvia
+LB	LBN	Yes	Lebanon
+LS	LSO	Yes	Lesotho
+LR	LBR	Yes	Liberia
+LY	LBY	Yes	Libya
+LI	LIE	Yes	Liechtenstein
+LT	LTU	Yes	Lithuania
+LU	LUX	Yes	Luxembourg
+MO	MAC	No	Macao
+MG	MDG	Yes	Madagascar
+MW	MWI	Yes	Malawi
+MY	MYS	Yes	Malaysia
+MV	MDV	Yes	Maldives
+ML	MLI	Yes	Mali
+MT	MLT	Yes	Malta
+MH	MHL	Yes	Marshall Islands
+MQ	MTQ	No	Martinique
+MR	MRT	Yes	Mauritania
+MU	MUS	Yes	Mauritius
+YT	MYT	No	Mayotte
+MX	MEX	Yes	Mexico
+FM	FSM	Yes	Micronesia, Federated States of
+MD	MDA	Yes	Moldova, Republic of
+MC	MCO	Yes	Monaco
+MN	MNG	Yes	Mongolia
+ME	MNE	Yes	Montenegro
+MS	MSR	No	Montserrat
+MA	MAR	Yes	Morocco
+MZ	MOZ	Yes	Mozambique
+MM	MMR	Yes	Myanmar
+NA	NAM	Yes	Namibia
+NR	NRU	Yes	Naoero
+NP	NPL	Yes	Nepal
+NL	NLD	Yes	Netherlands, Kingdom of the
+NC	NCL	No	New Caledonia
+NZ	NZL	Yes	New Zealand
+NI	NIC	Yes	Nicaragua
+NE	NER	Yes	Niger
+NG	NGA	Yes	Nigeria
+NU	NIU	No	Niue
+NF	NFK	No	Norfolk Island
+MK	MKD	Yes	North Macedonia
+MP	MNP	No	Northern Mariana Islands
+NO	NOR	Yes	Norway
+OM	OMN	Yes	Oman
+PK	PAK	Yes	Pakistan
+PW	PLW	Yes	Palau
+PS	PSE	No	Palestine, State of
+PA	PAN	Yes	Panama
+PG	PNG	Yes	Papua New Guinea
+PY	PRY	Yes	Paraguay
+PE	PER	Yes	Peru
+PH	PHL	Yes	Philippines
+PN	PCN	No	Pitcairn
+PL	POL	Yes	Poland
+PT	PRT	Yes	Portugal
+PR	PRI	No	Puerto Rico
+QA	QAT	Yes	Qatar
+RE	REU	No	Réunion
+RO	ROU	Yes	Romania
+RU	RUS	Yes	Russian Federation
+RW	RWA	Yes	Rwanda
+BL	BLM	No	Saint Barthélemy
+SH	SHN	No	Saint Helena, Ascension and Tristan da Cunha
+KN	KNA	Yes	Saint Kitts and Nevis
+LC	LCA	Yes	Saint Lucia
+MF	MAF	No	Saint Martin (French part)
+PM	SPM	No	Saint Pierre and Miquelon
+VC	VCT	Yes	Saint Vincent and the Grenadines
+WS	WSM	Yes	Samoa
+SM	SMR	Yes	San Marino
+ST	STP	Yes	Sao Tome and Principe
+SA	SAU	Yes	Saudi Arabia
+SN	SEN	Yes	Senegal
+RS	SRB	Yes	Serbia
+SC	SYC	Yes	Seychelles
+SL	SLE	Yes	Sierra Leone
+SG	SGP	Yes	Singapore
+SX	SXM	No	Sint Maarten (Dutch part)
+SK	SVK	Yes	Slovakia
+SI	SVN	Yes	Slovenia
+SB	SLB	Yes	Solomon Islands
+SO	SOM	Yes	Somalia
+ZA	ZAF	Yes	South Africa
+GS	SGS	No	South Georgia and the South Sandwich Islands
+SS	SSD	Yes	South Sudan
+ES	ESP	Yes	Spain
+LK	LKA	Yes	Sri Lanka
+SD	SDN	Yes	Sudan
+SR	SUR	Yes	Suriname
+SJ	SJM	No	Svalbard and Jan Mayen
+SE	SWE	Yes	Sweden
+CH	CHE	Yes	Switzerland
+SY	SYR	Yes	Syrian Arab Republic
+TW	TWN	No	Taiwan, Province of China
+TJ	TJK	Yes	Tajikistan
+TZ	TZA	Yes	Tanzania, United Republic of
+TH	THA	Yes	Thailand
+TL	TLS	Yes	Timor-Leste
+TG	TGO	Yes	Togo
+TK	TKL	No	Tokelau
+TO	TON	Yes	Tonga
+TT	TTO	Yes	Trinidad and Tobago
+TN	TUN	Yes	Tunisia
+TR	TUR	Yes	Türkiye
+TM	TKM	Yes	Turkmenistan
+TC	TCA	No	Turks and Caicos Islands
+TV	TUV	Yes	Tuvalu
+UG	UGA	Yes	Uganda
+UA	UKR	Yes	Ukraine
+AE	ARE	Yes	United Arab Emirates
+GB	GBR	Yes	United Kingdom of Great Britain and Northern Ireland
+US	USA	Yes	United States of America
+UM	UMI	No	United States Minor Outlying Islands
+UY	URY	Yes	Uruguay
+UZ	UZB	Yes	Uzbekistan
+VU	VUT	Yes	Vanuatu
+VE	VEN	Yes	Venezuela, Bolivarian Republic of
+VN	VNM	Yes	Viet Nam
+VG	VGB	No	Virgin Islands (British)
+VI	VIR	No	Virgin Islands (U.S.)
+WF	WLF	No	Wallis and Futuna
+EH	ESH	No	Western Sahara
+YE	YEM	Yes	Yemen
+ZM	ZMB	Yes	Zambia
+ZW	ZWE	Yes	Zimbabwe

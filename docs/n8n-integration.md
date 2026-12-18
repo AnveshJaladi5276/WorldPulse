@@ -20,9 +20,16 @@ Phase D is yours to build in n8n; this is the API those workflows talk to. n8n n
       "title": "Headline as published",
       "summary": "The feed's own short description (HTML is stripped, max 600 characters kept)",
       "publishedAt": "2026-12-16T08:30:00Z",
-      "source": { "name": "Publisher Name", "homepage": "https://publisher.example" },
+      "source": { "name": "Publisher Name", "homepage": "https://publisher.example", "type": "newspaper" },
+      "sourceType": "news-report",
+      "links": [
+        { "url": "https://ministry.example.gov/statement", "publisher": { "name": "Example Ministry", "type": "public-body" },
+          "role": "primary", "sourceType": "statement", "headline": "Title as printed", "published": "2026-12-16" }
+      ],
       "category": "politics",
       "countries": ["IN"],
+      "places": ["new-delhi", { "name": "Mumbai", "kind": "city", "country": "IN" }],
+      "organisations": ["WHO", { "name": "Example Alliance", "acronym": "EXA" }],
       "topics": ["Elections"],
       "author": "optional",
       "language": "en",
@@ -39,8 +46,19 @@ Phase D is yours to build in n8n; this is the API those workflows talk to. n8n n
 | `title` | required; tags removed, max 300 characters kept |
 | `summary` | optional; only the feed's own snippet — never scraped article text |
 | `publishedAt` | ISO 8601 **with a time zone**; not in the future (10 min grace), not before 1900 |
-| `category` | one of the 20 slugs from `GET /news/taxonomy` |
-| `countries` | ISO codes from `GET /news/taxonomy` (max 10) |
+| `category` | the main category: any slug from `GET /news/taxonomy` (top level or a subcategory such as `sports--cricket`). Older slugs such as `politics` still work |
+| `categories` | optional, up to 10 more slugs (secondary categories or subcategories) |
+| `countries` | max 10: ISO alpha-2 (`IN`) or alpha-3 (`IND`) codes, or a name or alias from `GET /news/taxonomy` (all 249 ISO 3166-1 countries and areas, plus `EU` and the historical `SU`) |
+| `places` | optional, max 20. A place id from `GET /news/taxonomy`, or an object to register a new place: `{name, kind?: state/city/site/landmark/area (default city), country, parent?: existing place id, isoCode?, lat?, lon?, aliases?}`. It is matched first by country, kind and name or alias, so sending the same city again reuses it. The place's country must also be in `countries`. Send coordinates only when the feed gives them: they are never guessed |
+| `organisations` | optional, max 20. An id, acronym or name from `GET /news/taxonomy` (`WHO`, `who`, `World Health Organization`), or `{name, acronym?, kind?, aliases?}` to register one |
+
+| `source.type` | optional publisher type: `news-agency`, `newspaper`, `broadcaster`, `magazine`, `digital-news`, `public-body`, `intergovernmental`, `research`, `journal`, `university`, `company`, `sports-body`, `reference` or `other`. Kept only for a publisher that has no type yet |
+| `sourceType` | optional: what the article's link is: `news-report`, `official-page`, `official-document`, `press-release`, `statement`, `research-paper`, `court-ruling` or `data` |
+| `links` | optional, max 10 more sources of the same item (for example the official document a report is based on): `{url, publisher: {name, homepage?, type?}, role?: primary / secondary (default) / background, sourceType?, headline?, author?, published?: YYYY, YYYY-MM or YYYY-MM-DD}`. Send a headline, author or date only as the feed or page gives it |
+
+Only send places and organisations that the item itself names. World Pulse never infers them from the text.
+
+**Sources are never marked verified by ingestion.** The article's own link becomes its primary source with the feed's title, author and day, stored as unverified; any `verification` field sent is ignored. A Wikipedia link (as the article or in `links`) is always stored as background reading, never as an original source. The story page shows "Source verification needed" until a real check is recorded.
 | `topics` | up to 10, each ≤ 60 characters |
 | `significance`, `impact` | 1–5, default 2 |
 
@@ -49,13 +67,14 @@ Phase D is yours to build in n8n; this is the API those workflows talk to. n8n n
 {
   "run": { "id": 12, "workflow": "WP-02 RSS Collector", "received": 3, "created": 1, "duplicates": 1, "rejected": 1, "problems": [{ "index": 2, "reason": "unknown category 'gossip'" }] },
   "results": [
-    { "index": 0, "status": "created", "id": "n-3f2a…" },
+    { "index": 0, "status": "created", "id": "n-3f2a…", "registered": { "places": ["in-mumbai"] } },
     { "index": 1, "status": "duplicate", "id": "n-9c1b…" },
     { "index": 2, "status": "rejected", "reason": "unknown category 'gossip'" }
   ]
 }
 ```
-- Every article is judged on its own; a bad one never fails the batch.
+- Every article is judged on its own; a bad one never fails the batch. An unknown country, place id or organisation, or a place outside the article's countries, rejects that item with a reason.
+- `registered` lists the places and organisations the item added (stored with origin `ingested`).
 - **Safe to retry:** sending the same link again returns `duplicate` with the existing id. A retry after a timeout cannot create a second copy.
 - HTTP errors are only for the whole request: 401 bad token, 503 ingestion off (no token set), 422 malformed body or more than 100 articles.
 

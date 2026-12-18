@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createSpin, landingProgress, releaseSeek, SEEK, seekPhase, startSeek, stepSpin } from "./spin";
 import { COUNTRY_POINTS, facingAngle, surfaceVector } from "./countryPoints";
+import { DEMO_STORIES } from "../data/demoStories";
 import { COUNTRIES } from "../data/geography";
 
 const TAU = Math.PI * 2;
@@ -104,8 +105,9 @@ describe("search spin", () => {
 });
 
 describe("country points", () => {
-  it("covers every country in the dataset", () => {
-    for (const c of COUNTRIES) expect(COUNTRY_POINTS[c.code], c.code).toBeDefined();
+  it("covers every country that has a story (others have no point, so the globe never pins a guess)", () => {
+    const used = new Set(DEMO_STORIES.flatMap((s) => s.countries));
+    for (const c of COUNTRIES) if (used.has(c.code)) expect(COUNTRY_POINTS[c.code], c.code).toBeDefined();
   });
 
   it("turning to the facing angle brings each country to the front", () => {

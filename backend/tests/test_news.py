@@ -62,16 +62,24 @@ def test_seed_is_idempotent_and_complete(news):
 
 def test_taxonomy(news):
     t = news.get("/news/taxonomy").json()
-    assert len(t["categories"]) == 20 and t["categories"][0]["slug"] == "politics"
-    assert len(t["regions"]) == 6
-    assert any(c["code"] == "IN" and c["region"] == "asia" for c in t["countries"])
+    top = [c for c in t["categories"] if "parent" not in c]
+    assert len(top) == 20 and top[0]["slug"] == "politics-governance"
+    assert {"alias": "politics", "to": "politics-governance"} in t["aliases"]
+    continents = [r for r in t["regions"] if r["kind"] == "continent"]
+    assert [r["id"] for r in continents] == ["asia", "europe", "africa", "north-america", "south-america", "oceania", "antarctica"]
+    assert any(r["id"] == "southern-asia" and r["parent"] == "asia" for r in t["regions"])
+    assert len(t["countries"]) == 251  # 249 ISO 3166-1 entries + EU + the historical Soviet Union
+    india = next(c for c in t["countries"] if c["code"] == "IN")
+    assert india["region"] == "asia" and india["subregion"] == "southern-asia" and india["alpha3"] == "IND"
 
 
 def test_story_shape_matches_frontend(news):
     s = news.get("/news/articles/paris-agreement-adopted").json()
     assert s["date"] == {"value": "2015-12-12", "precision": "day"}
     assert s["countries"] == ["FR"] and s["eventId"] == "paris-agreement" and s["origin"] == "curated"
-    assert [x["publisher"] for x in s["sources"]] == ["Wikipedia", "UNFCCC"]
+    assert [(x["publisher"], x["role"]) for x in s["sources"]] == [
+        ("UNFCCC", "primary"), ("Al Jazeera", "secondary"), ("Wikipedia", "background"), ("UNFCCC", "background"),
+    ]
     assert s["image"]["id"].startswith("07-")
     assert news.get("/news/articles/nope").status_code == 404
 
@@ -82,7 +90,8 @@ def test_search_filters_and_sort(news):
     assert get(sort="oldest", limit=1)["items"][0]["id"] == "un-founded"
     webb = {i["id"] for i in get(q="webb")["items"]}
     assert {"webb-launch", "webb-first-images"} <= webb
-    assert all(i["category"] == "health" for i in get(category="health")["items"])
+    health = get(category="health-medicine")["items"]
+    assert health and all(i["category"] == "health-medicine" or "health-medicine" in i["secondary"] for i in health)
     assert all("IN" in i["countries"] for i in get(country="IN")["items"])
     assert "mandela-released" in {i["id"] for i in get(region="africa")["items"]}
     # month-precision story overlaps a single day inside it
@@ -119,7 +128,12 @@ def test_ingest_creates_cleans_and_is_idempotent(news):
     s = news.get(f"/news/articles/{slug}").json()
     assert s["headline"] == "Leaders meet & agree"
     assert s["summary"] == "A short snippet."
-    assert s["sources"] == [{"publisher": "Example News", "url": "https://news.example.com/world/story-1?id=7", "kind": "publisher"}]
+    assert s["sources"] == [{
+        "publisher": "Example News", "url": "https://news.example.com/world/story-1?id=7", "kind": "publisher",
+        # The feed's own title and day; still unverified (nobody has read the page).
+        "role": "primary", "verification": "unverified", "headline": "Leaders meet & agree", "published": {"value": "2026-12-15", "precision": "day"},
+    }]
+    assert s["sourceStatus"] == "needs-verification"
     assert s["countries"] == ["IN", "FR"] and s["origin"] == "ingested"
     assert s["date"] == {"value": "2026-12-15", "precision": "day"} and s["publishedAt"].startswith("2026-12-15T09:30")
     # Same link again (different tracking params) and a duplicate inside one batch.

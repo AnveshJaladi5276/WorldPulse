@@ -1,9 +1,8 @@
 "use client";
 
-import { categoryName } from "@/lib/pulse/data/categories";
 import { countryName } from "@/lib/pulse/data/geography";
 import { pulseActions, usePulseState, type NotificationPrefs } from "@/lib/pulse/store";
-import { usePulse } from "../PulseProvider";
+import { usePulse, useTaxonomy } from "../PulseProvider";
 
 export const NOTIFY_LABELS: [keyof NotificationPrefs, string, string][] = [
   ["breaking", "Breaking news", "Major developments as they are confirmed by sources"],
@@ -17,7 +16,8 @@ export const NOTIFY_LABELS: [keyof NotificationPrefs, string, string][] = [
 export function NotificationsPanel() {
   const { follows } = usePulseState();
   const { navigate } = usePulse();
-  const watching = [...follows.categories.map((c) => categoryName(c, true)), ...follows.countries.map(countryName), ...follows.topics];
+  const taxonomy = useTaxonomy();
+  const watching = [...follows.categories.map((c) => taxonomy.name(c, true)), ...follows.countries.map(countryName), ...follows.topics];
   return (
     <div>
       <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">

@@ -8,7 +8,16 @@ import { usePulse, type View } from "../PulseProvider";
 import { Icon } from "../ui/Icon";
 
 const QUICK = ["Climate", "Artificial intelligence", "India", "Elections", "Moon", "Earthquakes"];
-const KIND_LABEL: Record<SearchSuggestion["kind"], string> = { story: "Story", country: "Country", category: "Category", topic: "Topic", event: "Event" };
+const KIND_LABEL: Record<SearchSuggestion["kind"], string> = {
+  story: "Story",
+  country: "Country",
+  region: "Region",
+  place: "Place",
+  organisation: "Organisation",
+  category: "Category",
+  topic: "Topic",
+  event: "Event",
+};
 
 /** The global search: suggestions as you type, recent and quick searches when empty. */
 export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { size?: "hero" | "bar"; autoFocus?: boolean; onDone?: () => void }) {

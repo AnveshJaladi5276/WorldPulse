@@ -42,9 +42,10 @@ Content-Type: application/json
 | Method | Path | Query | Response |
 |---|---|---|---|
 | GET | `/news/status` | — | `{ curated, ingested, latestPublishedAt, lastIngestionAt }` |
-| GET | `/news/taxonomy` | — | `{ regions:[{id,name,blurb}], countries:[{code,name,region}], categories:[{slug,name,short,description,related}] }` |
-| GET | `/news/articles` | `q` (≤200 characters; every word must match the headline, summary, topics, or category, country or source name; case-insensitive) · `category` · `country` · `region` · `origin` = `curated` or `ingested` · `from`, `to` (ISO dates; match any overlap with the story's possible date span) · `sort` = `newest` (default), `oldest` or `significance` · `limit` 1–500 (default 50) · `offset` ≥0 | `{ total, items: Story[] }` |
+| GET | `/news/taxonomy` | — | `{ regions:[{id,name,blurb,kind,parent?}], countries:[{code,name,region,subregion?,alpha3?,m49?,independent?,kind?,aliases?}], places:[{id,name,kind,label?,country,parent?,isoCode?,lat?,lon?,aliases?,origin}], organisations:[{id,name,acronym?,kind,aliases?,origin}], categories:[{slug,name,short,description,related,parent?}], aliases:[{alias,to}] }`. Only active categories, top level first; a subcategory has `parent`. Read categories from here: they are data, not code |
+| GET | `/news/articles` | `q` (≤200 characters; every word must match the headline, summary, topics, or a category, country, place (or the place it is in), organisation or source name; case-insensitive) · `category` (matches the primary category, a secondary one, or any subcategory below it; old slugs work through the aliases; an unknown slug matches nothing) · `subcategory` (same rules) · `country` (alpha-2 or alpha-3 code, or a name or alias; an unknown value matches nothing) · `region` (a continent or a subregion such as `western-africa`) · `place` (a place id; a state also matches the places inside it) · `organisation` (id, acronym or name) · `publisher` (a publisher name, any case) · `verification` = `verified`, `partly-verified` or `needs-verification` (from the story's original, non-background sources) · `origin` = `curated` or `ingested` · `from`, `to` (ISO dates; match any overlap with the story's possible date span) · `sort` = `newest` (default), `oldest` or `significance` · `limit` 1–500 (default 50) · `offset` ≥0 | `{ total, items: Story[] }` |
 | GET | `/news/articles/{slug}` | — | `Story`, or 404 "No such story." |
+| GET | `/news/publishers` | — | `[{name, type?, homepage?, country?, stories, background}]`: `stories` counts stories that link to the publisher as an original source, `background` as background reading. Original sources first |
 | GET | `/news/events` | — | `{ items: Event[] }` ordered by position |
 | GET | `/news/events/{id}` | — | `Event`, or 404 "No such event." |
 
@@ -54,12 +55,19 @@ Content-Type: application/json
   "id": "chandrayaan-3",
   "headline": "Chandrayaan-3 lands near the Moon's south pole",
   "summary": "India became the fourth country to soft-land on the Moon…",
-  "category": "space",
+  "category": "space-astronomy",
+  "places": ["kennedy-space-center"],
+  "organisations": [],
+  "secondary": ["science-research"],
+  "subcategories": ["space-astronomy--nasa", "space-astronomy--space-missions"],
   "countries": ["IN"],
   "date": { "value": "2023-08-23", "precision": "day" },
   "endDate": null,
-  "sources": [ { "publisher": "Wikipedia", "url": "https://en.wikipedia.org/wiki/Chandrayaan-3", "kind": "reference" },
-               { "publisher": "ISRO", "url": "https://www.isro.gov.in/Chandrayaan3_Details.html", "kind": "official" } ],
+  "sources": [ { "publisher": "Wikipedia", "url": "https://en.wikipedia.org/wiki/Chandrayaan-3", "kind": "reference",
+                 "publisherType": "reference", "role": "background", "sourceType": "reference", "verification": "unverified" },
+               { "publisher": "ISRO", "url": "https://www.isro.gov.in/Chandrayaan3_Details.html", "kind": "official",
+                 "publisherType": "public-body", "role": "primary", "verification": "unverified" } ],
+  "sourceStatus": "needs-verification",
   "topics": ["Moon","ISRO","India"],
   "image": { "id": "…", "illustrative": false },
   "significance": 4, "impact": 3,
@@ -67,6 +75,7 @@ Content-Type: application/json
   "eventId": "india-planetary"
 }
 ```
+**Story sources.** Each item of `sources` has `publisher`, `url` and `kind` (as before), plus `role` (`primary`, `secondary` or `background`), `verification` (`verified`, `unverified` or `unreachable`) and, when known, `publisherType`, `sourceType`, `headline`, `author`, `published` (fuzzy date) and `checked: {on, method}`. A headline, author or date appears only once it was read from the page. `sourceStatus` is `verified` when every original (non-background) source was checked, `partly-verified` when some were, and `needs-verification` otherwise; Wikipedia never counts.
 - **Optional keys.** `endDate`, `image` and `eventId` appear only when they're set.
 - **Ingested reports** also carry `publishedAt` (ISO, UTC) and `author`.
 
@@ -122,14 +131,21 @@ GET /api/news/articles?q=chandrayaan&limit=1
 | `title` | Required. Tags are stripped; at most 300 characters are kept |
 | `summary` | Tags are stripped; at most 600 characters are kept, ending in "…" when cut |
 | `publishedAt` | ISO 8601 **with a time zone**; not more than 10 min in the future; not before 1900 |
-| `source` | `{name 1–160, homepage?}` |
-| `category` | Must be an existing category slug |
-| `countries` | ≤10 known codes |
+| `source` | `{name 1–160, homepage?, type?}`. `type` is a publisher type; it is kept only for a publisher that has none yet |
+| `sourceType` | Optional: what the article's link is (`news-report`, `press-release`, …) |
+| `links` | Optional, ≤10 more sources: `{url, publisher: {name, homepage?, type?}, role? (primary, secondary (default) or background), sourceType?, headline?, author?, published? (YYYY, YYYY-MM or YYYY-MM-DD)}`. Repeated links are stored once |
+| `category` | An existing category or subcategory slug, or an old slug (alias). A subcategory files the story under its top-level category as well |
+| `categories` | Optional, up to 10 more category or subcategory slugs (secondary) |
+| `countries` | ≤10; ISO alpha-2 or alpha-3 codes, or names/aliases from `/news/taxonomy` |
+| `places` | ≤20; an existing place id, or `{name, kind?, country, parent?, isoCode?, lat?, lon?, aliases?}` to register one (matched first by country, kind and name or alias). Its country must be one of the article's countries; `lat` and `lon` come together or not at all |
+| `organisations` | ≤20; an existing id, acronym or name, or `{name, acronym?, kind?, aliases?}` to register one |
 | `topics` | ≤10 items, each ≤60 characters |
 | `author` | Optional, ≤200 characters |
 | `language` | Optional, ≤12 characters |
 | `significance`, `impact` | 1–5 (default 2) |
 | `eventId` | Optional; must be an existing event |
+
+The article's own link becomes its primary source with the feed's title, author and day. A Wikipedia link is always stored as background. Every link is stored as **unverified**: verification fields in a submission are ignored.
 
 **Batch behaviour**
 - Each item is validated on its own. A bad item is `rejected` with a reason, and the rest of the batch continues.

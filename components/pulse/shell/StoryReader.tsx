@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { categoryName } from "@/lib/pulse/data/categories";
 import { countryName } from "@/lib/pulse/data/geography";
 import { formatRange, localDay } from "@/lib/pulse/dates";
 import { pulseActions, storeMode, usePulseState } from "@/lib/pulse/store";
@@ -9,7 +8,8 @@ import { STREAK_RULE } from "@/lib/pulse/streak";
 import type { Story } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
 import { Icon } from "../ui/Icon";
-import { DemoBadge, imageFor, SaveButton, StoryCard, StoryImage } from "../ui/primitives";
+import { DemoBadge, SaveButton, StoryCard, StoryImage } from "../ui/primitives";
+import { BackgroundReading, ImageCredits, OriginalSources } from "./StorySources";
 
 /**
  * Story reader drawer. Shows our short summary and links out to the original sources (no article
@@ -31,7 +31,6 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
   const [seconds, setSeconds] = useState(0);
   const event = story.eventId ? service.event(story.eventId) : undefined;
   const related = service.related(story, 4);
-  const im = imageFor(story);
 
   // Active, visible reading time. The opening is recorded at once (history); the story counts
   // toward the streak only after enough visible seconds, and in account mode the server checks it.
@@ -97,19 +96,11 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
         </div>
 
         <StoryImage story={story} sizes="(min-width: 640px) 640px, 100vw" className="aspect-[16/9] shrink-0" />
-        {im && (
-          <p className="px-5 pt-2 text-[11px] text-wp-muted">
-            Photo: {im.title} —{" "}
-            <a href={im.sourcePage} target="_blank" rel="noopener noreferrer" className="underline decoration-white/25 underline-offset-2 hover:text-wp-fg">
-              {im.author}, {im.license}
-            </a>
-          </p>
-        )}
 
         <div className="flex flex-col gap-5 px-5 pt-5 pb-10 sm:px-7">
           <div>
             <p className="font-label text-[11px] tracking-[0.16em] text-wp-fg/80 uppercase">
-              {categoryName(story.category)} · {story.countries.map(countryName).join(", ")}
+              {service.taxonomy.name(story.category)} · {story.countries.map(countryName).join(", ")}
             </p>
             <h2 id="reader-title" className="mt-2 font-display text-[clamp(1.5rem,3.4vw,2.1rem)] leading-[1.08] font-extrabold tracking-[-0.01em]">
               {story.headline}
@@ -132,32 +123,13 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
           <p className="text-[12.5px] leading-relaxed text-wp-muted">
             {story.origin === "ingested"
               ? "A short excerpt supplied by the publisher's feed. Read the full report at the source below."
-              : "This is a short World Pulse summary written for the demo. Read the full account at the original sources below."}
+              : "This is a short World Pulse summary written for the demo. Follow the sources below for the full account."}
           </p>
 
-          <section aria-labelledby="reader-sources">
-            <h3 id="reader-sources" className="font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">
-              Original sources
-            </h3>
-            <ul className="mt-2 flex flex-col gap-2">
-              {story.sources.map((s) => (
-                <li key={s.url}>
-                  <a
-                    href={s.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center justify-between gap-3 rounded-xl border border-white/10 px-4 py-3 text-[14px] hover:border-white/30"
-                  >
-                    <span>
-                      Read at <strong className="font-semibold">{s.publisher}</strong>
-                      <span className="ml-2 text-[12px] text-wp-muted">{s.kind === "official" ? "Official page" : s.kind === "reference" ? "Reference" : "Publisher"}</span>
-                    </span>
-                    <Icon name="external" className="size-4 shrink-0 text-wp-muted" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </section>
+          <OriginalSources story={story} />
+          <BackgroundReading story={story} />
+
+          <FiledUnder story={story} onPick={(params) => go(() => navigate("explore", params))} />
 
           <div className="flex flex-wrap gap-1.5">
             {story.topics.map((t) => (
@@ -187,6 +159,8 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
               : `Counts toward your streak after ${STREAK_RULE.secondsPerStory} seconds of reading (${Math.min(seconds, STREAK_RULE.secondsPerStory)}/${STREAK_RULE.secondsPerStory}).`}
           </p>
 
+          <ImageCredits story={story} />
+
           {related.length > 0 && (
             <section aria-labelledby="reader-related" className="border-t border-white/[0.07] pt-5">
               <h3 id="reader-related" className="mb-3 font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">
@@ -202,5 +176,74 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
         </div>
       </article>
     </div>
+  );
+}
+
+/** Every category the story is filed under: primary and secondary, each with its subcategories. */
+function FiledUnder({ story, onPick }: { story: Story; onPick: (params: Record<string, string>) => void }) {
+  const { service } = usePulse();
+  const tax = service.taxonomy;
+  const tops = [story.category, ...(story.secondary ?? [])].map((c) => tax.resolve(c) ?? c);
+  const subsOf = (top: string) => (story.subcategories ?? []).filter((c) => tax.rootOf(c) === top);
+  return (
+    <section aria-labelledby="reader-filed">
+      <h3 id="reader-filed" className="font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">
+        Filed under
+      </h3>
+      <ul className="mt-2 flex flex-col gap-1.5">
+        {tops.map((top, i) => (
+          <li key={top} className="flex flex-wrap items-center gap-1.5 text-[13px]">
+            <button type="button" onClick={() => onPick({ category: top })} className="font-semibold text-wp-fg/90 underline decoration-white/20 underline-offset-4 hover:decoration-white/60">
+              {tax.name(top)}
+            </button>
+            {i === 0 && tops.length > 1 && <span className="font-label text-[9.5px] tracking-[0.18em] text-wp-muted uppercase">Primary</span>}
+            {subsOf(top).map((sub) => (
+              <button key={sub} type="button" onClick={() => onPick({ category: top, subcategory: sub })} className="rounded-full border border-white/12 px-2.5 py-0.5 text-[12px] text-wp-fg/70 hover:border-white/30 hover:text-wp-fg">
+                {tax.name(sub)}
+              </button>
+            ))}
+          </li>
+        ))}
+      </ul>
+      <WhereAndWho story={story} onPick={onPick} />
+    </section>
+  );
+}
+
+/** The story's countries, places (with the state they are in) and the organisations it names. Only what is recorded. */
+function WhereAndWho({ story, onPick }: { story: Story; onPick: (params: Record<string, string>) => void }) {
+  const { service } = usePulse();
+  const geo = service.geo;
+  const places = (story.places ?? []).filter((id) => geo.place(id));
+  const orgs = (story.organisations ?? []).map((id) => geo.organisation(id)).filter((o) => o !== undefined);
+  const chip = "rounded-full border border-white/12 px-2.5 py-0.5 text-[12px] text-wp-fg/70 hover:border-white/30 hover:text-wp-fg";
+  return (
+    <dl className="mt-3 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5 text-[13px]">
+      <dt className="text-wp-muted">Where</dt>
+      <dd className="flex flex-wrap items-center gap-1.5">
+        {story.countries.map((c) => (
+          <button key={c} type="button" onClick={() => onPick({ country: c })} className={chip}>
+            {geo.countryName(c)}
+          </button>
+        ))}
+        {places.map((id) => (
+          <button key={id} type="button" onClick={() => onPick({ country: geo.place(id)!.country, place: id })} className={chip}>
+            {geo.placeLabel(id)}
+          </button>
+        ))}
+      </dd>
+      {orgs.length > 0 && (
+        <>
+          <dt className="text-wp-muted">Organisations</dt>
+          <dd className="flex flex-wrap items-center gap-1.5">
+            {orgs.map((o) => (
+              <button key={o.id} type="button" onClick={() => onPick({ organisation: o.id })} className={chip} title={o.name}>
+                {o.acronym ? `${o.acronym} · ${o.name}` : o.name}
+              </button>
+            ))}
+          </dd>
+        </>
+      )}
+    </dl>
   );
 }

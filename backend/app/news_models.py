@@ -6,7 +6,7 @@ original value ("2010-07"), its precision, and the first/last day it could mean,
 
 from datetime import date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, Index, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, true
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -14,20 +14,72 @@ from .models import utcnow
 
 
 class Region(Base):
+    """A continent, or a UN M49 subregion inside one (kind "subregion", parent_id = the continent)."""
+
     __tablename__ = "regions"
     id: Mapped[str] = mapped_column(String(32), primary_key=True)
     name: Mapped[str] = mapped_column(String(80))
     blurb: Mapped[str] = mapped_column(String(200), default="")
+    kind: Mapped[str] = mapped_column(String(16), default="continent", server_default="continent")
+    parent_id: Mapped[str | None] = mapped_column(ForeignKey("regions.id"), index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
 
 
 class Country(Base):
+    """An ISO 3166-1 country or area (plus "EU" and the historical "SU"). region_id is the continent."""
+
     __tablename__ = "countries"
     code: Mapped[str] = mapped_column(String(8), primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
     region_id: Mapped[str] = mapped_column(ForeignKey("regions.id"))
+    subregion_id: Mapped[str | None] = mapped_column(ForeignKey("regions.id"), index=True)
+    alpha3: Mapped[str | None] = mapped_column(String(3), unique=True)
+    m49: Mapped[str | None] = mapped_column(String(3))
+    # As given in ISO 3166-1; NULL for entries that are not ISO countries (EU, SU).
+    independent: Mapped[bool | None] = mapped_column(Boolean)
+    # NULL for ISO entries; "supranational" or "historical" otherwise.
+    kind: Mapped[str | None] = mapped_column(String(16))
+    aliases: Mapped[list[str]] = mapped_column(JSON, default=list, server_default="[]")
+
+
+class Place(Base):
+    """A place below the country: state/province (kind "state"), city, site, landmark or area.
+
+    parent_id links a city to its state. Coordinates are stored only when documented, never guessed.
+    curated places come from the seed; ingested ones were registered by automation."""
+
+    __tablename__ = "places"
+    id: Mapped[str] = mapped_column(String(80), primary_key=True)
+    name: Mapped[str] = mapped_column(String(160))
+    kind: Mapped[str] = mapped_column(String(16))  # state | city | site | landmark | area
+    label: Mapped[str | None] = mapped_column(String(40))  # "Province", "Union territory", …
+    country_code: Mapped[str] = mapped_column(ForeignKey("countries.code"), index=True)
+    parent_id: Mapped[str | None] = mapped_column(ForeignKey("places.id"), index=True)
+    iso_code: Mapped[str | None] = mapped_column(String(10))  # ISO 3166-2, for subdivisions
+    lat: Mapped[float | None] = mapped_column(Float)
+    lon: Mapped[float | None] = mapped_column(Float)
+    aliases: Mapped[list[str]] = mapped_column(JSON, default=list)
+    origin: Mapped[str] = mapped_column(String(16), default="curated")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class Organisation(Base):
+    """An international organisation (UN agencies, alliances, blocs, courts, scientific and sports bodies)."""
+
+    __tablename__ = "organisations"
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    name: Mapped[str] = mapped_column(String(200))
+    acronym: Mapped[str | None] = mapped_column(String(40))
+    kind: Mapped[str] = mapped_column(String(24), default="other")
+    aliases: Mapped[list[str]] = mapped_column(JSON, default=list)
+    origin: Mapped[str] = mapped_column(String(16), default="curated")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class Category(Base):
+    """A category or subcategory (any depth through `parent_slug`). Rows are data: adding one needs
+    no code change. Retired rows are kept with active=False (and usually an alias), never deleted."""
+
     __tablename__ = "categories"
     slug: Mapped[str] = mapped_column(String(64), primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
@@ -35,6 +87,18 @@ class Category(Base):
     description: Mapped[str] = mapped_column(String(300), default="")
     related: Mapped[list[str]] = mapped_column(JSON, default=list)
     position: Mapped[int] = mapped_column(Integer, default=0)
+    parent_slug: Mapped[str | None] = mapped_column(ForeignKey("categories.slug"), index=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # curated = from the seed (the seed may retire it); custom = added by an operator (the seed never touches it).
+    origin: Mapped[str] = mapped_column(String(16), default="curated", server_default="curated")
+
+
+class CategoryAlias(Base):
+    """An old or alternative slug that keeps working (saved follows, links, older ingestion payloads)."""
+
+    __tablename__ = "category_aliases"
+    alias: Mapped[str] = mapped_column(String(64), primary_key=True)
+    category_slug: Mapped[str] = mapped_column(ForeignKey("categories.slug"))
 
 
 class Source(Base):
@@ -45,6 +109,10 @@ class Source(Base):
     name: Mapped[str] = mapped_column(String(160), unique=True)
     homepage: Mapped[str | None] = mapped_column(String(500))
     kind: Mapped[str] = mapped_column(String(16), default="publisher")  # reference | official | publisher
+    # news-agency | newspaper | broadcaster | magazine | digital-news | public-body | intergovernmental |
+    # research | journal | university | company | sports-body | reference | other (NULL: not recorded)
+    publisher_type: Mapped[str | None] = mapped_column(String(24))
+    country_code: Mapped[str | None] = mapped_column(ForeignKey("countries.code"))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
@@ -107,16 +175,56 @@ class ArticleCountry(Base):
     position: Mapped[int] = mapped_column(Integer, default=0)
 
 
+class ArticlePlace(Base):
+    __tablename__ = "article_places"
+    article_id: Mapped[int] = mapped_column(ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True)
+    place_id: Mapped[str] = mapped_column(ForeignKey("places.id"), primary_key=True, index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ArticleOrganisation(Base):
+    __tablename__ = "article_organisations"
+    article_id: Mapped[int] = mapped_column(ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True)
+    organisation_id: Mapped[str] = mapped_column(ForeignKey("organisations.id"), primary_key=True, index=True)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class ArticleCategory(Base):
+    """Every category an article belongs to: one primary (also kept in articles.category_slug), any
+    number of secondary top-level categories, and any number of subcategories."""
+
+    __tablename__ = "article_categories"
+    article_id: Mapped[int] = mapped_column(ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True)
+    category_slug: Mapped[str] = mapped_column(ForeignKey("categories.slug"), primary_key=True, index=True)
+    role: Mapped[str] = mapped_column(String(12))  # primary | secondary | sub
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
 class ArticleLink(Base):
-    """Where to read the original: one or more links per article."""
+    """
+    One source of an article. Headline, author and publication date are stored only as printed on
+    the page, once it has been read. `verification` is `verified` only after a real check (`checked_on`
+    and `check_method` say when and how); ingestion can never set it. Wikipedia is always background.
+    """
 
     __tablename__ = "article_links"
+    __table_args__ = (UniqueConstraint("article_id", "url", name="article_links_article_url_key"),)
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     article_id: Mapped[int] = mapped_column(ForeignKey("articles.id", ondelete="CASCADE"), index=True)
-    source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"))
+    source_id: Mapped[int] = mapped_column(ForeignKey("sources.id"), index=True)
     url: Mapped[str] = mapped_column(String(1000))
     kind: Mapped[str] = mapped_column(String(16))
     position: Mapped[int] = mapped_column(Integer, default=0)
+    role: Mapped[str] = mapped_column(String(16), default="primary", server_default="primary")  # primary | secondary | background
+    # news-report | official-page | official-document | press-release | statement | research-paper | court-ruling | data | reference
+    source_type: Mapped[str | None] = mapped_column(String(24))
+    headline: Mapped[str | None] = mapped_column(String(300))
+    author: Mapped[str | None] = mapped_column(String(200))
+    published_value: Mapped[str | None] = mapped_column(String(10))
+    published_precision: Mapped[str | None] = mapped_column(String(5))
+    verification: Mapped[str] = mapped_column(String(16), default="unverified", server_default="unverified", index=True)
+    checked_on: Mapped[date | None] = mapped_column(Date)
+    check_method: Mapped[str | None] = mapped_column(String(16))  # http | browser
 
 
 class IngestionRun(Base):
@@ -185,14 +293,20 @@ class UserPrefs(Base):
 
 __all__ = [
     "Article",
+    "ArticleCategory",
     "ArticleCountry",
     "ArticleLink",
+    "ArticleOrganisation",
+    "ArticlePlace",
     "Bookmark",
     "Category",
+    "CategoryAlias",
     "Country",
     "Event",
     "Follow",
     "IngestionRun",
+    "Organisation",
+    "Place",
     "ReadingLog",
     "Region",
     "Source",

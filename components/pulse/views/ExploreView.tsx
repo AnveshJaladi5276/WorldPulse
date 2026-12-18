@@ -1,12 +1,12 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { CATEGORIES, categoryName } from "@/lib/pulse/data/categories";
-import { COUNTRIES, countryName, REGION_BY_ID } from "@/lib/pulse/data/geography";
+import { useMemo, useState, type ReactNode } from "react";
+import { ORGANISATION_KINDS } from "@/lib/pulse/data/organisations";
 import { pulseActions } from "@/lib/pulse/store";
 import type { RegionId, StoryQuery } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
 import { Icon } from "../ui/Icon";
+import { GeoFilters } from "../ui/GeoFilters";
 import { Chip, DataBadge, Panel, StoryCard } from "../ui/primitives";
 import { Select } from "./HomeView";
 
@@ -34,15 +34,30 @@ const SORTS: [NonNullable<StoryQuery["sort"]>, string][] = [
   ["significance", "Most significant"],
 ];
 
-/** Explore: free-text search plus category, region, country and sort filters, kept in the URL. */
+/**
+ * Explore: free-text search plus category, subcategory, region, country, place, organisation and
+ * sort filters, all combinable and kept in the URL.
+ */
 export function ExploreView() {
   const { service, route, setParams } = usePulse();
+  const tax = service.taxonomy;
+  const geo = service.geo;
+  const counts = useMemo(() => service.geoCounts(), [service]);
   const p = route.params;
+  // Countries in links may be alpha-3 codes or names too.
+  const country = p.country ? (geo.resolveCountry(p.country) ?? p.country) : "";
+  const organisation = p.organisation ? (geo.resolveOrganisation(p.organisation) ?? p.organisation) : "";
+  // Old category slugs in saved links still work.
+  const category = p.category ? (tax.resolve(p.category) ?? p.category) : "";
+  const subs = category ? tax.children(category) : [];
   const query: StoryQuery = {
     text: p.q || undefined,
-    category: p.category || undefined,
+    category: category || undefined,
+    subcategory: p.subcategory || undefined,
     region: (p.region as RegionId) || undefined,
-    country: p.country || undefined,
+    country: country || undefined,
+    place: p.place || undefined,
+    organisation: organisation || undefined,
     sort: (p.sort as StoryQuery["sort"]) || "newest",
   };
   const results = service.query(query);
@@ -55,9 +70,12 @@ export function ExploreView() {
   const update = (k: string, v: string) => setParams({ ...p, [k]: v });
   const active = [
     p.q && ["q", `“${p.q}”`],
-    p.category && ["category", categoryName(p.category, true)],
-    p.region && ["region", REGION_BY_ID.get(p.region as RegionId)?.name ?? p.region],
-    p.country && ["country", countryName(p.country)],
+    p.category && ["category", tax.name(p.category, true)],
+    p.subcategory && ["subcategory", tax.name(p.subcategory)],
+    p.region && ["region", geo.region(p.region)?.name ?? p.region],
+    country && ["country", geo.countryName(country)],
+    p.place && ["place", geo.place(p.place)?.name ?? p.place],
+    organisation && ["organisation", geo.organisation(organisation)?.acronym ?? geo.organisation(organisation)?.name ?? organisation],
   ].filter(Boolean) as [string, string][];
 
   return (
@@ -92,13 +110,21 @@ export function ExploreView() {
           </button>
         </form>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Select label="Category" value={p.category ?? ""} onChange={(v) => update("category", v)} options={[["", "All categories"], ...CATEGORIES.map((c) => [c.slug, c.name] as [string, string])]} />
-          <Select label="Region" value={p.region ?? ""} onChange={(v) => setParams({ ...p, region: v, country: "" })} options={[["", "All regions"], ...service.regions.map((r) => [r.id, r.name] as [string, string])]} />
+          <Select label="Category" value={category} onChange={(v) => setParams({ ...p, category: v, subcategory: "" })} options={[["", "All categories"], ...tax.top.map((c) => [c.slug, c.name] as [string, string])]} />
+          {subs.length > 0 && (
+            <Select label="Subcategory" value={p.subcategory ?? ""} onChange={(v) => update("subcategory", v)} options={[["", `All of ${tax.name(category, true)}`], ...subs.map((c) => [c.slug, c.name] as [string, string])]} />
+          )}
+          <GeoFilters geo={geo} counts={counts} value={{ region: p.region, country, place: p.place }} onChange={(g) => setParams({ ...p, ...g })} />
           <Select
-            label="Country"
-            value={p.country ?? ""}
-            onChange={(v) => update("country", v)}
-            options={[["", "All countries"], ...COUNTRIES.filter((c) => !p.region || c.region === p.region).map((c) => [c.code, c.name] as [string, string])]}
+            label="Organisation"
+            value={organisation}
+            onChange={(v) => update("organisation", v)}
+            options={[
+              ["", "Any organisation"],
+              ...[...geo.organisations]
+                .sort((a, b) => (counts.organisation.get(b.id) ?? 0) - (counts.organisation.get(a.id) ?? 0) || (a.acronym ?? a.name).localeCompare(b.acronym ?? b.name))
+                .map((o) => [o.id, `${o.acronym ?? o.name} · ${counts.organisation.get(o.id) ?? 0}`] as [string, string]),
+            ]}
           />
           <span className="mx-1 hidden h-5 w-px bg-white/10 sm:block" />
           {SORTS.map(([v, l]) => (
@@ -134,8 +160,27 @@ export function ExploreView() {
           </div>
         ) : (
           <div className="py-10 text-center">
-            <p className="text-[15px]">No stories match.</p>
-            <p className="mt-1 text-[13px] text-wp-muted">Try fewer words or remove a filter.</p>
+            {category && !p.q && !p.region && !country && !p.place && !organisation ? (
+              <>
+                <p className="text-[15px]">No stories in {tax.name(p.subcategory || category)} yet.</p>
+                <p className="mt-1 text-[13px] text-wp-muted">The category is supported; there is no verified content for it in this collection yet. Nothing is made up to fill it.</p>
+              </>
+            ) : !p.q && !category && (p.region || country || p.place || organisation) && [p.region, country, p.place, organisation].filter(Boolean).length === 1 ? (
+              <>
+                <p className="text-[15px]">
+                  No stories {organisation ? "naming" : "from"} {active.find(([k]) => k !== "sort")?.[1]} yet.
+                </p>
+                <p className="mt-1 text-[13px] text-wp-muted">
+                  {organisation ? `This ${(ORGANISATION_KINDS[geo.organisation(organisation)?.kind ?? ""] ?? "organisation").toLowerCase()} is listed` : `${active.find(([k]) => k !== "sort")?.[1]} is covered`}; there is no content for it in this collection
+                  yet. Nothing is made up to fill it.
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-[15px]">No stories match.</p>
+                <p className="mt-1 text-[13px] text-wp-muted">Try fewer words or remove a filter.</p>
+              </>
+            )}
           </div>
         )}
       </Panel>

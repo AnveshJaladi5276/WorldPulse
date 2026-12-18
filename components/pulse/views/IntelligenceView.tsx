@@ -1,6 +1,5 @@
 "use client";
 
-import { categoryName } from "@/lib/pulse/data/categories";
 import { countryName } from "@/lib/pulse/data/geography";
 import { formatFuzzy } from "@/lib/pulse/dates";
 import type { ClaimStatus, PulseEvent, SourceLink } from "@/lib/pulse/types";
@@ -43,11 +42,11 @@ export function IntelligenceView() {
 }
 
 function EventCard({ event }: { event: PulseEvent }) {
-  const { navigate } = usePulse();
+  const { navigate, service } = usePulse();
   return (
     <button type="button" onClick={() => navigate("intelligence", { event: event.id })} className="wp-glass-inset group flex h-full w-full flex-col rounded-2xl p-5 text-left">
       <p className="font-label text-[10.5px] tracking-[0.16em] text-wp-muted uppercase">
-        {categoryName(event.category, true)} · {formatFuzzy(event.timeline[0].date)} – {formatFuzzy(event.timeline[event.timeline.length - 1].date)}
+        {service.taxonomy.name(event.category, true)} · {formatFuzzy(event.timeline[0].date)} – {formatFuzzy(event.timeline[event.timeline.length - 1].date)}
       </p>
       <h2 className="mt-2 font-display text-[19px] leading-tight font-extrabold group-hover:underline group-hover:underline-offset-4">{event.title}</h2>
       <p className="mt-2 text-[13.5px] leading-relaxed text-wp-fg/70">{event.overview}</p>
@@ -126,7 +125,7 @@ function EventDetail({ event }: { event: PulseEvent }) {
   const related = event.related.map((id) => service.event(id)).filter(Boolean) as PulseEvent[];
 
   return (
-    <ViewShell eyebrow={`Intelligence · ${categoryName(event.category, true)}`} title={event.title} intro={event.overview}>
+    <ViewShell eyebrow={`Intelligence · ${service.taxonomy.name(event.category, true)}`} title={event.title} intro={event.overview}>
       <Panel as="div" className="flex flex-wrap items-center justify-between gap-3 p-4 sm:p-5">
         <div className="flex flex-wrap items-center gap-2">
           <FollowButton kind="topics" value={event.title} label="event" />

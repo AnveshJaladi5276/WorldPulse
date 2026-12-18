@@ -5,6 +5,8 @@ import { loadNews } from "@/lib/pulse/api";
 import { DEMO_EVENTS, DEMO_STORIES } from "@/lib/pulse/data/demoStories";
 import { createNewsService, type NewsService } from "@/lib/pulse/newsService";
 import { configureStore, pulseActions } from "@/lib/pulse/store";
+import { createTaxonomy, type Taxonomy } from "@/lib/pulse/taxonomy";
+import { createGeography, type Geography } from "@/lib/pulse/geo";
 import type { PulseEvent, Story } from "@/lib/pulse/types";
 
 export const VIEWS = ["home", "explore", "categories", "archive", "intelligence", "my-pulse"] as const;
@@ -75,7 +77,7 @@ export function PulseProvider({ children, preview, email = null }: { children: R
   configureStore(email ? "account" : "device");
   // Start with the bundled curated records (identical to the seeded ones) so the page renders at
   // once, then switch to the API's data, which also includes ingested news.
-  const [dataset, setDataset] = useState<{ stories: Story[]; events: PulseEvent[]; status: DataStatus }>({
+  const [dataset, setDataset] = useState<{ stories: Story[]; events: PulseEvent[]; status: DataStatus; taxonomy?: Taxonomy; geography?: Geography }>({
     ...BUNDLED,
     status: { source: "loading", curated: DEMO_STORIES.length, ingested: 0 },
   });
@@ -83,7 +85,22 @@ export function PulseProvider({ children, preview, email = null }: { children: R
   useEffect(() => {
     let live = true;
     loadNews()
-      .then((d) => live && setDataset({ stories: d.stories, events: d.events, status: { source: "api", curated: d.status.curated, ingested: d.status.ingested } }))
+      .then(
+        (d) =>
+          live &&
+          setDataset({
+            stories: d.stories,
+            events: d.events,
+            status: { source: "api", curated: d.status.curated, ingested: d.status.ingested },
+            // The database's category tree: categories added there appear without code changes.
+            taxonomy: d.taxonomy.categories.length ? createTaxonomy(d.taxonomy.categories, d.taxonomy.aliases) : undefined,
+            // An API from before Stage 2 sends no places: keep the bundled geography then.
+            geography:
+              d.taxonomy.countries.length && d.taxonomy.places.length
+                ? createGeography({ regions: d.taxonomy.regions, countries: d.taxonomy.countries, places: d.taxonomy.places, organisations: d.taxonomy.organisations })
+                : undefined,
+          }),
+      )
       .catch(() => live && setDataset({ ...BUNDLED, status: { source: "bundled", curated: DEMO_STORIES.length, ingested: 0 } }));
     return () => {
       live = false;
@@ -92,7 +109,7 @@ export function PulseProvider({ children, preview, email = null }: { children: R
   const reloadNews = useCallback(() => setAttempt((n) => n + 1), []);
   const data = dataset.status;
   const service = useMemo(
-    () => createNewsService({ mode: dataset.status.ingested > 0 ? "live" : "demo", stories: dataset.stories, events: dataset.events }),
+    () => createNewsService({ mode: dataset.status.ingested > 0 ? "live" : "demo", stories: dataset.stories, events: dataset.events, taxonomy: dataset.taxonomy, geography: dataset.geography }),
     [dataset],
   );
   const hash = useSyncExternalStore(subscribe, () => location.hash, () => "");
@@ -129,3 +146,7 @@ export function usePulse() {
   if (!v) throw new Error("usePulse outside PulseProvider");
   return v;
 }
+
+/** The category tree of the loaded data (names, subcategories, old-slug aliases). */
+export const useTaxonomy = () => usePulse().service.taxonomy;
+export const useGeography = () => usePulse().service.geo;

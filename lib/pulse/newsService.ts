@@ -1,6 +1,7 @@
-import { CATEGORIES, CATEGORY_BY_SLUG } from "./data/categories";
-import { COUNTRIES, COUNTRY_BY_CODE, REGIONS } from "./data/geography";
 import { endOf, startOf, yearOf } from "./dates";
+import { DEFAULT_GEOGRAPHY, type Geography } from "./geo";
+import { sourceStatus } from "./sources";
+import { DEFAULT_TAXONOMY, type Taxonomy } from "./taxonomy";
 import type { PulseEvent, RegionId, SearchSuggestion, Story, StoryQuery } from "./types";
 
 export interface NewsDataset {
@@ -8,6 +9,10 @@ export interface NewsDataset {
   mode: "demo" | "live";
   stories: Story[];
   events: PulseEvent[];
+  /** The category tree to use (the API's in live mode); defaults to the curated one. */
+  taxonomy?: Taxonomy;
+  /** Regions, countries, places and organisations (the API's in live mode); defaults to the bundled ones. */
+  geography?: Geography;
 }
 
 export interface TopicCount {
@@ -18,38 +23,59 @@ export interface TopicCount {
 
 const norm = (s: string) => s.toLocaleLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
-function haystack(s: Story): string {
+function haystack(s: Story, tax: Taxonomy, geo: Geography): string {
   return norm(
     [
       s.headline,
       s.summary,
       ...s.topics,
-      CATEGORY_BY_SLUG.get(s.category)?.name ?? "",
-      ...s.countries.map((c) => COUNTRY_BY_CODE.get(c)?.name ?? c),
+      ...[...tax.ofStory(s)].map((c) => tax.name(c)),
+      ...s.countries.map((c) => geo.countryName(c)),
+      ...[...geo.placesOf(s)].flatMap((id) => {
+        const p = geo.place(id);
+        return p ? [p.name, ...(p.aliases ?? [])] : [];
+      }),
+      ...(s.organisations ?? []).flatMap((id) => {
+        const o = geo.organisation(id);
+        return o ? [o.name, o.acronym ?? ""] : [];
+      }),
       ...s.sources.map((x) => x.publisher),
     ].join(" "),
   );
 }
 
-export const storyRegions = (s: Story): Set<RegionId> =>
-  new Set(s.countries.map((c) => COUNTRY_BY_CODE.get(c)?.region).filter(Boolean) as RegionId[]);
+/** Continents and subregions a story is in. */
+export const storyRegions = (s: Story, geo: Geography = DEFAULT_GEOGRAPHY): Set<RegionId> => geo.regionsOf(s);
 
 /**
  * All reads go through this service. The demo dataset is in memory; a live dataset would come
  * from the backend with the same shapes, so components never touch raw data.
  */
 export function createNewsService(data: NewsDataset) {
+  const taxonomy = data.taxonomy ?? DEFAULT_TAXONOMY;
+  const geo = data.geography ?? DEFAULT_GEOGRAPHY;
+  const regionsOf = new Map(data.stories.map((s) => [s.id, geo.regionsOf(s)]));
+  const placesOf = new Map(data.stories.map((s) => [s.id, geo.placesOf(s)]));
+  const cats = new Map(data.stories.map((s) => [s.id, taxonomy.ofStory(s)]));
   const byId = new Map(data.stories.map((s) => [s.id, s]));
   const eventById = new Map(data.events.map((e) => [e.id, e]));
-  const index = new Map(data.stories.map((s) => [s.id, haystack(s)]));
+  const index = new Map(data.stories.map((s) => [s.id, haystack(s, taxonomy, geo)]));
   const newestFirst = [...data.stories].sort((a, b) => endOf(b.date).localeCompare(endOf(a.date)));
 
   function query(q: StoryQuery = {}): Story[] {
     const terms = q.text ? norm(q.text).split(/\s+/).filter(Boolean) : [];
+    // Old slugs still work; an unknown slug matches nothing rather than everything.
+    const category = q.category ? (taxonomy.resolve(q.category) ?? q.category) : undefined;
+    const subcategory = q.subcategory ? (taxonomy.resolve(q.subcategory) ?? q.subcategory) : undefined;
     let out = newestFirst.filter((s) => {
-      if (q.category && s.category !== q.category) return false;
+      if (category && !cats.get(s.id)!.has(category)) return false;
+      if (subcategory && !cats.get(s.id)!.has(subcategory)) return false;
       if (q.country && !s.countries.includes(q.country)) return false;
-      if (q.region && !storyRegions(s).has(q.region)) return false;
+      if (q.region && !regionsOf.get(s.id)!.has(q.region)) return false;
+      if (q.place && !placesOf.get(s.id)!.has(q.place)) return false;
+      if (q.organisation && !(s.organisations ?? []).includes(geo.resolveOrganisation(q.organisation) ?? q.organisation)) return false;
+      if (q.publisher && !s.sources.some((l) => l.publisher.toLowerCase() === q.publisher!.toLowerCase())) return false;
+      if (q.verification && sourceStatus(s) !== q.verification) return false;
       // Date ranges match any overlap, so "July 2010" is found by a search for 15 July 2010.
       if (q.from && endOf(s.endDate ?? s.date) < q.from) return false;
       if (q.to && startOf(s.date) > q.to) return false;
@@ -69,8 +95,20 @@ export function createNewsService(data: NewsDataset) {
     const t = norm(text.trim());
     if (t.length < 2) return [];
     const out: SearchSuggestion[] = [];
-    for (const c of COUNTRIES) if (norm(c.name).includes(t)) out.push({ kind: "country", label: c.name, target: { view: "explore", params: { country: c.code } } });
-    for (const c of CATEGORIES) if (norm(c.name).includes(t)) out.push({ kind: "category", label: c.name, target: { view: "explore", params: { category: c.slug } } });
+    for (const c of geo.countries) if (norm(c.name).includes(t)) out.push({ kind: "country", label: c.name, target: { view: "explore", params: { country: c.code } } });
+    for (const r of geo.subregions()) if (norm(r.name).includes(t)) out.push({ kind: "region", label: r.name, target: { view: "explore", params: { region: r.id } } });
+    for (const p of geo.places)
+      if (norm(p.name).includes(t) || p.aliases?.some((a) => norm(a) === t))
+        out.push({ kind: "place", label: `${p.name} · ${geo.countryName(p.country)}`, target: { view: "explore", params: { country: p.country, place: p.id } } });
+    for (const o of geo.organisations)
+      if (norm(o.name).includes(t) || (o.acronym && norm(o.acronym) === t))
+        out.push({ kind: "organisation", label: o.acronym ? `${o.acronym} · ${o.name}` : o.name, target: { view: "explore", params: { organisation: o.id } } });
+    for (const c of taxonomy.all)
+      if (norm(c.name).includes(t)) {
+        const root = taxonomy.rootOf(c.slug)!;
+        const params: Record<string, string> = c.parent ? { category: root, subcategory: c.slug } : { category: c.slug };
+        out.push({ kind: "category", label: c.parent ? `${c.name} · ${taxonomy.name(root, true)}` : c.name, target: { view: "explore", params } });
+      }
     for (const e of data.events) if (norm(e.title).includes(t)) out.push({ kind: "event", label: e.title, target: { view: "intelligence", params: { event: e.id } } });
     const topics = new Set<string>();
     for (const s of data.stories) for (const tp of s.topics) if (norm(tp).includes(t)) topics.add(tp);
@@ -99,6 +137,7 @@ export function createNewsService(data: NewsDataset) {
         if (story.eventId && s.eventId === story.eventId) score += 5;
         score += s.topics.filter((t) => story.topics.includes(t)).length * 2;
         if (s.category === story.category) score += 1;
+        if ((s.subcategories ?? []).some((c) => story.subcategories?.includes(c))) score += 1;
         if (s.countries.some((c) => story.countries.includes(c))) score += 1;
         return { s, score };
       })
@@ -109,14 +148,14 @@ export function createNewsService(data: NewsDataset) {
 
   function snapshot() {
     const countries = new Set(data.stories.flatMap((s) => s.countries));
-    const regions = new Set(data.stories.flatMap((s) => [...storyRegions(s)]));
+    const regions = new Set(data.stories.flatMap((s) => [...regionsOf.get(s.id)!].filter((r) => (geo.region(r)?.kind ?? "continent") === "continent")));
     const years = data.stories.map((s) => yearOf(s.date));
     return {
       stories: data.stories.length,
       events: data.events.length,
       countries: countries.size,
       continents: regions.size,
-      categories: new Set(data.stories.map((s) => s.category)).size,
+      categories: new Set(data.stories.flatMap((s) => [...cats.get(s.id)!].filter((c) => !taxonomy.get(c)?.parent))).size,
       firstYear: Math.min(...years),
       lastYear: Math.max(...years),
     };
@@ -155,7 +194,30 @@ export function createNewsService(data: NewsDataset) {
     years,
     onThisDay,
     thisMonthInHistory,
-    regions: REGIONS,
+    regions: geo.continents,
+    taxonomy,
+    geo,
+    /** Stories per country, continent/subregion, place (with its parents) and organisation. */
+    geoCounts() {
+      const country = new Map<string, number>();
+      const region = new Map<string, number>();
+      const place = new Map<string, number>();
+      const organisation = new Map<string, number>();
+      const add = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+      for (const s of data.stories) {
+        for (const c of new Set(s.countries)) add(country, c);
+        for (const r of regionsOf.get(s.id)!) add(region, r);
+        for (const p of placesOf.get(s.id)!) add(place, p);
+        for (const o of new Set(s.organisations ?? [])) add(organisation, o);
+      }
+      return { country, region, place, organisation };
+    },
+    /** Stories per category slug (primary, secondary or via a subcategory). */
+    categoryCounts(): Map<string, number> {
+      const m = new Map<string, number>();
+      for (const set of cats.values()) for (const c of set) m.set(c, (m.get(c) ?? 0) + 1);
+      return m;
+    },
   };
 }
 

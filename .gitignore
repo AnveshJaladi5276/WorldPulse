@@ -32,3 +32,6 @@ backend/outbox/
 
 # Earth texture originals (~20 MB; re-download per ASSET_CREDITS.md, then npm run assets:earth)
 assets-source/earth/
+
+# local database backups (may contain personal data)
+backend/backups/

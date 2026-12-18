@@ -39,10 +39,10 @@ describe("news service", () => {
     expect(svc.query({ text: "webb" }).map((s) => s.id)).toEqual(expect.arrayContaining(["webb-launch", "webb-first-images"]));
     expect(svc.query({ text: "tohoku" })[0].id).toBe("tohoku-2011");
     expect(svc.query({ text: "japan" }).length).toBeGreaterThanOrEqual(2);
-    expect(svc.query({ text: "space astronomy" }).every((s) => s.category === "space")).toBe(true);
+    expect(svc.query({ text: "space astronomy" }).every((s) => svc.taxonomy.ofStory(s).has("space-astronomy"))).toBe(true);
   });
   it("filters by category, country, region and date range", () => {
-    expect(svc.query({ category: "health" }).every((s) => s.category === "health")).toBe(true);
+    expect(svc.query({ category: "health-medicine" }).every((s) => svc.taxonomy.ofStory(s).has("health-medicine"))).toBe(true);
     expect(svc.query({ country: "IN" }).every((s) => s.countries.includes("IN"))).toBe(true);
     const africa = svc.query({ region: "africa" }).map((s) => s.id);
     expect(africa).toEqual(expect.arrayContaining(["mandela-released", "ebola-pheic"]));
@@ -52,7 +52,11 @@ describe("news service", () => {
   });
   it("suggests countries, categories, events, topics and stories", () => {
     const kinds = new Set(svc.suggest("spa", 30).map((s) => s.kind));
-    expect(kinds).toEqual(new Set(["category", "topic", "story", "event"]));
+    for (const k of ["category", "topic", "story", "event", "country"]) expect(kinds.has(k as never), k).toBe(true);
+    expect(svc.suggest("spa", 30).some((s) => s.kind === "country" && s.label === "Spain")).toBe(true);
+    expect(svc.suggest("cannes").some((s) => s.kind === "place" && s.label === "Cannes · France")).toBe(true);
+    expect(svc.suggest("nato").some((s) => s.kind === "organisation" && s.label.startsWith("NATO"))).toBe(true);
+    expect(svc.suggest("melanesia").some((s) => s.kind === "region")).toBe(true);
     expect(svc.suggest("ind").some((s) => s.kind === "country" && s.label === "India")).toBe(true);
     expect(svc.suggest("x")).toEqual([]);
   });

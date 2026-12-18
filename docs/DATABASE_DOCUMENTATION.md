@@ -3,15 +3,25 @@
 _This schema was read on 2026-12-16 from the live development database `world_pulse` (PostgreSQL 17.12 on Windows), using SQLAlchemy's inspector. Models: `backend/app/models.py` (auth) and `backend/app/news_models.py` (news and personal data). Everything below is the **implemented** schema; §5 lists what the brief proposes but doesn't exist yet._
 
 ## 1. How the schema is created
-- **Creation.** `init_db()` runs `Base.metadata.create_all()` when the API starts. It creates missing tables and **never alters existing ones**. There is no migration tool yet (Alembic is planned).
-- **Seeding.** `seed_curated()` then upserts the curated records from `backend/app/seed/curated.json`: regions, countries, categories, sources, articles with their countries and links, and events. Seeding runs at every start unless `WP_SEED_CURATED=false`. It is idempotent and never touches rows with `origin='ingested'`.
+- **Migrations (since 2026-12-17).** Alembic, in `backend/migrations/`. `init_db()` runs at API start-up:
+  - A database from before migrations (tables present, no `alembic_version`) is first stamped as the baseline `0001`, which matches it exactly (checked: 0 differences).
+  - Then every later revision runs: `0002` adds the category tree, aliases and article categories; `0003` adds subregions, full country fields, places, organisations and their article links; `0004` adds source roles, original headline/date fields, verification and publisher types.
+  - Revisions only add tables and columns and fill them in; nothing is dropped or renamed.
+  - Back up first: `pg_dump -Fc` into `backend/backups/` (git-ignored). The backup taken before `0002` is `world_pulse-before-stage1-20261217-130714.dump`.
+  - Manual use: `cd backend; .venv\Scripts\python -m alembic upgrade head` (the URL comes from `DATABASE_URL`, never from `alembic.ini`).
+- **Seeding.** `seed_curated()` then upserts the curated records from `backend/app/seed/curated.json`: regions (continents and subregions), countries, places, organisations, categories, sources, articles with their countries and links, and events. Seeding runs at every start unless `WP_SEED_CURATED=false`. It is idempotent and never touches rows with `origin='ingested'`.
 - **Timestamps.** All timestamp columns are `timestamp with time zone`.
 - **Tests.** The backend tests use a separate database, `world_pulse_test`.
 
 ## 2. Entity relationships
 ```
 regions 1──* countries 1──* article_countries *──1 articles
-categories 1──* articles                       articles *──1 events (event_id, optional)
+regions 1──* regions (parent_id: subregion → continent)   regions 1──* countries (subregion_id)
+countries 1──* places 1──* places (parent_id: city → state)
+places *──* articles (article_places)    organisations *──* articles (article_organisations)
+categories 1──* articles (primary)             articles *──1 events (event_id, optional)
+categories *──* articles (article_categories)  categories 1──* categories (parent_slug)
+category_aliases *──1 categories
 categories 1──* events                         articles *──1 ingestion_runs (optional)
 sources 1──* article_links *──1 articles
 users 1──* auth_sessions        users 1──* bookmarks *──1 articles
@@ -58,11 +68,28 @@ Indexes: `(email, created_at)`, `created_at`, `request_ip`.
 | user_agent | varchar(255) | yes | |
 
 ### Reference data (`news_models.py`)
-**`regions`**: `id` varchar(32) PK, `name` varchar(80), `blurb` varchar(200). 6 rows.
+**`regions`**: `id` varchar(32) PK, `name` varchar(80), `blurb` varchar(200), `kind` (`continent` or `subregion`), `parent_id` → regions.id (a subregion's continent), `position`. 28 rows: 7 continents (the original 6 plus Antarctica) and 21 UN M49 subregions.
 
-**`countries`**: `code` varchar(8) PK (ISO-style, plus historical `SU`), `name` varchar(120), `region_id` → regions.id. 36 rows.
+**`countries`**: `code` varchar(8) PK (ISO 3166-1 alpha-2, plus `EU` and the historical `SU`), `name` varchar(120), `region_id` → regions.id (the continent), `subregion_id` → regions.id (nullable), `alpha3` (unique), `m49`, `independent` (as given in ISO 3166-1; NULL for EU and SU), `kind` (NULL, `supranational` or `historical`), `aliases` JSON (official and other names, used for matching). 251 rows: all 249 ISO 3166-1 entries, plus EU and SU.
+- Source: `lib/pulse/data/reference/` holds the UN M49 and ISO 3166-1 tables as read on 2026-12-17; `scripts/build-world-geography.mjs` turns them into `lib/pulse/data/worldCountries.ts`. Display names are CLDR's common English names; the 36 names used before are kept.
 
-**`categories`**: `slug` varchar(64) PK, `name` varchar(120), `short` varchar(60), `description` varchar(300), `related` JSON (list of slugs), `position` integer. 20 rows.
+**`places`**: places below the country. `id` varchar(80) PK, `name`, `kind` (`state`, `city`, `site`, `landmark` or `area`), `label` ("Province", "Union territory", …), `country_code` → countries (indexed), `parent_id` → places (a city's state; indexed), `iso_code` (ISO 3166-2, for subdivisions), `lat`/`lon` (only when documented; never guessed), `aliases` JSON, `origin` (`curated` or `ingested`), `created_at`. 47 rows on 2026-12-17: 30 story places and 17 states/provinces (every ISO 3166-2 code checked against the ISO 3166-2 tables).
+
+**`organisations`**: international organisations. `id` varchar(64) PK, `name`, `acronym`, `kind` (`un-system`, `alliance`, `regional-bloc`, …), `aliases` JSON, `origin`, `created_at`. 48 curated rows.
+
+**`article_places`**, **`article_organisations`**: PK (`article_id` → articles ON DELETE CASCADE, `place_id` / `organisation_id`, indexed), `position`. A story is linked to an organisation only when it names it.
+
+**`categories`**: the category tree. `slug` varchar(64) PK, `name` varchar(120), `short` varchar(60), `description` varchar(300), `related` JSON (list of slugs), `position` integer.
+- `parent_slug` (FK → categories.slug, nullable, indexed) makes a subcategory, at any depth. Subcategory slugs are `<parent>--<name>`, e.g. `sports--cricket`.
+- `active` boolean: retired categories stay as rows with `active=false`, so old rows that point at them stay valid.
+- `origin`: `curated` (from the seed, which may retire it) or `custom` (added by an operator; the seed never touches it).
+- 2026-12-17: 211 active rows (20 top-level, 191 subcategories) and 18 retired rows (the old flat slugs).
+
+**`category_aliases`**: `alias` varchar(64) PK, `category_slug` FK → categories.slug. Old slugs that keep working (saved follows, links, older ingestion payloads), e.g. `environment` → `climate-environment`. 18 rows.
+
+**`article_categories`**: every category an article belongs to. PK (`article_id` FK → articles ON DELETE CASCADE, `category_slug` FK → categories, indexed), `role` (`primary`, `secondary` or `sub`), `position`.
+- `articles.category_slug` keeps the primary one, so existing queries keep working.
+- Migration `0002` back-filled one `primary` row per existing article.
 
 **`sources`**
 | Column | Type | Notes |
@@ -71,6 +98,8 @@ Indexes: `(email, created_at)`, `created_at`, `request_ip`.
 | name | varchar(160) | unique |
 | homepage | varchar(500) | nullable |
 | kind | varchar(16) | `reference`, `official` or `publisher` |
+| publisher_type | varchar(24) | nullable: `news-agency`, `newspaper`, `broadcaster`, `magazine`, `digital-news`, `public-body`, `intergovernmental`, `research`, `journal`, `university`, `company`, `sports-body`, `reference`, `other` (0004) |
+| country_code | varchar(8) | nullable → countries; the publisher's home country (0004) |
 | active | boolean | |
 | created_at | timestamptz | |
 
@@ -101,7 +130,12 @@ Indexes: `(email, created_at)`, `created_at`, `request_ip`.
 
 **`article_countries`**: PK `(article_id, country_code)`. `article_id` → articles ON DELETE CASCADE; `country_code` → countries (indexed). `position` keeps the order.
 
-**`article_links`**: `id` PK, `article_id` → articles CASCADE (indexed), `source_id` → sources, `url` varchar(1000), `kind` varchar(16), `position`.
+**`article_links`**: one source of an article. `id` PK, `article_id` → articles CASCADE (indexed), `source_id` → sources (indexed), `url` varchar(1000), `kind` varchar(16), `position`; unique (`article_id`, `url`). Since `0004`:
+- `role`: `primary` (the original report or document), `secondary` (an independent report) or `background` (reference reading). Wikipedia is always `background`, never an original source.
+- `source_type`: `news-report`, `official-page`, `official-document`, `press-release`, `statement`, `research-paper`, `court-ruling`, `data` or `reference`.
+- `headline`, `author`, `published_value` + `published_precision`: only as printed on the page, once it has been read (for an ingested article's own link, as given by the publisher's feed).
+- `verification` (`verified`, `unverified` (default) or `unreachable`; indexed), `checked_on`, `check_method` (`http` or `browser`). `verified` needs a recorded check; the seed refuses one without it and ingestion never sets it.
+- On 2026-12-17: 69 Wikipedia links are background; the 11 official links (NASA ×3, CERN ×2, UNFCCC ×2, WHO ×2, ISRO, Copernicus) are primary; all 80 are unverified and have no headline or date yet (the Stage 4 source audit reads them).
 
 **`events`**
 | Column | Type | Notes |
@@ -144,11 +178,13 @@ Indexes: `(email, created_at)`, `created_at`, `request_ip`.
 - `hidden` is set by "clear history". It hides the row from history but keeps it for the streak.
 - Uncompleted openings older than 30 days are deleted when the user opens another story.
 
-## 4. Current contents (2026-12-16, development database)
+## 4. Current contents (2026-12-16, development database; geography rows as of 2026-12-17)
 | Table | Rows | Table | Rows |
 |---|---|---|---|
-| regions | 6 | articles | **70, all `curated`; 0 ingested** |
-| countries | 36 | article_countries | 89 |
+| regions | 28 | articles | **70, all `curated`; 0 ingested** |
+| countries | 251 | article_countries | 89 |
+| places | 47 | article_places | 44 |
+| organisations | 48 | article_organisations | 19 |
 | categories | 20 | article_links | 80 |
 | sources | 7 | events | 6 |
 | ingestion_runs | 0 | users | 4 (all `@example.com` test accounts) |

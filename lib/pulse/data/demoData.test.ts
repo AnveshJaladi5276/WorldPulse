@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import images from "../../assets/newsImages.json";
-import { CATEGORY_BY_SLUG, CATEGORIES } from "./categories";
+import { DEFAULT_TAXONOMY as tax } from "../taxonomy";
 import { COUNTRY_BY_CODE, REGIONS } from "./geography";
 import { DEMO_EVENTS, DEMO_STORIES } from "./demoStories";
 
@@ -10,7 +10,7 @@ const storyIds = new Set(DEMO_STORIES.map((s) => s.id));
 describe("demo data integrity", () => {
   it("has unique story ids", () => expect(storyIds.size).toBe(DEMO_STORIES.length));
   it.each(DEMO_STORIES.map((s) => [s.id, s] as const))("%s is well-formed", (_, s) => {
-    expect(CATEGORY_BY_SLUG.has(s.category), s.category).toBe(true);
+    expect(tax.top.some((c) => c.slug === s.category), s.category).toBe(true);
     for (const c of s.countries) expect(COUNTRY_BY_CODE.has(c), c).toBe(true);
     if (s.image) expect(imageIds.has(s.image.id), s.image.id).toBe(true);
     if (s.eventId) expect(DEMO_EVENTS.some((e) => e.id === s.eventId), s.eventId).toBe(true);
@@ -27,10 +27,13 @@ describe("demo data integrity", () => {
       for (const r of e.related) expect(DEMO_EVENTS.some((x) => x.id === r), r).toBe(true);
     }
   });
-  it("covers every region and many categories", () => {
+  it("covers every region and most categories, and says which have no stories", () => {
     const regions = new Set(DEMO_STORIES.flatMap((s) => s.countries.map((c) => COUNTRY_BY_CODE.get(c)!.region)));
-    for (const r of REGIONS) expect(regions.has(r.id), r.id).toBe(true);
-    const cats = new Set(DEMO_STORIES.map((s) => s.category));
-    expect(cats.size).toBe(CATEGORIES.length);
+    // Every inhabited continent has a story; Antarctica has none yet (nothing is invented for it).
+    expect(REGIONS.filter((r) => !regions.has(r.id)).map((r) => r.id)).toEqual(["antarctica"]);
+    const used = new Set(DEMO_STORIES.flatMap((s) => [...tax.ofStory(s)]));
+    const empty = tax.top.filter((c) => !used.has(c.slug)).map((c) => c.slug);
+    // Honest state of the curated collection: no story is invented to fill these.
+    expect(empty).toEqual(["real-estate-housing"]);
   });
 });
