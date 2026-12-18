@@ -2,12 +2,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { COUNTRIES, countryName, REGIONS } from "@/lib/pulse/data/geography";
+import { COUNTRIES, countryName } from "@/lib/pulse/data/geography";
 import { globeSearch, type GlobePlace, type SeekPhase } from "@/lib/pulse/globe/searchLink";
 import { resolveSearch, type GlobeHit, type GlobeSearchRequest } from "@/lib/pulse/globe/searchResults";
+import type { Story } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
 import { Icon } from "../ui/Icon";
-import { SaveButton, StoryImage, StoryMeta, TextButton } from "../ui/primitives";
+import { OriginalLink, SaveButton, StoryCard, StoryImage, StoryMeta, TextButton } from "../ui/primitives";
 
 interface Spot {
   /** What was searched, as shown on the card. */
@@ -21,8 +22,14 @@ interface Spot {
   all: GlobeHit[];
   /** Stories matching the search in all (including those with no place on the map). */
   total: number;
-  status: "spinning" | "shown" | "none";
+  /** Not about a place: the news to pop up once Earth has vanished, and whether it matched exactly. */
+  news: Story[];
+  related: Story[];
+  exact: boolean;
+  /** shown: a story on its pin; list: the news without the globe; none: nothing found. */
+  status: "spinning" | "shown" | "list" | "none";
 }
+const NEWS_SHOWN = 6;
 
 const place = (h: GlobeHit): GlobePlace => ({ key: h.key, lat: h.lat, lon: h.lon });
 /** "Cannes, France" when the pin is on a place, else the country. */
@@ -33,7 +40,8 @@ const GAP = 34;
 /**
  * Search on the globe: Earth spins up while it "looks", slows down and stops with the best match's
  * country facing you, and the story pops out of a pin there. Other matching countries get small
- * pins you can pick. Registered as the dashboard's search runner (see `globeSearch`).
+ * pins you can pick. A search that isn't about a place (a topic, a headline, a date) has nowhere to
+ * land: Earth spins, vanishes, and the matching news pops up in its place. Registered as the dashboard's search runner (see `globeSearch`).
  */
 export function SearchSpotlight() {
   const { service, navigate, openStory, route } = usePulse();
@@ -61,19 +69,15 @@ export function SearchSpotlight() {
   // The search runner: pick what to pin, then ask the globe to spin and land on it.
   const run = useCallback(
     (req: GlobeSearchRequest) => {
-      const r = resolveSearch(service, req, COUNTRIES, (c) => service.taxonomy.name(c), REGIONS);
-      const { top, others, total } = r;
-      if (total && !top) {
-        // Matches, but none with a place on the map: show them as a list, as before.
-        globeSearch.release();
-        setSpot(null);
-        navigate("explore", r.explore);
-        return;
-      }
+      const r = resolveSearch(service, req, COUNTRIES, (c) => service.taxonomy.name(c), [...service.geo.continents, ...service.geo.subregions()]);
+      const { others, total } = r;
+      const listed = r.mode === "news" && total > 0;
+      const top = listed ? null : r.top;
+      const news = listed ? r.results.slice(0, NEWS_SHOWN) : [];
+      const related = news.length && news.length < 3 ? service.related(news[0], NEWS_SHOWN).filter((s) => !news.includes(s)).slice(0, 3) : [];
       const start = () => {
-        if (top) globeSearch.seek(place(top), others.map(place), reduced);
-        else globeSearch.seek(null, [], reduced);
-        setSpot({ q: r.label, explore: r.explore, current: top, hits: top ? [top, ...others] : [], all: r.all, total, status: "spinning" });
+        globeSearch.seek(top && place(top), top ? others.map(place) : [], reduced, listed);
+        setSpot({ q: r.label, explore: r.explore, current: top, hits: top ? [top, ...others] : [], all: r.all, total, news, related, exact: r.exact, status: "spinning" });
       };
       if (route.view !== "home") navigate("home");
       // From further down the page, go back up to the globe first.
@@ -109,6 +113,7 @@ export function SearchSpotlight() {
         const was = phase;
         phase = f.phase;
         if (s?.status === "spinning" && f.phase === "landed") setSpot({ ...s, status: "shown" });
+        if (s?.status === "spinning" && f.phase === "gone") setSpot({ ...s, status: "list" });
         if (s?.status === "spinning" && f.phase === "idle" && was === "land") setSpot({ ...s, status: "none" });
       }
       if (!s?.current) return;
@@ -194,8 +199,9 @@ export function SearchSpotlight() {
     if (route.view !== "home") close();
   }, [route.view, close]);
 
-  // On phones the card is a bottom sheet; the globe's zoom buttons step aside while it is open.
-  const sheet = mobile && spot?.status === "shown";
+  // On phones the card is a bottom sheet; the globe's zoom buttons step aside while it is open
+  // (and while there is no globe to zoom).
+  const sheet = (mobile && spot?.status === "shown") || spot?.status === "list";
   useEffect(() => {
     if (!sheet) return;
     document.documentElement.dataset.searchSheet = "";
@@ -231,9 +237,11 @@ export function SearchSpotlight() {
       ? `Searching the world for ${spot.q}`
       : spot?.status === "shown" && spot.current
         ? `${spot.current.story.headline}, in ${where(spot.current)}. ${spot.total} ${spot.total === 1 ? "story matches" : "stories match"}.`
-        : spot?.status === "none"
-          ? `No stories found for ${spot.q}`
-          : "";
+        : spot?.status === "list"
+          ? `${listTitle(spot)}.`
+          : spot?.status === "none"
+            ? `No stories found for ${spot.q}`
+            : "";
 
   const story = spot?.current?.story;
   const shown = spot?.status === "shown" && story;
@@ -263,6 +271,18 @@ export function SearchSpotlight() {
             <Icon name="close" className="size-3.5" />
           </button>
         </div>
+      )}
+
+      {spot?.status === "list" && (
+        <NewsPopup
+          spot={spot}
+          onClose={close}
+          onAll={() => {
+            const to = spot.explore;
+            close();
+            navigate("explore", { ...to, scope: "all" });
+          }}
+        />
       )}
 
       {spot?.current && (
@@ -353,6 +373,9 @@ export function SearchSpotlight() {
                     </button>
                   </h2>
                   {!mobile && <p className="mt-1.5 line-clamp-2 text-[12.5px] leading-relaxed text-wp-fg/65">{story.summary}</p>}
+                  <p className="mt-1.5 flex">
+                    <OriginalLink story={story} />
+                  </p>
                 </div>
               </div>
               <div className={`flex items-center justify-between gap-2 border-t border-wp-line ${mobile ? "px-3 py-2" : "px-4 py-2.5"}`}>
@@ -363,7 +386,7 @@ export function SearchSpotlight() {
                     onClick={() => {
                       const to = spot.explore;
                       close();
-                      navigate("explore", to);
+                      navigate("explore", { ...to, scope: "all" });
                     }}
                     className="rounded-full px-2.5 py-1 text-[12px] text-wp-fg/70 hover:bg-white/[0.07] hover:text-wp-fg"
                   >
@@ -380,5 +403,66 @@ export function SearchSpotlight() {
         </>
       )}
     </div>
+  );
+}
+
+const listTitle = (s: Spot) =>
+  s.exact ? `${s.total} ${s.total === 1 ? "story matches" : "stories match"} “${s.q}”` : `Nothing matches “${s.q}” exactly. The closest stories`;
+
+/** The news, popping up where Earth was: matches first, then related stories when there are few. */
+function NewsPopup({ spot, onClose, onAll }: { spot: Spot; onClose: () => void; onAll: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState<{ top: number; maxHeight: number }>();
+  // Under the search box, so the reader can search again; on short screens it may cover it.
+  useLayoutEffect(() => {
+    const measure = () => {
+      const box = document.querySelector("[data-hero-search]")?.getBoundingClientRect();
+      const top = Math.max(76, Math.min((box?.bottom ?? 76) + 16, window.innerHeight - 300));
+      setFit({ top, maxHeight: window.innerHeight - top - 16 });
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+  useEffect(() => {
+    const a = document.activeElement;
+    if (!a || a === document.body || a.matches("input[type=search]")) ref.current?.focus({ preventScroll: true });
+  }, []);
+  const cards = (stories: Story[], from: number) => (
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {stories.map((s, i) => (
+        <li key={s.id} className="wp-pop wp-glass-inset min-w-0 rounded-2xl p-3" style={{ animationDelay: `${(from + i) * 70}ms` }}>
+          <StoryCard story={s} variant="compact" headingLevel={3} />
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <section
+      ref={ref}
+      tabIndex={-1}
+      aria-label={`Search results for ${spot.q}`}
+      className="wp-glass-menu wp-fade-in pointer-events-auto absolute inset-x-2 mx-auto flex max-w-[1040px] flex-col overflow-hidden rounded-[22px] text-left outline-none sm:inset-x-6"
+      style={fit}
+    >
+      <header className="flex items-center justify-between gap-3 border-b border-wp-line px-4 py-2.5 sm:px-5">
+        <h2 className="min-w-0 text-[13.5px] font-semibold">{listTitle(spot)}</h2>
+        <div className="flex shrink-0 items-center gap-1.5">
+          {spot.total > spot.news.length && <TextButton onClick={onAll}>All results</TextButton>}
+          <button type="button" onClick={onClose} aria-label="Close search results" className="grid size-8 place-items-center rounded-full text-wp-fg/70 hover:bg-white/[0.07] hover:text-wp-fg">
+            <Icon name="close" className="size-3.5" />
+          </button>
+        </div>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-4">
+        {cards(spot.news, 0)}
+        {spot.related.length > 0 && (
+          <>
+            <h3 className="mt-5 mb-3 font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">Related stories</h3>
+            {cards(spot.related, spot.news.length)}
+          </>
+        )}
+      </div>
+    </section>
   );
 }

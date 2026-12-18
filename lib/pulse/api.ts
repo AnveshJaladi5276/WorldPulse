@@ -49,6 +49,8 @@ export interface TaxonomyData {
   organisations: Organisation[];
 }
 
+export const newsStatus = () => call<NewsStatus>("/news/status");
+
 export async function loadNews(): Promise<{ stories: Story[]; events: PulseEvent[]; status: NewsStatus; taxonomy: TaxonomyData }> {
   const [status, events, taxonomy] = await Promise.all([
     call<NewsStatus>("/news/status"),

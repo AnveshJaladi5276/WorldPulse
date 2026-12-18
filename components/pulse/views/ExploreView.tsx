@@ -36,7 +36,8 @@ const SORTS: [NonNullable<StoryQuery["sort"]>, string][] = [
 
 /**
  * Explore: free-text search plus category, subcategory, region, country, place, organisation and
- * sort filters, all combinable and kept in the URL.
+ * sort filters, all combinable and kept in the URL. Without a search it lists the latest news only;
+ * typing one (or arriving from the search bar, `scope=all`) looks through everything, old and new.
  */
 export function ExploreView() {
   const { service, route, setParams } = usePulse();
@@ -60,14 +61,18 @@ export function ExploreView() {
     organisation: organisation || undefined,
     sort: (p.sort as StoryQuery["sort"]) || "newest",
   };
-  const results = service.query(query);
+  const searching = !!p.q || p.scope === "all";
+  const found = p.q ? service.search(p.q, { ...query, text: undefined, sort: p.sort ? query.sort : undefined } as Omit<StoryQuery, "text" | "limit">) : null;
+  const results = found ? found.stories : service.query({ ...query, latest: !searching });
+  const older = searching ? 0 : service.query(query).length - results.length;
   const [text, setText] = useState(p.q ?? "");
   const [lastQ, setLastQ] = useState(p.q ?? "");
   if ((p.q ?? "") !== lastQ) {
     setLastQ(p.q ?? "");
     setText(p.q ?? "");
   }
-  const update = (k: string, v: string) => setParams({ ...p, [k]: v });
+  // Clearing the search goes back to the latest news.
+  const update = (k: string, v: string) => setParams({ ...p, [k]: v, ...(k === "q" && !v ? { scope: "" } : {}) });
   const active = [
     p.q && ["q", `“${p.q}”`],
     p.category && ["category", tax.name(p.category, true)],
@@ -79,7 +84,7 @@ export function ExploreView() {
   ].filter(Boolean) as [string, string][];
 
   return (
-    <ViewShell eyebrow="Explore" title="Search the world" intro="Search stories by headline, topic, place, category or source, then narrow with filters.">
+    <ViewShell eyebrow="Explore" title="Search the world" intro="The latest news. To find older stories, search by date, headline, topic or place.">
       <Panel as="div" className="p-4 sm:p-6">
         <form
           role="search"
@@ -102,7 +107,7 @@ export function ExploreView() {
               setText(e.target.value);
               if (!e.target.value) update("q", "");
             }}
-            placeholder="Search global news, countries, events, people and topics..."
+            placeholder="A headline, topic, place or date (26 December 2004)"
             className="h-12 w-full rounded-full border border-white/15 bg-black/70 pr-28 pl-11 text-[14.5px] placeholder:text-wp-muted focus:border-wp-fg/50 focus:outline-none"
           />
           <button type="submit" className="absolute top-1.5 right-1.5 bottom-1.5 rounded-full bg-wp-fg px-5 text-[13px] font-semibold text-black hover:bg-white">
@@ -150,13 +155,24 @@ export function ExploreView() {
 
       <Panel as="div" className="p-4 sm:p-6">
         <p className="mb-5 text-[13px] text-wp-muted" aria-live="polite">
-          {results.length} {results.length === 1 ? "story" : "stories"}
+          {searching
+            ? found && !found.exact && results.length
+              ? `Nothing matches “${p.q}” exactly. ${results.length} closest ${results.length === 1 ? "story" : "stories"}`
+              : `${results.length} ${results.length === 1 ? "story" : "stories"}, old and new`
+            : `${results.length} latest ${results.length === 1 ? "story" : "stories"}. Search to find older news.`}
         </p>
         {results.length ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {results.map((s) => (
               <StoryCard key={s.id} story={s} variant="feature" headingLevel={2} />
             ))}
+          </div>
+        ) : older > 0 ? (
+          <div className="py-10 text-center">
+            <p className="text-[15px]">Nothing here in the latest news.</p>
+            <button type="button" onClick={() => update("scope", "all")} className="mt-3 rounded-full bg-wp-fg px-5 py-2 text-[13px] font-semibold text-black hover:bg-white">
+              Search older news ({older})
+            </button>
           </div>
         ) : (
           <div className="py-10 text-center">

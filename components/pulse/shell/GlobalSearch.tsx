@@ -1,5 +1,6 @@
 "use client";
 
+import { placeNamed } from "@/lib/pulse/data/places";
 import { globeSearch } from "@/lib/pulse/globe/searchLink";
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { pulseActions, usePulseState } from "@/lib/pulse/store";
@@ -40,20 +41,26 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
   const go = (s: SearchSuggestion) => {
     setOpen(false);
     if (s.kind !== "story") pulseActions.rememberSearch(s.label);
-    // Picked suggestions play out on the globe too (countries, categories, topics and stories);
+    // Picked suggestions play out on the globe too: places land there, anything else makes way for the news;
     // events open their Intelligence page.
     const p = s.target.params ?? {};
     const onGlobe =
       s.target.view === "story"
         ? globeSearch.run({ storyId: p.id, q: text.trim() })
-        : s.target.view === "explore" && (p.country || p.category || p.q)
-          ? globeSearch.run({ country: p.country, category: p.category, q: p.q })
+        : s.target.view === "explore"
+          ? globeSearch.run(
+              p.place && placeNamed(s.label.split(" · ")[0])
+                ? { q: s.label.split(" · ")[0] }
+                : p.region
+                  ? { q: s.label }
+                  : { country: p.country, category: p.category, subcategory: p.subcategory, organisation: p.organisation, q: p.q ?? s.label },
+            )
           : false;
     if (onGlobe) setText(size === "hero" ? s.label : "");
     else {
       setText("");
       if (s.target.view === "story") openStory(p.id);
-      else navigate(s.target.view as View, s.target.params);
+      else navigate(s.target.view as View, s.target.view === "explore" ? { ...p, scope: "all" } : p);
     }
     onDone?.();
   };
@@ -113,7 +120,7 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
         autoComplete="off"
         autoFocus={autoFocus}
         value={text}
-        placeholder="Search global news, countries, events, people and topics..."
+        placeholder="Search any news, old or new: a headline, topic, place or date"
         onChange={(e) => {
           setText(e.target.value);
           setOpen(true);

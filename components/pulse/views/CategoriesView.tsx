@@ -43,14 +43,17 @@ export function CategoriesView() {
   // ?c= is a top-level category (old slugs still work); ?s= narrows to one of its subcategories.
   const selected = route.params.c ? tax.get(tax.rootOf(route.params.c) ?? route.params.c) : undefined;
   const sub = route.params.s ? tax.get(route.params.s) : undefined;
-  const counts = useMemo(() => service.categoryCounts(), [service]);
+  // The latest news per category; older stories are found by searching.
+  const counts = useMemo(() => service.categoryCounts(true), [service]);
+  const allCounts = useMemo(() => service.categoryCounts(), [service]);
   const f = filter.trim().toLowerCase();
   const subMatches = (slug: string) => (f ? tax.children(slug).filter((c) => c.name.toLowerCase().includes(f)) : []);
   const shown = tax.top.filter((c) => (c.name + " " + c.description).toLowerCase().includes(f) || subMatches(c.slug).length > 0);
 
   if (selected) {
     const sort = route.params.sort === "significance" ? "significance" : "newest";
-    const stories = service.query({ category: selected.slug, subcategory: sub?.slug, sort });
+    const stories = service.query({ category: selected.slug, subcategory: sub?.slug, sort, latest: true });
+    const older = (allCounts.get(sub?.slug ?? selected.slug) ?? 0) - stories.length;
     const children = tax.children(selected.slug);
     const base = (extra: Record<string, string> = {}) => ({ c: selected.slug, ...(sub ? { s: sub.slug } : {}), ...(sort === "significance" ? { sort } : {}), ...extra });
     return (
@@ -84,7 +87,7 @@ export function CategoriesView() {
               {children.map((c) => {
                 const n = counts.get(c.slug) ?? 0;
                 return (
-                  <Chip key={c.slug} active={sub?.slug === c.slug} onClick={() => setParams(base({ s: c.slug }))} title={`${n} ${n === 1 ? "story" : "stories"}`}>
+                  <Chip key={c.slug} active={sub?.slug === c.slug} onClick={() => setParams(base({ s: c.slug }))} title={`${n} latest ${n === 1 ? "story" : "stories"}`}>
                     <span className={n ? "" : "opacity-55"}>{c.name}</span>
                     <span className="ml-1.5 text-[11px] text-wp-muted tabular-nums">{n}</span>
                   </Chip>
@@ -96,7 +99,7 @@ export function CategoriesView() {
         <Panel as="div" className="p-4 sm:p-6">
           <div className="mb-5 flex items-center justify-between gap-3">
             <p className="text-[13px] text-wp-muted">
-              {stories.length} {stories.length === 1 ? "story" : "stories"}
+              {stories.length} latest {stories.length === 1 ? "story" : "stories"}
               {sub ? ` in ${sub.name}` : ""}
             </p>
             <TextButton onClick={() => navigate("categories")}>All categories</TextButton>
@@ -106,6 +109,17 @@ export function CategoriesView() {
               {stories.map((s) => (
                 <StoryCard key={s.id} story={s} variant="feature" headingLevel={2} />
               ))}
+            </div>
+          ) : older > 0 ? (
+            <div className="py-8 text-center">
+              <p className="text-[14px]">Nothing in {sub?.name ?? selected.name} in the latest news.</p>
+              <button
+                type="button"
+                onClick={() => navigate("explore", { category: selected.slug, subcategory: sub?.slug ?? "", scope: "all" })}
+                className="mt-3 rounded-full bg-wp-fg px-5 py-2 text-[13px] font-semibold text-black hover:bg-white"
+              >
+                Search older news ({older})
+              </button>
             </div>
           ) : (
             <div className="py-8 text-center">
@@ -156,7 +170,7 @@ export function CategoriesView() {
                   </p>
                 )}
                 <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-                  <span className="text-[12px] text-wp-muted tabular-nums">{(counts.get(c.slug) ?? 0) === 0 ? "No stories yet" : `${counts.get(c.slug)} ${counts.get(c.slug) === 1 ? "story" : "stories"}`}</span>
+                  <span className="text-[12px] text-wp-muted tabular-nums">{counts.get(c.slug) ? `${counts.get(c.slug)} latest` : allCounts.get(c.slug) ? "No latest news" : "No stories yet"}</span>
                   <button
                     type="button"
                     aria-pressed={following}

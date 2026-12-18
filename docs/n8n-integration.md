@@ -78,6 +78,12 @@ Only send places and organisations that the item itself names. World Pulse never
 - **Safe to retry:** sending the same link again returns `duplicate` with the existing id. A retry after a timeout cannot create a second copy.
 - HTTP errors are only for the whole request: 401 bad token, 503 ingestion off (no token set), 422 malformed body or more than 100 articles.
 
+## What readers see
+- **Latest news:** the dashboard shows reports published in the last 7 days (by `publishedAt`), newest first. Until 12 such reports exist, the newest older records fill the gap, so the page is never empty.
+- **Older news:** anything older leaves the dashboard by itself and stays in the database. Readers find it with the search bar, by date, headline, topic or place. Nothing needs deleting in n8n.
+- **Updates:** an open dashboard checks for new reports every 5 minutes and shows them without a reload.
+- **Original link:** every card and story links to `url` (the article) and names `source.name`. The story also links to the publisher's website, taken from the address of `url`. So send the publisher's own article link, not an aggregator's redirect link.
+
 ## Monitoring
 `GET /ingest/runs?limit=20` (same header) lists recent runs with their counts and rejection reasons, for WP-10.
 

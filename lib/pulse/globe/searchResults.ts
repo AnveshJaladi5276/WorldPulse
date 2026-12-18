@@ -1,4 +1,4 @@
-import { placeNamed, placeOfStory } from "../data/places";
+import { PLACES, placeNamed, placeOfStory } from "../data/places";
 import type { NewsService } from "../newsService";
 import type { RegionId, Story } from "../types";
 import { countryPoint } from "./countryPoints";
@@ -50,6 +50,8 @@ export interface GlobeSearchRequest {
   q?: string;
   country?: string;
   category?: string;
+  subcategory?: string;
+  organisation?: string;
   storyId?: string;
 }
 
@@ -64,6 +66,15 @@ export interface ResolvedSearch {
   total: number;
   /** Where "All results" goes. */
   explore: Record<string, string>;
+  /**
+   * "place": the search is about somewhere, so Earth stops there and the story pops out of a pin.
+   * "news": it is not (a topic, a headline, a date), so Earth spins, vanishes and `results` pop up.
+   */
+  mode: "place" | "news";
+  /** The matching stories, best first. */
+  results: Story[];
+  /** False when nothing matched everything typed and these are the closest stories. */
+  exact: boolean;
 }
 
 const fold = (s: string) => s.toLocaleLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
@@ -76,10 +87,11 @@ const fold = (s: string) => s.toLocaleLowerCase().normalize("NFD").replace(/[̀-
  * - a search naming (or picking) a country → that country's stories, mainly-about-it first, pinned
  *   at their places inside it;
  * - a search naming a region ("Europe") → that region's stories;
- * - anything else → matches ranked by significance.
+ * - words that include a country or place ("India elections") → the matches there;
+ * - anything else (a topic, a headline, a date) → not a place: the news itself, without the globe.
  */
 export function resolveSearch(
-  service: Pick<NewsService, "query" | "story">,
+  service: Pick<NewsService, "query" | "search" | "story">,
   req: GlobeSearchRequest,
   countries: { code: string; name: string }[],
   categoryLabel: (slug: string) => string,
@@ -90,8 +102,8 @@ export function resolveSearch(
   if (req.storyId) {
     const story = service.story(req.storyId);
     const top = story ? pinFor(story) : null;
-    if (!story) return { label: q, top: null, others: [], all: [], total: 0, explore: { q } };
-    return { label: q || story.headline, top, others: [], all: top ? [top] : [], total: 1, explore: q ? { q } : {} };
+    if (!story) return { label: q, top: null, others: [], all: [], total: 0, explore: { q }, mode: "news", results: [], exact: true };
+    return { label: q || story.headline, top, others: [], all: top ? [top] : [], total: 1, explore: q ? { q } : {}, mode: top ? "place" : "news", results: [story], exact: true };
   }
 
   const place = !req.country && !req.category && q ? placeNamed(q) : undefined;
@@ -103,7 +115,7 @@ export function resolveSearch(
     const { top, others, all } = globeHits(results);
     // Nothing happened exactly there: still go to the place, with what matches its name.
     const at = top && top.key === place.id ? top : top ? { ...top, key: place.id, code: place.country, place: place.name, lat: place.lat, lon: place.lon } : null;
-    return { label: place.name, top: at, others: others.filter((o) => o.key !== place.id), all: at ? [at, ...all.slice(1)] : all, total: results.length, explore: { q: place.name } };
+    return { label: place.name, top: at, others: others.filter((o) => o.key !== place.id), all: at ? [at, ...all.slice(1)] : all, total: results.length, explore: { q: place.name }, mode: at || !results.length ? "place" : "news", results, exact: true };
   }
 
   const named = req.country ?? (q ? countries.find((c) => fold(c.name) === fold(q) || c.code.toLowerCase() === fold(q))?.code : undefined);
@@ -113,18 +125,35 @@ export function resolveSearch(
     const results = [...inIt.filter((s) => s.countries[0] === named), ...inIt.filter((s) => s.countries[0] !== named)];
     const label = countries.find((c) => c.code === named)?.name ?? named;
     const { top, others, all } = globeHits(results, 6, named);
-    return { label, top, others, all, total: results.length, explore: { country: named } };
+    return { label, top, others, all, total: results.length, explore: { country: named }, mode: "place", results, exact: true };
   }
 
   const region = !req.category && q ? regions.find((r) => fold(r.name) === fold(q) || r.id === fold(q)) : undefined;
   if (region) {
     const results = service.query({ region: region.id, sort: "significance" });
     const { top, others, all } = globeHits(results);
-    return { label: region.name, top, others, all, total: results.length, explore: { region: region.id } };
+    return { label: region.name, top, others, all, total: results.length, explore: { region: region.id }, mode: top || !results.length ? "place" : "news", results, exact: true };
   }
 
-  const results = req.category ? service.query({ category: req.category, sort: "significance" }) : service.query({ text: q, sort: "significance" });
+  if (req.category || req.organisation) {
+    const picked = { category: req.category, subcategory: req.subcategory, organisation: req.organisation };
+    const results = service.query(picked);
+    const explore = Object.fromEntries(Object.entries(picked).filter(([, v]) => v)) as Record<string, string>;
+    return { label: q || categoryLabel(req.subcategory ?? req.category ?? ""), ...globeHits(results), total: results.length, explore, mode: "news", results, exact: true };
+  }
+
+  const { stories, exact } = service.search(q);
+  const codes = exact ? countriesIn(q, countries) : new Set<string>();
+  const there = stories.filter((s) => s.countries.some((c) => codes.has(c)));
+  const results = [...there, ...stories.filter((s) => !there.includes(s))];
   const { top, others, all } = globeHits(results);
-  const label = req.category ? categoryLabel(req.category) : q;
-  return { label, top, others, all, total: results.length, explore: req.category ? { category: req.category } : { q } };
+  return { label: q, top, others, all, total: results.length, explore: { q }, mode: top && codes.has(top.code) ? "place" : "news", results, exact };
+}
+
+/** Countries a longer search mentions, by their own name or by a place in them ("Paris Agreement" → FR). */
+function countriesIn(q: string, countries: { code: string; name: string }[]): Set<string> {
+  const words = (s: string) => ` ${fold(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  const text = words(q);
+  const named = [...countries, ...PLACES.map((p) => ({ code: p.country, name: p.name }))];
+  return new Set(named.filter((c) => text.includes(words(c.name))).map((c) => c.code));
 }

@@ -39,6 +39,18 @@ export function sourceStatus(story: Pick<Story, "sources">): SourceStatus {
   return verified === originals.length ? "verified" : "partly-verified";
 }
 
+/** Where the story comes from: the original article or document, and the publisher's own website. */
+export function originalLink(story: Pick<Story, "sources">): { publisher: string; url: string; site: string; host: string } | null {
+  const link = originalSources(story)[0];
+  if (!link) return null;
+  try {
+    const u = new URL(link.url);
+    return { publisher: link.publisher, url: link.url, site: u.origin, host: u.hostname.replace(/^www\./, "") };
+  } catch {
+    return null;
+  }
+}
+
 export const SOURCE_STATUS_LABEL: Record<SourceStatus, string> = {
   verified: "Sources verified",
   "partly-verified": "Partly verified",

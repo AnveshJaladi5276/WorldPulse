@@ -6,6 +6,7 @@ import { NEWS_IMAGES } from "@/lib/assets/newsImages";
 import { floatStyle } from "@/lib/pulse/ui/float";
 import { countryName } from "@/lib/pulse/data/geography";
 import { formatRange } from "@/lib/pulse/dates";
+import { originalLink } from "@/lib/pulse/sources";
 import { pulseActions, usePulseState } from "@/lib/pulse/store";
 import type { Story } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
@@ -141,6 +142,26 @@ export function StoryMeta({ story, compact = false }: { story: Story; compact?: 
   );
 }
 
+/** Straight to the original article (or document) at its publisher. */
+export function OriginalLink({ story }: { story: Story }) {
+  const o = originalLink(story);
+  if (!o) return null;
+  return (
+    <a
+      href={o.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={`Open the original at ${o.publisher} (${o.host})`}
+      className="inline-flex min-w-0 items-center gap-1 text-[12px] text-wp-muted underline decoration-white/20 underline-offset-4 hover:text-wp-fg"
+    >
+      <span className="sr-only">Original article at </span>
+      <span className="truncate">{o.publisher}</span>
+      <Icon name="external" className="size-3 shrink-0" />
+      <span className="sr-only">(opens in a new tab)</span>
+    </a>
+  );
+}
+
 export function SaveButton({ id, className = "" }: { id: string; className?: string }) {
   const { saved } = usePulseState();
   const on = saved.some((x) => x.id === id);
@@ -203,7 +224,7 @@ export function StoryCard({ story, variant, headingLevel = 3 }: { story: Story; 
 
   if (variant === "lead")
     return (
-      <article className="wp-glass-inset grid h-full grid-rows-[auto_1fr] overflow-hidden rounded-[20px]">
+      <article className="wp-glass-inset min-w-0 grid h-full grid-rows-[auto_1fr] overflow-hidden rounded-[20px]">
         <button type="button" onClick={open} tabIndex={-1} aria-hidden className="block">
           <StoryImage story={story} sizes="(min-width: 1024px) 60vw, 100vw" className="aspect-[16/9]" priority />
         </button>
@@ -213,7 +234,10 @@ export function StoryCard({ story, variant, headingLevel = 3 }: { story: Story; 
           <p className="max-w-2xl text-[15px] leading-relaxed text-wp-fg/75">{story.summary}</p>
           <div className="mt-auto flex items-center justify-between gap-3 pt-2">
             <TextButton onClick={open}>Read more</TextButton>
-            <SaveButton id={story.id} />
+            <span className="ml-auto flex min-w-0 items-center gap-3">
+              <OriginalLink story={story} />
+              <SaveButton id={story.id} />
+            </span>
           </div>
         </div>
       </article>
@@ -221,7 +245,7 @@ export function StoryCard({ story, variant, headingLevel = 3 }: { story: Story; 
 
   if (variant === "feature")
     return (
-      <article className="wp-glass-inset flex h-full flex-col overflow-hidden rounded-[16px]">
+      <article className="wp-glass-inset min-w-0 flex h-full flex-col overflow-hidden rounded-[16px]">
         <button type="button" onClick={open} tabIndex={-1} aria-hidden className="block">
           <StoryImage story={story} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" className="aspect-[3/2]" />
         </button>
@@ -229,9 +253,14 @@ export function StoryCard({ story, variant, headingLevel = 3 }: { story: Story; 
           <StoryMeta story={story} compact />
           {title("text-[16px] leading-snug font-semibold")}
           <p className="line-clamp-3 text-[13px] leading-relaxed text-wp-fg/65">{story.summary}</p>
-          <div className="mt-auto flex items-center justify-between pt-2">
-            <TextButton onClick={open}>Read more</TextButton>
-            <SaveButton id={story.id} />
+          <div className="mt-auto flex items-center justify-between gap-3 pt-2">
+            <TextButton onClick={open} className="shrink-0">
+              Read more
+            </TextButton>
+            <span className="ml-auto flex min-w-0 items-center gap-2.5">
+              <OriginalLink story={story} />
+              <SaveButton id={story.id} />
+            </span>
           </div>
         </div>
       </article>
@@ -239,24 +268,28 @@ export function StoryCard({ story, variant, headingLevel = 3 }: { story: Story; 
 
   if (variant === "compact")
     return (
-      <article className="flex gap-3.5">
+      <article className="flex min-w-0 gap-3.5">
         <button type="button" onClick={open} tabIndex={-1} aria-hidden className="shrink-0">
           <StoryImage story={story} sizes="120px" className="aspect-square w-[84px] rounded-xl" />
         </button>
         <div className="min-w-0 flex-1">
           <StoryMeta story={story} compact />
           {title("mt-1 text-[14.5px] leading-snug font-semibold")}
+          <p className="mt-1 flex">
+            <OriginalLink story={story} />
+          </p>
         </div>
         <SaveButton id={story.id} className="mt-0.5" />
       </article>
     );
 
   return (
-    <article className="flex items-start gap-3">
+    <article className="flex min-w-0 items-start gap-3">
       <div className="min-w-0 flex-1">
         {title("text-[14.5px] leading-snug font-medium")}
-        <div className="mt-1">
+        <div className="mt-1 flex flex-wrap items-center gap-x-3">
           <StoryMeta story={story} compact />
+          <OriginalLink story={story} />
         </div>
       </div>
       <SaveButton id={story.id} />

@@ -2,7 +2,7 @@
 
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { COUNTRIES, countryName } from "@/lib/pulse/data/geography";
-import { formatFuzzy, localDay, monthName } from "@/lib/pulse/dates";
+import { formatFuzzy, localDay } from "@/lib/pulse/dates";
 import { usePulseState } from "@/lib/pulse/store";
 import { currentStreak, STREAK_RULE } from "@/lib/pulse/streak";
 import { href, usePulse } from "../PulseProvider";
@@ -119,7 +119,7 @@ function Snapshot() {
 function TopHeadlines() {
   const { service, navigate } = usePulse();
   const { lead, features, more } = useMemo(() => {
-    const recent = service.query({ limit: 24 });
+    const recent = service.query({ latest: true });
     const lead = recent.find((s) => s.image && s.significance >= 4) ?? recent[0];
     const rest = recent.filter((s) => s.id !== lead.id);
     const features = rest.filter((s) => s.image).slice(0, 4);
@@ -132,8 +132,8 @@ function TopHeadlines() {
         id="headlines-title"
         eyebrow="Top headlines"
         title="The most recent developments"
-        intro="Real past events, newest first. Each links to its original sources."
-        action={<TextButton onClick={() => navigate("explore")}>All stories</TextButton>}
+        intro="The latest news, newest first, each linked to its original source. For anything older, use the search bar."
+        action={<TextButton onClick={() => navigate("explore")}>All latest news</TextButton>}
       />
       <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
         <StoryCard story={lead} variant="lead" headingLevel={3} />
@@ -247,10 +247,10 @@ function Trending() {
   const [mode, setMode] = useState<TrendMode>("worldwide");
   const [country, setCountry] = useState("IN");
   const [category, setCategory] = useState("space-astronomy");
-  const all = useMemo(() => service.query(), [service]);
+  const all = useMemo(() => service.query({ latest: true }), [service]);
   const topics = useMemo(() => {
     if (mode === "country") return service.topicCounts(all.filter((s) => s.countries.includes(country)));
-    if (mode === "category") return service.topicCounts(service.query({ category }));
+    if (mode === "category") return service.topicCounts(service.query({ category, latest: true }));
     if (mode === "emerging") {
       const newest = Number(all[0].date.value.slice(0, 4));
       return service.topicCounts(all.filter((s) => Number(s.date.value.slice(0, 4)) >= newest - 2));
@@ -274,7 +274,7 @@ function Trending() {
         id="trending-title"
         eyebrow="Trending"
         title="Topics with the most weight"
-        intro="Ranked from the stories in World Pulse by significance and impact — not live reader activity."
+        intro="Ranked from the latest stories in World Pulse by significance and impact — not live reader activity."
         badge={<DemoBadge>{data.ingested > 0 ? "Computed from stored stories" : "Computed from demo data"}</DemoBadge>}
       />
       <div className="flex flex-wrap items-center gap-2">
@@ -336,15 +336,15 @@ function RegionalPulse() {
     <Panel aria-labelledby="regions-title" className="p-5 sm:p-7">
       <SectionHeader id="regions-title" eyebrow="Regional pulse" title="Around the world" />
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {/* Continents with stories (the collection has none in Antarctica yet). */}
-        {service.regions.filter((r) => service.query({ region: r.id, limit: 1 }).length > 0).map((r) => {
-          const stories = service.query({ region: r.id });
+        {/* Continents in the latest news. */}
+        {service.regions.filter((r) => service.query({ region: r.id, latest: true, limit: 1 }).length > 0).map((r) => {
+          const stories = service.query({ region: r.id, latest: true });
           const top = stories[0];
           return (
             <div key={r.id} className="wp-glass-inset flex flex-col rounded-2xl p-4">
               <div className="flex items-baseline justify-between gap-3">
                 <h3 className="font-display text-[17px] font-extrabold">{r.name}</h3>
-                <span className="text-[12px] text-wp-muted tabular-nums">{stories.length} stories</span>
+                <span className="text-[12px] text-wp-muted tabular-nums">{stories.length} latest</span>
               </div>
               <p className="text-[12.5px] text-wp-muted">{r.blurb}</p>
               {top && (
@@ -368,7 +368,7 @@ function RegionalPulse() {
 
 function CategorySpotlight() {
   const { service, navigate } = usePulse();
-  const counts = useMemo(() => service.categoryCounts(), [service]);
+  const counts = useMemo(() => service.categoryCounts(true), [service]);
   return (
     <Panel aria-labelledby="cats-title" className="p-5 sm:p-7">
       <SectionHeader id="cats-title" eyebrow="Categories" title="Browse by subject" action={<TextButton onClick={() => navigate("categories")}>All categories</TextButton>} />
@@ -376,7 +376,7 @@ function CategorySpotlight() {
         {service.taxonomy.top.map((c) => (
           <a key={c.slug} href={href("categories", { c: c.slug })} className="wp-glass-inset group rounded-xl px-3.5 py-3">
             <span className="block text-[13.5px] leading-snug text-wp-fg/90">{c.name}</span>
-            <span className="text-[11.5px] text-wp-muted tabular-nums">{counts.get(c.slug) ? `${counts.get(c.slug)} stories` : "No stories yet"}</span>
+            <span className="text-[11.5px] text-wp-muted tabular-nums">{counts.get(c.slug) ? `${counts.get(c.slug)} latest` : "No latest news"}</span>
           </a>
         ))}
       </div>
@@ -384,27 +384,57 @@ function CategorySpotlight() {
   );
 }
 
+/** Older news isn't listed on the dashboard: it is found by date, headline or topic. */
 function ArchiveTeaser() {
   const { service, navigate } = usePulse();
-  const today = useToday();
-  const month = today ? Number(today.slice(5, 7)) : 1;
-  const day = today ? Number(today.slice(8, 10)) : 1;
-  const onDay = today ? service.onThisDay(month, day) : [];
-  const inMonth = today ? service.thisMonthInHistory(month).slice(0, 4) : [];
-  const list = onDay.length ? onDay : inMonth;
+  const { firstYear, lastYear } = useMemo(() => service.snapshot(), [service]);
   return (
     <Panel depth={1} aria-labelledby="archive-teaser" className="flex flex-col p-5 sm:p-7">
-      <SectionHeader id="archive-teaser" eyebrow="Historical archive" title={onDay.length ? "On this day" : `${today ? monthName(month) : "This month"} in history`} />
-      <div className="flex flex-col gap-4">
-        {list.map((s) => (
-          <StoryCard key={s.id} story={s} variant="line" />
-        ))}
-        {today && list.length === 0 && <p className="text-[14px] text-wp-muted">Nothing from this month in the demo archive yet.</p>}
-      </div>
+      <SectionHeader id="archive-teaser" eyebrow="Historical archive" title="Looking for older news?" />
+      <OldNewsSearch onSearch={(q) => navigate("archive", { q })} />
+      <p className="mt-3 text-[13px] leading-relaxed text-wp-muted">
+        The dashboard shows the latest news only. Everything from {firstYear} to {lastYear} is one search away.
+      </p>
       <TextButton className="mt-auto self-start pt-5" onClick={() => navigate("archive")}>
-        Open the archive
+        Search by date
       </TextButton>
     </Panel>
+  );
+}
+
+/** Search box for older news: a date, a headline or any words. */
+export function OldNewsSearch({ value = "", onSearch }: { value?: string; onSearch: (q: string) => void }) {
+  const [text, setText] = useState(value);
+  const [was, setWas] = useState(value);
+  if (value !== was) {
+    setWas(value);
+    setText(value);
+  }
+  return (
+    <form
+      role="search"
+      className="relative"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (text.trim()) onSearch(text.trim());
+      }}
+    >
+      <Icon name="search" className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-wp-muted" />
+      <input
+        type="search"
+        aria-label="Search older news by date, headline or topic"
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          if (!e.target.value && value) onSearch("");
+        }}
+        placeholder="26 December 2004, a headline, a topic..."
+        className="h-11 w-full rounded-full border border-white/15 bg-black/70 pr-24 pl-11 text-[14px] placeholder:text-wp-muted focus:border-wp-fg/50 focus:outline-none"
+      />
+      <button type="submit" className="absolute top-1.5 right-1.5 bottom-1.5 rounded-full bg-wp-fg px-4 text-[13px] font-semibold text-black hover:bg-white">
+        Search
+      </button>
+    </form>
   );
 }
 
@@ -414,7 +444,7 @@ function IntelligenceTeaser() {
     <Panel depth={1} aria-labelledby="intel-teaser" className="flex flex-col p-5 sm:p-7">
       <SectionHeader id="intel-teaser" eyebrow="Intelligence" title="Events, explained" />
       <ul className="flex flex-col divide-y divide-white/[0.07]">
-        {service.events().slice(0, 5).map((e) => (
+        {service.latestEvents().slice(0, 5).map((e) => (
           <li key={e.id}>
             <button type="button" onClick={() => navigate("intelligence", { event: e.id })} className="group flex w-full items-center justify-between gap-4 py-3 text-left">
               <span>
@@ -427,6 +457,7 @@ function IntelligenceTeaser() {
             </button>
           </li>
         ))}
+        {service.latestEvents().length === 0 && <li className="py-3 text-[14px] text-wp-muted">No tracked event is in the latest news. Search for an event by name to open it.</li>}
       </ul>
       <TextButton className="mt-auto self-start pt-5" onClick={() => navigate("intelligence")}>
         Open Intelligence

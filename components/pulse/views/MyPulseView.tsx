@@ -131,13 +131,13 @@ function Overview() {
   );
 }
 
-/** "For you": stories in followed categories/countries/topics that you haven't opened. */
+/** "For you": latest stories in followed categories/countries/topics that you haven't opened. */
 function Recommended() {
   const { service, navigate } = usePulse();
   const { follows, history } = usePulseState();
   const seen = new Set(history.map((h) => h.id));
   const picks = service
-    .query({ sort: "significance" })
+    .query({ sort: "significance", latest: true })
     .filter((s) => !seen.has(s.id))
     .filter(
       (s) =>

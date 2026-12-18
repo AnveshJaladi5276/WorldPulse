@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { globeHits, resolveSearch } from "./searchResults";
+import { DEMO_EVENTS, DEMO_STORIES } from "../data/demoStories";
+import { COUNTRIES } from "../data/geography";
+import { createNewsService } from "../newsService";
 import type { Story } from "../types";
 
 const story = (id: string, countries: string[]) => ({ id, countries }) as unknown as Story;
@@ -30,6 +33,7 @@ describe("resolveSearch", () => {
   const service = {
     query: (q: { country?: string; text?: string; category?: string }) =>
       q.country ? stories.filter((s) => s.countries.includes(q.country!)) : q.text ? stories : [],
+    search: () => ({ stories, exact: true }),
     story: (id: string) => stories.find((s) => s.id === id),
   };
   const countries = [
@@ -60,7 +64,7 @@ describe("resolveSearch", () => {
 
   it("other text is ranked as given, best match first", () => {
     const r = resolve({ q: "ocean" });
-    expect(r.top?.code).toBe("ID");
+    expect(r.results[0].id).toBe("tsunami");
     expect(r.explore).toEqual({ q: "ocean" });
   });
 });
@@ -118,5 +122,33 @@ describe("places on the globe", () => {
     expect(r.label).toBe("Europe");
     expect(r.explore).toEqual({ region: "europe" });
     expect(r.top?.code).toBe("FR");
+  });
+});
+
+describe("place or news", () => {
+  const real = createNewsService({ mode: "demo", stories: DEMO_STORIES, events: DEMO_EVENTS });
+  const resolve = (r: Parameters<typeof resolveSearch>[1]) => resolveSearch(real, r, COUNTRIES, (c) => c, real.geo.continents);
+
+  it("stops on a place when the search is about one", () => {
+    for (const q of ["India", "Cannes", "Europe", "Paris Agreement"]) {
+      const r = resolve({ q });
+      expect(r.mode, q).toBe("place");
+      expect(r.top, q).not.toBeNull();
+    }
+    expect(resolve({ storyId: "cannes-2025-panahi" }).mode).toBe("place");
+  });
+
+  it("shows the news without the globe for topics, headlines and dates", () => {
+    for (const q of ["Climate", "Artificial intelligence", "Higgs boson", "26 December 2004", "1969"]) {
+      const r = resolve({ q });
+      expect(r.mode, q).toBe("news");
+      expect(r.results.length, q).toBeGreaterThan(0);
+    }
+    expect(resolve({ category: "space-astronomy" }).mode).toBe("news");
+    expect(resolve({ q: "Space", category: "space-astronomy" }).explore).toEqual({ category: "space-astronomy" });
+  });
+
+  it("finds nothing for nonsense", () => {
+    expect(resolve({ q: "zzqqy" })).toMatchObject({ mode: "news", total: 0, results: [] });
   });
 });

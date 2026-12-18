@@ -30,7 +30,8 @@ export function IntelligenceView() {
       <Panel as="div" className="p-4 sm:p-6">
         <ClaimLegend />
         <ul className="mt-5 grid gap-3 md:grid-cols-2">
-          {service.events().map((e) => (
+          {service.latestEvents().length === 0 && <li className="py-4 text-[14px] text-wp-muted">No tracked event is in the latest news. Search for an event by name to open it.</li>}
+          {service.latestEvents().map((e) => (
             <li key={e.id}>
               <EventCard event={e} />
             </li>
@@ -72,22 +73,13 @@ function ClaimLegend() {
 
 /**
  * Daily briefing. No AI model is connected (₹0 budget), so this is assembled by plain rules from
- * the demo dataset and says so. Nothing here is presented as AI output.
+ * the latest stories and says so. Nothing here is presented as AI output.
  */
 function DailyBriefing() {
   const { service, openStory } = usePulse();
   const today = useToday();
   if (!today) return null;
-  const m = Number(today.slice(5, 7));
-  const d = Number(today.slice(8, 10));
-  const onDay = service.onThisDay(m, d);
-  const inMonth = service.thisMonthInHistory(m);
-  const top = service.query({ sort: "significance", limit: 3 });
-  const items = [
-    ...onDay.slice(0, 2).map((s) => ({ s, why: `On this day in ${s.date.value.slice(0, 4)}` })),
-    ...inMonth.filter((s) => !onDay.includes(s)).slice(0, 2).map((s) => ({ s, why: `This month in ${s.date.value.slice(0, 4)}` })),
-    ...top.filter((s) => !onDay.includes(s) && !inMonth.includes(s)).slice(0, 2).map((s) => ({ s, why: "Among the highest-impact events in the archive" })),
-  ].slice(0, 5);
+  const items = service.query({ latest: true, sort: "significance", limit: 5 }).map((s) => ({ s, why: formatFuzzy(s.date) }));
   return (
     <Panel depth={3} as="section" aria-labelledby="briefing-title" className="p-5 sm:p-7">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -100,7 +92,7 @@ function DailyBriefing() {
         <DemoBadge>Assembled by rules · not AI</DemoBadge>
       </div>
       <p className="mb-4 max-w-2xl text-[13px] text-wp-muted">
-        AI analysis isn&apos;t connected yet. This briefing is put together automatically from the demo archive — date matches and impact ratings — with no generated text.
+        AI analysis isn&apos;t connected yet. This briefing is the highest-impact stories in the latest news, picked by their ratings, with no generated text.
       </p>
       <ol className="flex flex-col divide-y divide-white/[0.07]">
         {items.map(({ s, why }) => (

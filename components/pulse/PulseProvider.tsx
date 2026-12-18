@@ -1,7 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
-import { loadNews } from "@/lib/pulse/api";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { loadNews, newsStatus, type NewsStatus } from "@/lib/pulse/api";
 import { DEMO_EVENTS, DEMO_STORIES } from "@/lib/pulse/data/demoStories";
 import { createNewsService, type NewsService } from "@/lib/pulse/newsService";
 import { configureStore, pulseActions } from "@/lib/pulse/store";
@@ -70,6 +70,10 @@ export interface DataStatus {
 
 const Ctx = createContext<PulseCtx | null>(null);
 
+/** How often an open dashboard asks whether new reports have arrived. */
+const CHECK_EVERY = 5 * 60_000;
+const versionOf = (s: NewsStatus) => [s.curated, s.ingested, s.latestPublishedAt, s.lastIngestionAt].join("|");
+
 const BUNDLED = { stories: DEMO_STORIES, events: DEMO_EVENTS };
 
 export function PulseProvider({ children, preview, email = null }: { children: ReactNode; preview: boolean; email?: string | null }) {
@@ -77,18 +81,20 @@ export function PulseProvider({ children, preview, email = null }: { children: R
   configureStore(email ? "account" : "device");
   // Start with the bundled curated records (identical to the seeded ones) so the page renders at
   // once, then switch to the API's data, which also includes ingested news.
-  const [dataset, setDataset] = useState<{ stories: Story[]; events: PulseEvent[]; status: DataStatus; taxonomy?: Taxonomy; geography?: Geography }>({
+  const [dataset, setDataset] = useState<{ stories: Story[]; events: PulseEvent[]; status: DataStatus; now?: number; taxonomy?: Taxonomy; geography?: Geography }>({
     ...BUNDLED,
     status: { source: "loading", curated: DEMO_STORIES.length, ingested: 0 },
   });
   const [attempt, setAttempt] = useState(0);
+  const version = useRef<string | null>(null);
   useEffect(() => {
     let live = true;
     loadNews()
-      .then(
-        (d) =>
-          live &&
-          setDataset({
+      .then((d) => {
+        if (!live) return;
+        version.current = versionOf(d.status);
+        setDataset({
+            now: Date.now(),
             stories: d.stories,
             events: d.events,
             status: { source: "api", curated: d.status.curated, ingested: d.status.ingested },
@@ -99,17 +105,37 @@ export function PulseProvider({ children, preview, email = null }: { children: R
               d.taxonomy.countries.length && d.taxonomy.places.length
                 ? createGeography({ regions: d.taxonomy.regions, countries: d.taxonomy.countries, places: d.taxonomy.places, organisations: d.taxonomy.organisations })
                 : undefined,
-          }),
-      )
-      .catch(() => live && setDataset({ ...BUNDLED, status: { source: "bundled", curated: DEMO_STORIES.length, ingested: 0 } }));
+        });
+      })
+      // Keep what is on screen if only a refresh failed.
+      .catch(() => live && version.current === null && setDataset({ ...BUNDLED, status: { source: "bundled", curated: DEMO_STORIES.length, ingested: 0 } }));
     return () => {
       live = false;
     };
   }, [attempt]);
   const reloadNews = useCallback(() => setAttempt((n) => n + 1), []);
+  // New reports appear by themselves: while the page is visible, check now and then (and when the
+  // reader comes back to it), and reload only if something changed.
+  useEffect(() => {
+    let last = Date.now();
+    const check = () => {
+      if (document.visibilityState !== "visible" || Date.now() - last < CHECK_EVERY - 1000) return;
+      last = Date.now();
+      newsStatus().then(
+        (s) => versionOf(s) !== version.current && reloadNews(),
+        () => {},
+      );
+    };
+    const id = window.setInterval(check, CHECK_EVERY);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, [reloadNews]);
   const data = dataset.status;
   const service = useMemo(
-    () => createNewsService({ mode: dataset.status.ingested > 0 ? "live" : "demo", stories: dataset.stories, events: dataset.events, taxonomy: dataset.taxonomy, geography: dataset.geography }),
+    () => createNewsService({ mode: dataset.status.ingested > 0 ? "live" : "demo", stories: dataset.stories, events: dataset.events, taxonomy: dataset.taxonomy, geography: dataset.geography, now: dataset.now }),
     [dataset],
   );
   const hash = useSyncExternalStore(subscribe, () => location.hash, () => "");

@@ -30,6 +30,7 @@ interface EarthCanvasProps {
 
 const TILT = TILT_RAD;
 const SUN = new THREE.Vector3(...SUN_DIR); // from the left; night side and city lights on the right
+const VANISH = 0.6; // seconds for Earth to shrink away after a search that isn't about a place (and to return)
 const CLOUD_DRIFT = 0.004; // rad/s, clouds slowly slide over the surface
 
 /** Full-screen Earth: auto-rotates west→east, drag to turn, ctrl/pinch or buttons to zoom. */
@@ -63,6 +64,9 @@ function Earth({ tier, reducedMotion, handleRef, centerY, debug }: EarthCanvasPr
   const { gl, camera, size, clock } = useThree();
   const controls = useRef<ComponentRef<typeof OrbitControls>>(null);
   const spinGroup = useRef<THREE.Group>(null);
+  const planet = useRef<THREE.Group>(null);
+  const vanish = useRef(false);
+  const presence = useRef(1); // 1 = Earth in full, 0 = gone
   const cloudMesh = useRef<THREE.Mesh>(null);
   const spin = useRef(createSpin(START_LONGITUDE));
   const zoomTarget = useRef<number | null>(null);
@@ -213,9 +217,13 @@ function Earth({ tier, reducedMotion, handleRef, centerY, debug }: EarthCanvasPr
     const s = spin.current;
     if (globeLink.factor() === null) {
       const req = globeSearch.takeRequest();
-      if (req) beginSearch(req.target, req.others, req.direct || reducedMotion);
+      if (req) {
+        vanish.current = req.vanish;
+        beginSearch(req.target, req.others, req.direct || reducedMotion);
+      }
       if (globeSearch.takeRelease()) {
         releaseSeek(s);
+        vanish.current = false;
         places.current = [];
         camMove.current = null;
         zoomTarget.current = fit;
@@ -224,6 +232,14 @@ function Earth({ tier, reducedMotion, handleRef, centerY, debug }: EarthCanvasPr
     const landing = seekPhase(s) === "land";
     stepSpin(s, dt, state.clock.elapsedTime, reducedMotion);
     if (spinGroup.current) spinGroup.current.rotation.y = s.angle;
+    // Vanishing starts as the spin slows down; a new search or closing the results brings Earth back.
+    const leaving = vanish.current && (seekPhase(s) === "idle" || (seekPhase(s) === "land" && landingProgress(s) > 0.5));
+    const step = reducedMotion ? 1 : Math.min(dt, 0.1) / VANISH;
+    presence.current = THREE.MathUtils.clamp(presence.current + (leaving ? -step : step), 0, 1);
+    if (planet.current) {
+      planet.current.visible = presence.current > 0;
+      planet.current.scale.setScalar(Math.max(1e-3, THREE.MathUtils.smootherstep(presence.current, 0, 1)));
+    }
     if (debug) document.documentElement.dataset.globeSpin = `${s.speed.toFixed(5)} ${s.interacting ? "drag" : "free"}`;
     if (cloudMesh.current && !reducedMotion) cloudMesh.current.rotation.y += CLOUD_DRIFT * Math.min(dt, 0.1);
 
@@ -270,7 +286,8 @@ function Earth({ tier, reducedMotion, handleRef, centerY, debug }: EarthCanvasPr
         pins.push({ key: pl.key, x: ((w.x + 1) / 2) * size.width, y: ((1 - w.y) / 2) * size.height, facing });
       }
     }
-    globeSearch.publish({ phase: seekPhase(s), pins });
+    const phase = seekPhase(s);
+    globeSearch.publish({ phase: vanish.current && phase === "idle" ? (presence.current === 0 ? "gone" : "land") : phase, pins });
   });
 
   return (
@@ -292,19 +309,21 @@ function Earth({ tier, reducedMotion, handleRef, centerY, debug }: EarthCanvasPr
         }}
         onEnd={() => endInteraction(spin.current, clock.elapsedTime)}
       />
-      <group rotation={[0, 0, TILT]}>
-        <group ref={spinGroup}>
-          <mesh material={earthMat}>
-            <sphereGeometry args={[1, tier === "low" ? 96 : 160, tier === "low" ? 48 : 80]} />
-          </mesh>
-          <mesh ref={cloudMesh} material={cloudMat} scale={1.008}>
-            <sphereGeometry args={[1, tier === "low" ? 72 : 128, tier === "low" ? 36 : 64]} />
-          </mesh>
+      <group ref={planet}>
+        <group rotation={[0, 0, TILT]}>
+          <group ref={spinGroup}>
+            <mesh material={earthMat}>
+              <sphereGeometry args={[1, tier === "low" ? 96 : 160, tier === "low" ? 48 : 80]} />
+            </mesh>
+            <mesh ref={cloudMesh} material={cloudMat} scale={1.008}>
+              <sphereGeometry args={[1, tier === "low" ? 72 : 128, tier === "low" ? 36 : 64]} />
+            </mesh>
+          </group>
         </group>
+        <mesh material={atmoMat} scale={ATMOSPHERE_RADIUS}>
+          <sphereGeometry args={[1, 96, 48]} />
+        </mesh>
       </group>
-      <mesh material={atmoMat} scale={ATMOSPHERE_RADIUS}>
-        <sphereGeometry args={[1, 96, 48]} />
-      </mesh>
     </>
   );
 }

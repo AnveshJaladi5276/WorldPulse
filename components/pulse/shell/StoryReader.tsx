@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { countryName } from "@/lib/pulse/data/geography";
 import { formatRange, localDay } from "@/lib/pulse/dates";
+import { originalLink } from "@/lib/pulse/sources";
 import { pulseActions, storeMode, usePulseState } from "@/lib/pulse/store";
 import { STREAK_RULE } from "@/lib/pulse/streak";
 import type { Story } from "@/lib/pulse/types";
@@ -31,6 +32,7 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
   const [seconds, setSeconds] = useState(0);
   const event = story.eventId ? service.event(story.eventId) : undefined;
   const related = service.related(story, 4);
+  const original = originalLink(story);
 
   // Active, visible reading time. The opening is recorded at once (history); the story counts
   // toward the streak only after enough visible seconds, and in account mode the server checks it.
@@ -125,6 +127,25 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
               ? "A short excerpt supplied by the publisher's feed. Read the full report at the source below."
               : "This is a short World Pulse summary written for the demo. Follow the sources below for the full account."}
           </p>
+
+          {original && (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <a
+                href={original.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-full bg-wp-fg px-5 py-2.5 text-[13.5px] font-semibold text-black hover:bg-white"
+              >
+                Read the original at {original.publisher}
+                <Icon name="external" className="size-3.5" />
+                <span className="sr-only">(opens in a new tab)</span>
+              </a>
+              <a href={original.site} target="_blank" rel="noopener noreferrer" className="text-[13px] text-wp-fg/75 underline decoration-white/25 underline-offset-4 hover:text-wp-fg">
+                Visit {original.host}
+                <span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            </div>
+          )}
 
           <OriginalSources story={story} />
           <BackgroundReading story={story} />

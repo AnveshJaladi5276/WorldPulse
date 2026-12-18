@@ -17,7 +17,8 @@ export interface PinOnScreen {
   /** 0 behind Earth … 1 facing the viewer. */
   facing: number;
 }
-export type SeekPhase = "idle" | "spinup" | "land" | "landed";
+/** "gone": the search wasn't about a place, so Earth has vanished to make room for the news. */
+export type SeekPhase = "idle" | "spinup" | "land" | "landed" | "gone";
 export interface GlobeRequest {
   id: number;
   /** null = no result: spin, slow down, carry on. */
@@ -25,6 +26,8 @@ export interface GlobeRequest {
   others: GlobePlace[];
   /** Skip the fast spin (reduced motion, or moving between results). */
   direct: boolean;
+  /** Vanish at the end of the spin (until released or the next search). */
+  vanish: boolean;
 }
 
 type Frame = { phase: SeekPhase; pins: PinOnScreen[] };
@@ -52,9 +55,9 @@ export const globeSearch = {
   setAttached(v: boolean) {
     attached = v;
   },
-  seek(target: GlobePlace | null, others: GlobePlace[], direct: boolean) {
+  seek(target: GlobePlace | null, others: GlobePlace[], direct: boolean, vanish = false) {
     releaseAsked = false;
-    request = { id: nextId++, target, others, direct };
+    request = { id: nextId++, target, others, direct, vanish };
     return request.id;
   },
   release() {

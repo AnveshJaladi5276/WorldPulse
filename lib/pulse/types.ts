@@ -234,6 +234,8 @@ export interface StoryQuery {
   from?: string;
   to?: string;
   sort?: "newest" | "oldest" | "significance";
+  /** Only the latest news (see LATEST); older stories are reached by searching. */
+  latest?: boolean;
   limit?: number;
 }
 

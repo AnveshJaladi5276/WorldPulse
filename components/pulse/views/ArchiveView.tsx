@@ -7,14 +7,15 @@ import { usePulse } from "../PulseProvider";
 import { GeoFilters } from "../ui/GeoFilters";
 import { Panel, StoryCard } from "../ui/primitives";
 import { ViewShell } from "./ExploreView";
-import { Select } from "./HomeView";
+import { OldNewsSearch, Select } from "./HomeView";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate();
 
 /**
- * Historical archive: browse by year → month → day, or by a custom date range, with region,
- * country, place and category filters. Results show as a timeline. Dates are only as precise as the record.
+ * Historical archive: search older news by date, headline or words, or pick a year → month → day or a
+ * custom date range, with region, country, place and category filters. Nothing is listed until the
+ * reader searches or picks something. Results show as a timeline. Dates are only as precise as the record.
  */
 export function ArchiveView() {
   const { service, route, setParams } = usePulse();
@@ -36,7 +37,10 @@ export function ArchiveView() {
   const geo = service.geo;
   const counts = useMemo(() => service.geoCounts(), [service]);
   const country = p.country ? (geo.resolveCountry(p.country) ?? p.country) : "";
-  const stories = service.query({ from, to, region: p.region || undefined, country: country || undefined, place: p.place || undefined, category: category || undefined, subcategory: p.subcategory || undefined, sort: p.sort === "newest" ? "newest" : "oldest" });
+  const filters = { from, to, region: p.region || undefined, country: country || undefined, place: p.place || undefined, category: category || undefined, subcategory: p.subcategory || undefined, sort: p.sort === "newest" ? ("newest" as const) : ("oldest" as const) };
+  const asked = Object.entries(p).some(([k, v]) => k !== "sort" && v);
+  const found = p.q ? service.search(p.q, filters) : { stories: asked ? service.query(filters) : [], exact: true };
+  const stories = found.stories;
   const years = useMemo(() => service.years(), [service]);
   const monthsInYear = useMemo(() => {
     if (!year) return [];
@@ -59,15 +63,14 @@ export function ArchiveView() {
   const decades = [...new Set(years.map((y) => Math.floor(y.year / 10) * 10))];
 
   return (
-    <ViewShell eyebrow="Historical archive" title="Browse through time" intro="Real past events, by year, month and day. Each record shows its date only as precisely as it is known.">
+    <ViewShell eyebrow="Historical archive" title="Search through time" intro="Older news, found by date, headline or topic. Each record shows its date only as precisely as it is known.">
       <Panel as="div" className="p-4 sm:p-6">
         <div className="flex flex-col gap-4">
+          <OldNewsSearch value={p.q ?? ""} onSearch={(q) => set({ q })} />
           <div>
             <p className="mb-2 font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">Year</p>
             <div className="flex flex-wrap gap-1.5">
-              <YearButton active={!year && !from} onClick={() => browse()}>
-                All
-              </YearButton>
+              {year && <YearButton active={false} onClick={() => browse()}>Any</YearButton>}
               {decades.map((dec) => (
                 <span key={dec} className="flex flex-wrap items-center gap-1.5">
                   <span className="ml-1 text-[11px] text-wp-muted">{dec}s</span>
@@ -133,11 +136,12 @@ export function ArchiveView() {
       </Panel>
 
       <Panel as="div" className="p-4 sm:p-6">
-        <p className="mb-5 text-[13px] text-wp-muted" aria-live="polite">
-          {stories.length} {stories.length === 1 ? "record" : "records"}
+        <p className={asked ? "mb-5 text-[13px] text-wp-muted" : "sr-only"} aria-live="polite">
+          {!found.exact && stories.length > 0 && `Nothing matches “${p.q}” exactly. Closest: `}
+          {asked && `${stories.length} ${stories.length === 1 ? "record" : "records"}`}
           {from || to ? ` · ${from ?? "…"} to ${to ?? "…"}` : ""}
         </p>
-        {stories.length ? <Timeline stories={stories} /> : <p className="py-8 text-center text-[14px] text-wp-muted">Nothing in the archive for this selection.</p>}
+        {!asked ? <p className="py-8 text-center text-[14px] text-wp-muted">Search for a date, a headline or a topic, or pick a year above.</p> : stories.length ? <Timeline stories={stories} /> : <p className="py-8 text-center text-[14px] text-wp-muted">Nothing in the archive for this selection.</p>}
       </Panel>
     </ViewShell>
   );
