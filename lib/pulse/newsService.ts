@@ -3,6 +3,7 @@ import { endOf, startOf } from "./dates";
 import { DEFAULT_GEOGRAPHY, type Geography } from "./geo";
 import { sourceStatus } from "./sources";
 import { DEFAULT_TAXONOMY, type Taxonomy } from "./taxonomy";
+import { plainWords, startsWord } from "./text";
 import type { PulseEvent, RegionId, SearchSuggestion, Story, StoryQuery } from "./types";
 
 export interface NewsDataset {
@@ -22,18 +23,16 @@ export interface TopicCount {
   score: number;
 }
 
-const norm = (s: string) => s.toLocaleLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-
 const FILLER = new Set("a an and the of in on at to for from by with about news latest is was were are what when where".split(" "));
 /** The words of a search, without punctuation or filler ("news about …"), unless that is all there is. */
 function termsOf(text: string): string[] {
-  const all = norm(text).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const all = plainWords(text).split(" ").filter(Boolean);
   const words = all.filter((t) => !FILLER.has(t));
   return words.length ? words : all;
 }
 
 function haystack(s: Story, tax: Taxonomy, geo: Geography): string {
-  return norm(
+  return plainWords(
     [
       s.headline,
       s.summary,
@@ -95,7 +94,8 @@ export function createNewsService(data: NewsDataset) {
         if (typed.from && (endOf(s.endDate ?? s.date) < typed.from || startOf(s.date) > typed.to!)) return false;
         if (typed.monthDay && !(s.date.precision === "day" && s.date.value.endsWith(typed.monthDay))) return false;
         if (!typed.years.every((y) => h.includes(y) || (startOf(s.date) <= `${y}-12-31` && endOf(s.endDate ?? s.date) >= `${y}-01-01`))) return false;
-        if (!terms.every((t) => h.includes(t))) return false;
+        // Words are matched from their start, so "putin" isn't found in "computing".
+        if (!terms.every((t) => ` ${h}`.includes(` ${t}`))) return false;
       }
       return true;
     });
@@ -107,26 +107,27 @@ export function createNewsService(data: NewsDataset) {
 
   /** Matches among places, subjects, events and the latest news; older stories are suggested by the API. */
   function suggest(text: string, limit = 8): SearchSuggestion[] {
-    const t = norm(text.trim());
+    const t = plainWords(text);
     if (t.length < 2) return [];
+    const is = (name?: string) => !!name && plainWords(name) === t;
     const out: SearchSuggestion[] = [];
-    for (const c of geo.countries) if (norm(c.name).includes(t)) out.push({ kind: "country", label: c.name, target: { view: "explore", params: { country: c.code } } });
-    for (const r of geo.subregions()) if (norm(r.name).includes(t)) out.push({ kind: "region", label: r.name, target: { view: "explore", params: { region: r.id } } });
+    for (const c of geo.countries) if (startsWord(c.name, t) || c.aliases?.some(is)) out.push({ kind: "country", label: c.name, target: { view: "explore", params: { country: c.code } } });
+    for (const r of geo.subregions()) if (startsWord(r.name, t)) out.push({ kind: "region", label: r.name, target: { view: "explore", params: { region: r.id } } });
     for (const p of geo.places)
-      if (norm(p.name).includes(t) || p.aliases?.some((a) => norm(a) === t))
+      if (startsWord(p.name, t) || p.aliases?.some(is))
         out.push({ kind: "place", label: `${p.name} · ${geo.countryName(p.country)}`, target: { view: "explore", params: { country: p.country, place: p.id } } });
     for (const o of geo.organisations)
-      if (norm(o.name).includes(t) || (o.acronym && norm(o.acronym) === t))
+      if (startsWord(o.name, t) || is(o.acronym))
         out.push({ kind: "organisation", label: o.acronym ? `${o.acronym} · ${o.name}` : o.name, target: { view: "explore", params: { organisation: o.id } } });
     for (const c of taxonomy.all)
-      if (norm(c.name).includes(t)) {
+      if (startsWord(c.name, t)) {
         const root = taxonomy.rootOf(c.slug)!;
         const params: Record<string, string> = c.parent ? { category: root, subcategory: c.slug } : { category: c.slug };
         out.push({ kind: "category", label: c.parent ? `${c.name} · ${taxonomy.name(root, true)}` : c.name, target: { view: "explore", params } });
       }
-    for (const e of data.events) if (norm(e.title).includes(t)) out.push({ kind: "event", label: e.title, target: { view: "intelligence", params: { event: e.id } } });
+    for (const e of data.events) if (startsWord(e.title, t)) out.push({ kind: "event", label: e.title, target: { view: "intelligence", params: { event: e.id } } });
     const topics = new Set<string>();
-    for (const s of data.stories) for (const tp of s.topics) if (norm(tp).includes(t)) topics.add(tp);
+    for (const s of data.stories) for (const tp of s.topics) if (startsWord(tp, t)) topics.add(tp);
     for (const tp of topics) out.push({ kind: "topic", label: tp, target: { view: "explore", params: { q: tp } } });
     for (const s of query({ text, limit: 5 })) out.push({ kind: "story", label: s.headline, target: { view: "story", params: { id: s.id } } });
     return out.slice(0, limit);

@@ -4,7 +4,7 @@ import { useId, useMemo, useState } from "react";
 import type { Geography } from "@/lib/pulse/geo";
 
 const field =
-  "h-8 rounded-full border border-white/15 bg-black px-3 text-[12.5px] text-wp-fg focus:border-wp-fg/50 focus:outline-none";
+  "wp-touch h-8 rounded-full border border-white/15 bg-black px-3 text-[12.5px] text-wp-fg focus:border-wp-fg/50 focus:outline-none";
 const plural = (n?: number) => (n === undefined ? "" : n ? `${n} ${n === 1 ? "story" : "stories"}` : "no stories yet");
 
 export interface GeoValue {

@@ -46,7 +46,7 @@ export function EarthBackground({ centerY = 0.62, controls = true }: { centerY?:
           </ZoomButton>
           <span aria-hidden className="mx-2 h-px bg-wp-line" />
           <ZoomButton label="Reset Earth view" onClick={() => handle.current?.reset()}>
-            <span className="text-[11px]">⟲</span>
+            <span className="text-[14px]">⟲</span>
           </ZoomButton>
         </div>
       )}
@@ -61,7 +61,7 @@ function ZoomButton({ label, onClick, children }: { label: string; onClick: () =
       aria-label={label}
       title={label}
       onClick={onClick}
-      className="grid size-10 place-items-center text-lg leading-none text-wp-fg/80 transition-colors hover:bg-white/8 hover:text-wp-fg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-wp-fg/60"
+      className="wp-touch grid size-10 place-items-center text-lg leading-none text-wp-fg/80 transition-colors hover:bg-white/8 hover:text-wp-fg focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-wp-fg/60"
     >
       {children}
     </button>

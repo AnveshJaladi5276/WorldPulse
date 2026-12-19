@@ -1,14 +1,40 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { ApiError, archiveApi, type Discovery } from "@/lib/pulse/api";
 import { useDiscoveryWatch, useFacets, type ArchiveSearch } from "@/lib/pulse/archive";
 import { formatDays } from "@/lib/pulse/latest";
+import { correct } from "@/lib/pulse/text";
 import type { Story } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
+import { Icon } from "./Icon";
 import { DemoBadge } from "./primitives";
 
-const solid = "rounded-full bg-wp-fg px-5 py-2 text-[13px] font-semibold text-black hover:bg-white disabled:opacity-60";
+const solid = "wp-touch rounded-full bg-wp-fg px-5 py-2 text-[13px] font-semibold text-black hover:bg-white disabled:opacity-60";
+
+/** On phones, filters wait behind one button so the results come first. Wider screens always show them. */
+export function Filters({ label = "Filters", active = 0, startOpen = false, className = "", children }: { label?: string; active?: number; startOpen?: boolean; className?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(startOpen);
+  const id = useId();
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className="wp-touch mt-3 inline-flex items-center gap-2 rounded-full border border-white/15 px-4 text-[14px] text-wp-fg/85 sm:hidden"
+      >
+        {label}
+        {active > 0 && ` (${active})`}
+        <Icon name="chevron" className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      <div id={id} className={`${open ? "" : "max-sm:hidden"} ${className}`}>
+        {children}
+      </div>
+    </>
+  );
+}
 
 /** Says which days the latest news covers. */
 export function WindowBadge() {
@@ -74,7 +100,7 @@ const count = (n: number) => `${n.toLocaleString()} ${n === 1 ? "story" : "stori
  * A historical search's results, page by page, with its honest states: searching, failed, nothing
  * stored, only close matches; where the stories came from; and what can be done about missing ones.
  */
-export function ArchiveResults({ search, asked, note, children }: { search: ArchiveSearch; asked: string; note?: string; children: (stories: Story[]) => ReactNode }) {
+export function ArchiveResults({ search, asked, note, onCorrect, children }: { search: ArchiveSearch; asked: string; note?: string; /** Searches again with misspelt words corrected. */ onCorrect?: { text: string; run: (text: string) => void }; children: (stories: Story[]) => ReactNode }) {
   const { status, results: r, hasMore, loadMore, refresh } = search;
   if (status === "loading") return <Message title="Searching the archive…" />;
   if (!r)
@@ -85,6 +111,7 @@ export function ArchiveResults({ search, asked, note, children }: { search: Arch
         </button>
       </Message>
     );
+  const better = onCorrect && r.corrections && Object.keys(r.corrections).length > 0 ? correct(onCorrect.text, r.corrections) : undefined;
   const request = r.discovery.request?.id;
   const fresh = request === undefined ? 0 : r.items.filter((s) => s.discoveryId === request).length;
   return (
@@ -102,6 +129,15 @@ export function ArchiveResults({ search, asked, note, children }: { search: Arch
           </span>
         )}
       </div>
+      {better && (
+        <p className="mb-5 text-[14.5px]">
+          Did you mean{" "}
+          <button type="button" onClick={() => onCorrect!.run(better)} className="font-semibold underline underline-offset-4 hover:decoration-2">
+            {better}
+          </button>
+          ?
+        </p>
+      )}
       {status === "error" && (
         <p role="status" className="mb-4 text-[13px] text-wp-fg/80">
           These results couldn&apos;t be refreshed.{" "}

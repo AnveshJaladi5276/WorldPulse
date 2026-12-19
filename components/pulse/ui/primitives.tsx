@@ -67,7 +67,7 @@ export function relativeTime(iso: string): string {
 
 export function DemoBadge({ children = "Demo data · not live" }: { children?: ReactNode }) {
   return (
-    <span className="inline-flex max-w-full items-center gap-1.5 rounded-2xl border border-dashed border-wp-line px-2.5 py-0.5 font-label text-[10px] tracking-[0.14em] text-wp-muted uppercase">
+    <span className="inline-flex max-w-full items-center gap-1.5 rounded-2xl border border-dashed border-wp-line px-2.5 py-0.5 font-label text-[12px] tracking-[0.14em] text-wp-muted uppercase">
       <span aria-hidden className="size-1 shrink-0 rounded-full bg-wp-muted" />
       {children}
     </span>
@@ -78,8 +78,8 @@ export function SectionHeader({ id, eyebrow, title, action, badge, intro }: { id
   return (
     <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <p className="font-label text-[10.5px] tracking-[0.32em] text-wp-muted uppercase">{eyebrow}</p>
-        <h2 id={id} className="mt-1.5 font-display text-[clamp(1.35rem,2.2vw,1.85rem)] leading-tight font-extrabold tracking-[-0.01em]">
+        <p className="font-label text-[12px] tracking-[0.24em] text-wp-muted uppercase">{eyebrow}</p>
+        <h2 id={id} tabIndex={-1} className="mt-1.5 font-display text-[clamp(1.35rem,2.2vw,1.85rem)] leading-tight font-extrabold tracking-[-0.01em]">
           {title}
         </h2>
         {intro && <p className="mt-1.5 max-w-2xl text-[13.5px] text-wp-fg/65">{intro}</p>}
@@ -94,7 +94,7 @@ export function SectionHeader({ id, eyebrow, title, action, badge, intro }: { id
 
 export function TextButton({ children, onClick, className = "" }: { children: ReactNode; onClick: () => void; className?: string }) {
   return (
-    <button type="button" onClick={onClick} className={`group inline-flex items-center gap-1.5 text-[13px] font-semibold text-wp-fg/85 hover:text-wp-fg ${className}`}>
+    <button type="button" onClick={onClick} className={`wp-touch group inline-flex items-center gap-1.5 text-[13px] font-semibold text-wp-fg/85 hover:text-wp-fg ${className}`}>
       {children}
       <Icon name="arrow" className="size-3.5 transition-transform group-hover:translate-x-0.5" />
     </button>
@@ -108,7 +108,7 @@ export function Chip({ active, onClick, children, title }: { active?: boolean; o
       title={title}
       aria-pressed={active}
       onClick={onClick}
-      className="rounded-full border border-white/12 px-3 py-1 text-[12.5px] text-wp-fg/75 transition-colors hover:border-white/30 hover:text-wp-fg aria-pressed:border-wp-fg aria-pressed:bg-wp-fg aria-pressed:text-black"
+      className="wp-touch rounded-full border border-white/12 px-3 py-1 text-[12.5px] text-wp-fg/75 transition-colors hover:border-white/30 hover:text-wp-fg aria-pressed:border-wp-fg aria-pressed:bg-wp-fg aria-pressed:text-black"
     >
       {children}
     </button>
@@ -118,7 +118,7 @@ export function Chip({ active, onClick, children, title }: { active?: boolean; o
 export function StoryMeta({ story, compact = false }: { story: Story; compact?: boolean }) {
   const { navigate, service } = usePulse();
   return (
-    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11.5px] text-wp-muted">
+    <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-wp-muted">
       <button type="button" onClick={() => navigate("explore", { category: story.category })} className="font-label tracking-[0.12em] text-wp-fg/80 uppercase hover:text-wp-fg">
         {service.taxonomy.name(story.category, true)}
       </button>
@@ -152,7 +152,7 @@ export function OriginalLink({ story }: { story: Story }) {
       target="_blank"
       rel="noopener noreferrer"
       title={`Open the original at ${o.publisher} (${o.host})`}
-      className="inline-flex min-w-0 items-center gap-1 text-[12px] text-wp-muted underline decoration-white/20 underline-offset-4 hover:text-wp-fg"
+      className="wp-touch inline-flex min-w-0 items-center gap-1 text-[12px] text-wp-muted underline decoration-white/20 underline-offset-4 hover:text-wp-fg"
     >
       <span className="sr-only">Original article at </span>
       <span className="truncate">{o.publisher}</span>
@@ -175,7 +175,7 @@ export function SaveButton({ id, className = "" }: { id: string; className?: str
       aria-pressed={on}
       aria-label={on ? "Remove from saved stories" : "Save story"}
       title={on ? "Saved" : "Save"}
-      className={`grid size-8 shrink-0 place-items-center rounded-full border border-white/12 text-wp-fg/70 transition-colors hover:border-white/35 hover:text-wp-fg aria-pressed:border-wp-fg aria-pressed:bg-wp-fg aria-pressed:text-black ${className}`}
+      className={`wp-touch grid size-8 shrink-0 place-items-center rounded-full border border-white/12 text-wp-fg/70 transition-colors hover:border-white/35 hover:text-wp-fg aria-pressed:border-wp-fg aria-pressed:bg-wp-fg aria-pressed:text-black ${className}`}
     >
       <Icon name="bookmark" className="size-[15px]" />
     </button>
@@ -198,7 +198,7 @@ export function StoryImage({ story, sizes, className = "", priority = false }: {
       {story.image?.illustrative && (
         <span
           title="Illustrative photo: related, but not of this exact moment"
-          className={`wp-glass-chip absolute rounded-full font-label tracking-[0.1em] text-wp-fg/80 uppercase ${small ? "bottom-1 left-1 px-1.5 text-[8px]" : "bottom-2 left-2 px-2 py-0.5 text-[9.5px]"}`}
+          className={`wp-glass-chip absolute rounded-full font-label tracking-[0.1em] text-wp-fg/80 uppercase ${small ? "bottom-1 left-1 px-1.5 text-[12px]" : "bottom-2 left-2 px-2 py-0.5 text-[12px]"}`}
         >
           {small ? "Illus." : "Illustrative photo"}
         </span>
@@ -209,11 +209,15 @@ export function StoryImage({ story, sizes, className = "", priority = false }: {
 
 type Variant = "lead" | "feature" | "compact" | "line";
 
-/** One story, in the size that fits its place in the editorial hierarchy. */
+/**
+ * One story, in the size that fits its place in the editorial hierarchy. Reports from publishers
+ * have no photo: their cards are set in type alone, rather than around an empty picture.
+ */
 export function StoryCard({ story, variant, headingLevel = 3 }: { story: Story; variant: Variant; headingLevel?: 2 | 3 | 4 }) {
   const { openStory } = usePulse();
   const H = `h${headingLevel}` as "h3";
   const open = () => openStory(story.id);
+  const photo = !!imageFor(story);
   const title = (cls: string) => (
     <H className={cls}>
       <button type="button" onClick={open} className="text-left hover:underline hover:decoration-white/30 hover:underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-wp-fg/50">
@@ -224,13 +228,15 @@ export function StoryCard({ story, variant, headingLevel = 3 }: { story: Story; 
 
   if (variant === "lead")
     return (
-      <article className="wp-glass-inset min-w-0 grid h-full grid-rows-[auto_1fr] overflow-hidden rounded-[20px]">
-        <button type="button" onClick={open} tabIndex={-1} aria-hidden className="block">
-          <StoryImage story={story} sizes="(min-width: 1024px) 60vw, 100vw" className="aspect-[16/9]" priority />
-        </button>
+      <article className={`wp-glass-inset min-w-0 grid h-full overflow-hidden rounded-[20px] ${photo ? "grid-rows-[auto_1fr]" : ""}`}>
+        {photo && (
+          <button type="button" onClick={open} tabIndex={-1} aria-hidden className="block">
+            <StoryImage story={story} sizes="(min-width: 1024px) 60vw, 100vw" className="aspect-[16/9]" priority />
+          </button>
+        )}
         <div className="flex flex-col gap-3 p-5 sm:p-7">
           <StoryMeta story={story} />
-          {title("font-display text-[clamp(1.5rem,2.8vw,2.35rem)] leading-[1.05] font-extrabold tracking-[-0.015em]")}
+          {title(`font-display leading-[1.05] font-extrabold tracking-[-0.015em] ${photo ? "text-[clamp(1.5rem,2.8vw,2.35rem)]" : "text-[clamp(1.7rem,3.6vw,3.1rem)] text-balance"}`)}
           <p className="max-w-2xl text-[15px] leading-relaxed text-wp-fg/75">{story.summary}</p>
           <div className="mt-auto flex items-center justify-between gap-3 pt-2">
             <TextButton onClick={open}>Read more</TextButton>
@@ -246,13 +252,15 @@ export function StoryCard({ story, variant, headingLevel = 3 }: { story: Story; 
   if (variant === "feature")
     return (
       <article className="wp-glass-inset min-w-0 flex h-full flex-col overflow-hidden rounded-[16px]">
-        <button type="button" onClick={open} tabIndex={-1} aria-hidden className="block">
-          <StoryImage story={story} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" className="aspect-[3/2]" />
-        </button>
+        {photo && (
+          <button type="button" onClick={open} tabIndex={-1} aria-hidden className="block">
+            <StoryImage story={story} sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw" className="aspect-[3/2]" />
+          </button>
+        )}
         <div className="flex flex-1 flex-col gap-2 p-4">
           <StoryMeta story={story} compact />
-          {title("text-[16px] leading-snug font-semibold")}
-          <p className="line-clamp-3 text-[13px] leading-relaxed text-wp-fg/65">{story.summary}</p>
+          {title(photo ? "text-[16px] leading-snug font-semibold" : "font-display text-[21px] leading-[1.15] font-extrabold tracking-[-0.01em] text-balance")}
+          <p className={`text-[13px] ${photo ? "line-clamp-3" : "line-clamp-6"} leading-relaxed text-wp-fg/65`}>{story.summary}</p>
           <div className="mt-auto flex items-center justify-between gap-3 pt-2">
             <TextButton onClick={open} className="shrink-0">
               Read more
@@ -269,9 +277,11 @@ export function StoryCard({ story, variant, headingLevel = 3 }: { story: Story; 
   if (variant === "compact")
     return (
       <article className="flex min-w-0 gap-3.5">
-        <button type="button" onClick={open} tabIndex={-1} aria-hidden className="shrink-0">
-          <StoryImage story={story} sizes="120px" className="aspect-square w-[84px] rounded-xl" />
-        </button>
+        {photo && (
+          <button type="button" onClick={open} tabIndex={-1} aria-hidden className="shrink-0">
+            <StoryImage story={story} sizes="120px" className="aspect-square w-[84px] rounded-xl" />
+          </button>
+        )}
         <div className="min-w-0 flex-1">
           <StoryMeta story={story} compact />
           {title("mt-1 text-[14.5px] leading-snug font-semibold")}

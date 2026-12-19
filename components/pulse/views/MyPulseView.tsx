@@ -7,10 +7,9 @@ import { useStories } from "@/lib/pulse/archive";
 import type { Story } from "@/lib/pulse/types";
 import { useToday } from "../clock";
 import { usePulse, useTaxonomy } from "../PulseProvider";
-import { NotificationPreferences } from "../shell/NotificationsPanel";
 import { Message, WindowBadge } from "../ui/archive";
 import { Icon } from "../ui/Icon";
-import { Chip, DemoBadge, Panel, StoryCard } from "../ui/primitives";
+import { Chip, DemoBadge, imageFor, Panel, StoryCard } from "../ui/primitives";
 import { followedCategory } from "./CategoriesView";
 import { ViewShell } from "./ExploreView";
 import { Select } from "./HomeView";
@@ -20,7 +19,6 @@ const TABS = [
   ["saved", "Saved"],
   ["history", "History"],
   ["following", "Following"],
-  ["preferences", "Preferences"],
 ] as const;
 
 export function MyPulseView() {
@@ -32,7 +30,7 @@ export function MyPulseView() {
       eyebrow="My Pulse"
       title="Your world"
       intro="Saved stories, reading history, what you follow and your reading streak."
-      badge={<DemoBadge>{email ? `Synced to ${email}` : "Stored on this device until accounts are connected"}</DemoBadge>}
+      badge={<DemoBadge>{email ? `Synced to ${email}` : "Not signed in · saved on this device only"}</DemoBadge>}
     >
       {syncError && (
         <Panel as="div" className="flex flex-wrap items-center justify-between gap-3 border-white/20 px-5 py-3 text-[13px]" role="status">
@@ -52,7 +50,7 @@ export function MyPulseView() {
               type="button"
               aria-selected={tab === t}
               onClick={() => setParams(t === "overview" ? {} : { tab: t })}
-              className="shrink-0 rounded-xl px-4 py-2 text-[13.5px] text-wp-fg/65 hover:text-wp-fg aria-selected:bg-white/[0.09] aria-selected:text-wp-fg"
+              className="wp-touch shrink-0 rounded-xl px-4 py-2 text-[13.5px] text-wp-fg/65 hover:text-wp-fg aria-selected:bg-white/[0.09] aria-selected:text-wp-fg"
             >
               {l}
             </button>
@@ -63,15 +61,6 @@ export function MyPulseView() {
       {tab === "saved" && <Saved />}
       {tab === "history" && <History />}
       {tab === "following" && <Following />}
-      {tab === "preferences" && (
-        <Panel className="p-5 sm:p-7" aria-labelledby="prefs-title">
-          <h2 id="prefs-title" className="font-display text-[1.3rem] font-extrabold">
-            Notification preferences
-          </h2>
-          <p className="mt-1 mb-3 text-[13px] text-wp-muted">Choose what you&apos;ll be alerted about once live sources are connected. No alerts are sent in this preview.</p>
-          <NotificationPreferences />
-        </Panel>
-      )}
     </ViewShell>
   );
 }
@@ -116,7 +105,7 @@ function Overview() {
               >
                 {d.complete ? <Icon name="flame" className="size-4" /> : d.read}
               </span>
-              <span className="text-[11px] text-wp-muted">{new Date(`${d.day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" })}</span>
+              <span className="text-[12px] text-wp-muted">{new Date(`${d.day}T12:00:00`).toLocaleDateString(undefined, { weekday: "short" })}</span>
             </li>
           ))}
         </ol>
@@ -199,7 +188,7 @@ function StoryList({ entries, empty }: { entries: { id: string; at: number }[]; 
       {items.map(({ s, at }) => (
         <li key={s.id} className="py-4">
           <StoryCard story={s} variant="compact" headingLevel={2} />
-          <p className="mt-1.5 pl-[98px] text-[11.5px] text-wp-muted">{new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</p>
+          <p className={`mt-1.5 ${imageFor(s) ? "pl-[98px]" : ""} text-[12px] text-wp-muted`}>{new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</p>
         </li>
       ))}
     </ul>
@@ -223,7 +212,7 @@ function History() {
       <div className="mb-2 flex items-center justify-between">
         <p className="text-[13px] text-wp-muted">Stories you opened, most recent first</p>
         {history.length > 0 && (
-          <button type="button" onClick={() => pulseActions.clearHistory()} className="text-[12.5px] text-wp-muted underline underline-offset-2 hover:text-wp-fg">
+          <button type="button" onClick={() => pulseActions.clearHistory()} className="wp-touch text-[12.5px] text-wp-muted underline underline-offset-2 hover:text-wp-fg">
             Clear history
           </button>
         )}

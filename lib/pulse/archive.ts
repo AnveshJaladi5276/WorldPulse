@@ -134,8 +134,8 @@ async function readPage(key: string, offset: number, limit = PAGE): Promise<Sear
 }
 
 const searches = remember<SearchResults>(async (key) => {
-  const { items, total, match, discovery } = await readPage(key, 0);
-  return { items, total, match, discovery, read: items.length, more: "idle" };
+  const { items, total, match, corrections, discovery } = await readPage(key, 0);
+  return { items, total, match, corrections, discovery, read: items.length, more: "idle" };
 });
 
 /** Adds the next page. A story that moved between pages while reading is shown once. */
@@ -144,6 +144,7 @@ export function addPage(r: SearchResults, page: SearchPage): SearchResults {
   return {
     total: page.total,
     match: page.match,
+    corrections: page.corrections,
     discovery: page.discovery,
     items: [...r.items, ...page.items.filter((s) => !known.has(s.id))],
     read: r.read + page.items.length,

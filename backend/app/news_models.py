@@ -7,6 +7,7 @@ original value ("2010-07"), its precision, and the first/last day it could mean,
 from datetime import date, datetime
 
 from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Index, Integer, String, Text, UniqueConstraint, true
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -139,6 +140,7 @@ class Article(Base):
     __table_args__ = (
         Index("ix_articles_date", "date_end", "date_start"),
         Index("ix_articles_search_text", "search_text", postgresql_using="gin", postgresql_ops={"search_text": "gin_trgm_ops"}),
+        Index("ix_articles_search_vector", "search_vector", postgresql_using="gin"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
@@ -175,8 +177,17 @@ class Article(Base):
     discovery_id: Mapped[int | None] = mapped_column(ForeignKey("discovery_requests.id"), index=True)
     # See search_index.py.
     search_text: Mapped[str | None] = mapped_column(Text)
+    search_vector: Mapped[str | None] = mapped_column(TSVECTOR, deferred=True)
     sort_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
+
+
+class SearchWord(Base):
+    """A word some story uses (see search_index.py), to suggest corrections for misspelt searches."""
+
+    __tablename__ = "search_words"
+    __table_args__ = (Index("ix_search_words_word", "word", postgresql_using="gin", postgresql_ops={"word": "gin_trgm_ops"}),)
+    word: Mapped[str] = mapped_column(String(40), primary_key=True)
 
 
 class ArticleCountry(Base):

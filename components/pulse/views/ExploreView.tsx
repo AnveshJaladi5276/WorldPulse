@@ -3,10 +3,11 @@
 import { useState, type ReactNode } from "react";
 import { useArchiveSearch } from "@/lib/pulse/archive";
 import type { ArchiveQuery } from "@/lib/pulse/archiveQuery";
+import { meaningsOf } from "@/lib/pulse/ambiguous";
 import { pulseActions } from "@/lib/pulse/store";
 import type { RegionId, Story, StoryQuery } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
-import { ArchiveResults, NoLatest, useCounts, WindowBadge } from "../ui/archive";
+import { ArchiveResults, Filters, NoLatest, useCounts, WindowBadge } from "../ui/archive";
 import { Icon } from "../ui/Icon";
 import { GeoFilters } from "../ui/GeoFilters";
 import { Chip, DataBadge, Panel, StoryCard } from "../ui/primitives";
@@ -18,7 +19,7 @@ export function ViewShell({ eyebrow, title, intro, badge, children }: { eyebrow:
       <Panel as="div" className="px-5 py-6 sm:px-8 sm:py-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="font-label text-[10.5px] tracking-[0.32em] text-wp-muted uppercase">{eyebrow}</p>
+            <p className="font-label text-[12px] tracking-[0.24em] text-wp-muted uppercase">{eyebrow}</p>
             <h1 className="mt-2 font-display text-[clamp(1.9rem,4.2vw,3.2rem)] leading-[0.98] font-black tracking-[-0.01em] uppercase">{title}</h1>
             {intro && <p className="mt-3 max-w-2xl text-[14.5px] leading-relaxed text-wp-fg/70">{intro}</p>}
           </div>
@@ -85,7 +86,7 @@ export function ExploreView() {
   ].filter(Boolean) as [string, string][];
 
   return (
-    <ViewShell eyebrow="Explore" title="Search the world" intro="News from the last three days. To find older stories, search by date, headline, topic, person or place." badge={searching ? undefined : <WindowBadge />}>
+    <ViewShell eyebrow="Explore" title="Search the world" intro={searching ? "Everything stored in World Pulse, old and new." : "News from the last three days. To find older stories, search by date, headline, topic, person or place."} badge={searching ? undefined : <WindowBadge />}>
       <Panel as="div" className="p-4 sm:p-6">
         <form
           role="search"
@@ -111,11 +112,11 @@ export function ExploreView() {
             placeholder="A headline, topic, place or date (26 December 2004)"
             className="h-12 w-full rounded-full border border-white/15 bg-black/70 pr-28 pl-11 text-[14.5px] placeholder:text-wp-muted focus:border-wp-fg/50 focus:outline-none"
           />
-          <button type="submit" className="absolute top-1.5 right-1.5 bottom-1.5 rounded-full bg-wp-fg px-5 text-[13px] font-semibold text-black hover:bg-white">
+          <button type="submit" className="absolute top-1.5 right-1.5 bottom-1.5 rounded-full bg-wp-fg max-sm:inset-y-0 max-sm:right-0 px-5 text-[13px] font-semibold text-black hover:bg-white">
             Search
           </button>
         </form>
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <Filters active={active.filter(([k]) => k !== "q").length} className="mt-4 flex flex-wrap items-center gap-2">
           <Select label="Category" value={category} onChange={(v) => setParams({ ...p, category: v, subcategory: "" })} options={[["", "All categories"], ...tax.top.map((c) => [c.slug, c.name] as [string, string])]} />
           {subs.length > 0 && (
             <Select label="Subcategory" value={p.subcategory ?? ""} onChange={(v) => update("subcategory", v)} options={[["", `All of ${tax.name(category, true)}`], ...subs.map((c) => [c.slug, c.name] as [string, string])]} />
@@ -138,16 +139,27 @@ export function ExploreView() {
               {l}
             </Chip>
           ))}
-        </div>
+        </Filters>
+        {/* A name with several meanings: these are stories with the word; offer each meaning. */}
+        {p.q && !country && !p.region && meaningsOf(p.q).length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2 text-[13px]">
+            <span className="text-wp-fg/75">Looking for one in particular?</span>
+            {meaningsOf(p.q).map(({ label, hint, search: m }) => (
+              <Chip key={label + hint} onClick={() => setParams({ scope: "all", ...(m.country ? { country: m.country } : m.region ? { region: m.region } : { q: m.q ?? "", ...(m.within ? { country: m.within } : {}) }) })}>
+                {label} · {hint}
+              </Chip>
+            ))}
+          </div>
+        )}
         {active.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px] text-wp-muted">
             <span>Filtered by</span>
             {active.map(([k, l]) => (
-              <button key={k} type="button" onClick={() => update(k, "")} className="inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2.5 py-0.5 text-wp-fg/85 hover:bg-white/[0.14]" aria-label={`Remove filter ${l}`}>
+              <button key={k} type="button" onClick={() => update(k, "")} className="wp-touch inline-flex items-center gap-1 rounded-full bg-white/[0.08] px-2.5 py-0.5 text-wp-fg/85 hover:bg-white/[0.14]" aria-label={`Remove filter ${l}`}>
                 {l} <Icon name="close" className="size-3" />
               </button>
             ))}
-            <button type="button" onClick={() => setParams({})} className="underline underline-offset-2 hover:text-wp-fg">
+            <button type="button" onClick={() => setParams({})} className="wp-touch underline underline-offset-2 hover:text-wp-fg">
               Clear all
             </button>
           </div>
@@ -156,7 +168,7 @@ export function ExploreView() {
 
       <Panel as="div" className="p-4 sm:p-6">
         {searching ? (
-          <ArchiveResults search={search} asked={p.q ? `“${p.q}”` : "these filters"} note="Searched all stored news, old and new.">
+          <ArchiveResults search={search} asked={p.q ? `“${p.q}”` : "these filters"} note="Searched all stored news, old and new." onCorrect={p.q ? { text: p.q, run: (q) => update("q", q) } : undefined}>
             {(stories) => <StoryGrid stories={stories} />}
           </ArchiveResults>
         ) : latest.length ? (
@@ -165,7 +177,7 @@ export function ExploreView() {
               <p className="text-[13px] text-wp-muted" aria-live="polite">
                 {latest.length} {latest.length === 1 ? "story" : "stories"} from the last three days
               </p>
-              <button type="button" onClick={() => update("scope", "all")} className="text-[13px] text-wp-fg/80 underline underline-offset-4 hover:text-wp-fg">
+              <button type="button" onClick={() => update("scope", "all")} className="wp-touch text-[13px] text-wp-fg/80 underline underline-offset-4 hover:text-wp-fg">
                 Include older news
               </button>
             </div>

@@ -23,8 +23,40 @@ const SPECIAL: Country[] = [
   { code: "SU", name: "Soviet Union (historical)", region: "europe", kind: "historical", aliases: ["USSR", "Soviet Union"] },
 ];
 
+/**
+ * Names people type that the reference tables don't have. Only names of the whole country: "Scotland"
+ * would find stories about anywhere in the UK. Names shared by several places are in ambiguous.ts.
+ */
+const EVERYDAY_NAMES: Record<string, string[]> = {
+  AE: ["UAE", "Emirates"],
+  BA: ["Bosnia"],
+  CD: ["DRC", "Congo-Kinshasa"],
+  CG: ["Congo-Brazzaville"],
+  CI: ["Ivory Coast"],
+  CV: ["Cabo Verde"],
+  CZ: ["Czech Republic"],
+  EU: ["EU"],
+  GB: ["UK", "Britain", "Great Britain"],
+  KP: ["DPRK"],
+  KR: ["ROK"],
+  MK: ["Macedonia"],
+  MM: ["Burma"],
+  NL: ["Holland"],
+  SA: ["KSA"],
+  SZ: ["Swaziland"],
+  TL: ["East Timor"],
+  TR: ["Turkey"],
+  US: ["US", "USA"],
+  VA: ["Vatican"],
+};
+const withEverydayNames = (c: Country): Country => {
+  const known = [c.name, ...(c.aliases ?? [])];
+  const extra = (EVERYDAY_NAMES[c.code] ?? []).filter((n) => !known.includes(n));
+  return extra.length ? { ...c, aliases: [...(c.aliases ?? []), ...extra] } : c;
+};
+
 /** Every ISO 3166-1 country and area (UN M49 regions), plus the EU and the Soviet Union; by name. */
-export const COUNTRIES: Country[] = [...WORLD_COUNTRIES, ...SPECIAL].sort((a, b) => a.name.localeCompare(b.name, "en"));
+export const COUNTRIES: Country[] = [...WORLD_COUNTRIES, ...SPECIAL].map(withEverydayNames).sort((a, b) => a.name.localeCompare(b.name, "en"));
 
 export const COUNTRY_BY_CODE = new Map(COUNTRIES.map((c) => [c.code, c]));
 export const REGION_BY_ID = new Map(REGIONS_ALL.map((r) => [r.id, r]));

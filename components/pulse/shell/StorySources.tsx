@@ -17,11 +17,12 @@ import { Icon } from "../ui/Icon";
 import { imageFor } from "../ui/primitives";
 
 const SHOWN = 3;
-const label = "font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase";
+const label = "font-label text-[12px] tracking-[0.24em] text-wp-muted uppercase";
 
 /**
  * "Original sources": the reports and documents a story rests on, primary first. Wikipedia is
- * never listed here (see BackgroundReading). Nothing is presented as checked unless a real check
+ * never listed here (see BackgroundReading). A check means the page was opened and read, not that
+ * its claims were proved, and the wording says so. Nothing is presented as checked unless a real check
  * was recorded; headlines and dates appear only once they were read from the page.
  */
 export function OriginalSources({ story }: { story: Story }) {
@@ -35,7 +36,7 @@ export function OriginalSources({ story }: { story: Story }) {
         <h3 id="reader-sources" className={label}>
           Original sources
         </h3>
-        {status === "verified" && <span className="text-[11.5px] text-wp-fg/70">Checked against the original pages</span>}
+        {status === "verified" && <span className="text-[12px] text-wp-fg/70">We opened and read these pages</span>}
       </div>
 
       {status !== "verified" && (
@@ -43,13 +44,13 @@ export function OriginalSources({ story }: { story: Story }) {
           <Icon name="info" className="mt-0.5 size-4 shrink-0 text-wp-muted" />
           <p className="text-[12.5px] leading-relaxed text-wp-muted">
             <strong className="block text-[13px] font-semibold text-wp-fg/90">
-              {status === "partly-verified" ? "Some sources still need verification" : "Source verification needed"}
+              {status === "partly-verified" ? "Some links haven't been checked" : "Links not checked yet"}
             </strong>
             {originals.length === 0
               ? "No original report or official document has been linked to this story yet. Only background reading is available below."
               : status === "partly-verified"
-                ? "Sources marked unverified haven't been checked against the original page yet."
-                : "The original pages below haven't been checked yet, so their headlines and dates aren't shown. Treat them as unverified."}
+                ? "We haven't opened and read the ones marked “Link not checked”."
+                : "We haven't opened and read the pages below, so their headlines and dates may be missing or differ."}
           </p>
         </div>
       )}
@@ -87,17 +88,17 @@ function SourceRow({ link }: { link: SourceLink }) {
         <span className="flex min-w-0 flex-1 flex-col gap-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-[13.5px] font-semibold text-wp-fg">{link.publisher}</span>
-            {link.publisherType && <span className="text-[11.5px] text-wp-muted">{PUBLISHER_TYPE_LABEL[link.publisherType]}</span>}
-            <span className="rounded-full border border-white/15 px-2 py-px font-label text-[9.5px] tracking-[0.14em] text-wp-fg/75 uppercase">{role}</span>
+            {link.publisherType && <span className="text-[12px] text-wp-muted">{PUBLISHER_TYPE_LABEL[link.publisherType]}</span>}
+            <span className="rounded-full border border-white/15 px-2 py-px font-label text-[12px] tracking-[0.14em] text-wp-fg/75 uppercase">{role}</span>
             <span
               className={
                 verified
-                  ? "rounded-full border border-wp-fg/60 px-2 py-px font-label text-[9.5px] tracking-[0.14em] text-wp-fg uppercase"
-                  : "rounded-full border border-dashed border-white/30 px-2 py-px font-label text-[9.5px] tracking-[0.14em] text-wp-muted uppercase"
+                  ? "rounded-full border border-wp-fg/60 px-2 py-px font-label text-[12px] tracking-[0.14em] text-wp-fg uppercase"
+                  : "rounded-full border border-dashed border-white/30 px-2 py-px font-label text-[12px] tracking-[0.14em] text-wp-muted uppercase"
               }
               title={verified && link.checked ? `Opened and read on ${link.checked.on} (${link.checked.method === "browser" ? "in a browser" : "automatically"})` : undefined}
             >
-              {verified ? "Verified" : link.verification === "unreachable" ? "Unreachable" : "Unverified"}
+              {verified ? "Link checked" : link.verification === "unreachable" ? "Page not reachable" : "Link not checked"}
             </span>
           </span>
           {link.headline ? (

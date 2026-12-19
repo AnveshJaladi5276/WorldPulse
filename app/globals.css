@@ -88,7 +88,7 @@ html[data-arrival] [data-arrival-hide] {
    panel never becomes a "backdrop root" for menus inside it, and those menus can blur the page
    too. Inner cards use tint and border only (no nested blur). Motion is translate-only. */
 .wp-dash {
-  --wp-muted: rgb(245 242 233 / 0.48);
+  --wp-muted: rgb(245 242 233 / 0.64);
   --wp-line: rgb(245 242 233 / 0.14);
   --glass-bg: rgb(12 12 12 / 0.55);
   --glass-line: rgb(245 242 233 / 0.14);
@@ -98,6 +98,26 @@ html[data-arrival] [data-arrival-hide] {
 @media (max-width: 640px) {
   .wp-dash {
     --glass-blur: 10px;
+  }
+}
+/* Keyboard: every focused control shows the same ivory ring (a control's own focus style wins). */
+@layer base {
+  .wp-dash :focus-visible {
+    outline: 2px solid var(--wp-fg);
+    outline-offset: 2px;
+  }
+  .wp-dash [tabindex="-1"]:focus {
+    outline: none;
+  }
+}
+/* Fingers: controls at least 44px each way, and fields big enough that iOS doesn't zoom in on them. */
+@media (max-width: 639px), (pointer: coarse) {
+  .wp-dash .wp-touch {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .wp-dash :is(input, select) {
+    font-size: 16px;
   }
 }
 /* No backdrop blur (older browsers, some low-power modes): a more solid surface instead. */
@@ -266,6 +286,7 @@ html[data-arrival] [data-arrival-hide] {
 }
 html[data-search-sheet] [data-globe-zoom] {
   opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 

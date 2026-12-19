@@ -3,6 +3,7 @@ import { globeHits, resolveSearch, type ArchiveReader } from "./searchResults";
 import type { ArchiveQuery } from "../archiveQuery";
 import { placeOfStory } from "../data/places";
 import { DEMO_EVENTS, DEMO_STORIES } from "../data/demoStories";
+import { meaningsOf } from "../ambiguous";
 import { COUNTRIES } from "../data/geography";
 import { createNewsService } from "../newsService";
 import type { Story, StoryQuery } from "../types";
@@ -142,7 +143,7 @@ describe("place or news", () => {
   const resolve = (r: Parameters<typeof resolveSearch>[1]) => resolveSearch(archive, r, COUNTRIES, (c) => c, real.geo.continents);
 
   it("stops on a place when the search is about one", async () => {
-    for (const q of ["India", "Cannes", "Europe", "Paris Agreement"]) {
+    for (const q of ["India", "UK", "Cannes", "Europe", "India independence"]) {
       const r = (await resolve({ q }));
       expect(r.mode, q).toBe("place");
       expect(r.top, q).not.toBeNull();
@@ -151,13 +152,49 @@ describe("place or news", () => {
   });
 
   it("shows the news without the globe for topics, headlines and dates", async () => {
-    for (const q of ["Climate", "Artificial intelligence", "Higgs boson", "26 December 2004", "1969"]) {
+    for (const q of ["Climate", "Artificial intelligence", "Higgs boson", "26 December 2004", "1969", "Paris Agreement", "AI"]) {
       const r = (await resolve({ q }));
       expect(r.mode, q).toBe("news");
       expect(r.results.length, q).toBeGreaterThan(0);
     }
     expect((await resolve({ category: "space-astronomy" })).mode).toBe("news");
     expect((await resolve({ q: "Space", category: "space-astronomy" })).explore).toEqual({ category: "space-astronomy" });
+  });
+
+  it("gives each of several countries its own pin", async () => {
+    const r = await resolve({ q: "india pakistan" });
+    expect(r.mode).toBe("place");
+    expect([r.top!.code, r.others[0].code]).toEqual(["IN", "PK"]);
+  });
+
+  it("knows everyday names, and doesn't read small words as countries", async () => {
+    const asked: ArchiveQuery[] = [];
+    const spy: ArchiveReader = { find: async (q) => (asked.push(q), { items: [], total: 0, match: "none" }), story: async () => undefined };
+    for (const q of ["UK", "usa", "U.A.E.", "Burma", "Turkey"]) await resolveSearch(spy, { q }, COUNTRIES, (c) => c);
+    expect(asked.map((q) => q.country)).toEqual(["GB", "US", "AE", "MM", "TR"]);
+    asked.length = 0;
+    for (const q of ["it", "AI", "in"]) await resolveSearch(spy, { q }, COUNTRIES, (c) => c);
+    expect(asked.map((q) => q.country)).toEqual([undefined, undefined, undefined]);
+    // "us" is only a country in capitals inside a longer search.
+    const us = reader([story("a", ["US"])], () => [story("a", ["US"])]);
+    expect((await resolveSearch(us, { q: "tell us about floods" }, COUNTRIES, (c) => c)).mode).toBe("news");
+    expect((await resolveSearch(us, { q: "US floods" }, COUNTRIES, (c) => c)).mode).toBe("place");
+  });
+
+  it("searches a picked meaning: the country, or the words inside another one", async () => {
+    const asked: ArchiveQuery[] = [];
+    const spy: ArchiveReader = { find: async (q) => (asked.push(q), { items: [], total: 0, match: "none" }), story: async () => undefined };
+    for (const m of meaningsOf("georgia")) await resolveSearch(spy, m.search, COUNTRIES, (c) => c);
+    expect(asked).toMatchObject([{ country: "GE" }, { text: "Georgia", country: "US" }]);
+    // Every meaning points at something that exists.
+    for (const name of ["georgia", "korea", "congo", "america", "washington", "virgin islands", "micronesia"]) {
+      expect(meaningsOf(name.toUpperCase()).length, name).toBeGreaterThan(1);
+      for (const { label, search } of meaningsOf(name)) {
+        if (search.country) expect(real.geo.countryName(search.country), label).toBe(label);
+        if (search.region) expect(real.geo.region(search.region)?.name, label).toBe(label);
+      }
+    }
+    expect(meaningsOf("georgia elections")).toEqual([]);
   });
 
   it("finds nothing for nonsense", async () => {

@@ -172,6 +172,87 @@ def test_index_missing_fills_old_rows(news):  # noqa: F811
         assert "apollo" in s.scalar(select(Article.search_text).where(Article.slug == "apollo-11"))
 
 
+# ---- words, ranking and typing mistakes -------------------------------------------------------
+
+
+def found(news, q, **p):  # noqa: F811
+    return news.get("/news/search", params={"q": q, "limit": 100, **p}).json()
+
+
+def test_words_are_matched_whole(news):  # noqa: F811
+    send(
+        news,
+        item(url="https://x.example/a", title="Quantum computing record", summary="The warmest lab in Ukraine."),
+        item(url="https://x.example/b", title="Romania opens a bridge"),
+    )
+    for q in ("putin", "war ukraine lab", "oman", "kraine"):
+        assert found(news, q)["match"] != "exact", q
+    assert found(news, "computing")["items"][0]["headline"] == "Quantum computing record"
+    # One word written as two still finds it.
+    assert "Quantum computing record" in titles(news.get("/news/search", params={"q": "quan tum computing"}))
+    # Not every technology story is about AI, though their category is "Technology, AI & Innovation".
+    for s in found(news, "AI")["items"]:
+        assert "falcon" not in s["id"] and s["id"] not in ("udhr", "apollo-11")
+
+
+def test_forms_of_a_word_and_small_words(news):  # noqa: F811
+    send(news, item(url="https://x.example/a", title="Zedland holds elections"), item(url="https://x.example/b", title="WHO lands vaccines in Zedland"))
+    assert titles(news.get("/news/search", params={"q": "zedland election"})) == ["Zedland holds elections"]
+    assert titles(news.get("/news/search", params={"q": "zedland vaccine landing"})) == ["WHO lands vaccines in Zedland"]
+    assert titles(news.get("/news/search", params={"q": "zedland WHO"})) == ["WHO lands vaccines in Zedland"]
+
+
+def test_unspaced_languages_are_still_found(news):  # noqa: F811
+    send(news, item(url="https://x.example/a", title="東京で大きな地震"))
+    assert titles(news.get("/news/search", params={"q": "地震"})) == ["東京で大きな地震"]
+
+
+def test_ranking(news):  # noqa: F811
+    at = {"d": "2024-01-01", "c": "2023-01-01", "b": "2022-01-01", "a": "2021-01-01", "e": "2020-01-01"}
+    send(
+        news,
+        item(url="https://x.example/d", title="Elsewhere", summary="Zed river flood named once.", publishedAt=f"{at['d']}T00:00:00Z"),
+        item(url="https://x.example/c", title="Zed in trouble", topics=["River flood"], publishedAt=f"{at['c']}T00:00:00Z"),
+        item(url="https://x.example/b", title="Flood of the river Zed", publishedAt=f"{at['b']}T00:00:00Z"),
+        item(url="https://x.example/a", title="New Zed river flood", publishedAt=f"{at['a']}T00:00:00Z"),
+        item(url="https://x.example/e", title="Old Zed river flood", publishedAt=f"{at['e']}T00:00:00Z"),
+    )
+    assert titles(news.get("/news/search", params={"q": "zed river flood"})) == [
+        "New Zed river flood", "Old Zed river flood", "Flood of the river Zed", "Zed in trouble", "Elsewhere",
+    ]
+
+
+def test_everyday_country_names(news):  # noqa: F811
+    send(news, item(url="https://x.example/a", title="Zed votes", countries=["UK"]), item(url="https://x.example/b", title="Zed talks", countries=["Turkey"]))
+    assert [s["countries"] for s in found(news, "zed UK")["items"]] == [["GB"]]
+    assert [s["countries"] for s in found(news, "zed britain")["items"]] == [["GB"]]
+    assert [s["countries"] for s in found(news, "zed turkey")["items"]] == [["TR"]]
+    assert all("GB" in s["countries"] for s in found(news, "zed", country="UK")["items"])
+
+
+def test_prefix_is_only_for_the_word_being_typed(news):  # noqa: F811
+    assert "apollo-11" in [s["id"] for s in found(news, "apol", prefix=True)["items"]]
+    assert found(news, "apol")["total"] == 0
+    assert found(news, "apol moon", prefix=True)["match"] == "closest"
+
+
+def test_typing_mistakes_get_a_suggestion(news):  # noqa: F811
+    r = found(news, "tsunmai")
+    assert r["match"] == "none" and r["items"] == [] and r["corrections"] == {"tsunmai": "tsunami"}
+    assert found(news, "chandrayan")["corrections"] == {"chandrayan": "chandrayaan"}
+    r = found(news, "climate chnage")
+    assert r["match"] == "closest" and r["corrections"] == {"chnage": "change"}
+    # Nothing is suggested for a right word, a nonsense one, or when the corrected search finds nothing.
+    assert found(news, "tsunami")["corrections"] == {} and found(news, "qwertyuiop")["corrections"] == {}
+    assert found(news, "tsunmai", country="NO")["corrections"] == {}
+
+
+def test_search_syntax_is_only_text(news):  # noqa: F811
+    for q in ["'", "a' & 'b", "!!", "\\", "x:*", "<->", "(", "' | 'a", "%", "\x00a"]:
+        assert news.get("/news/search", params={"q": q}).status_code == 200, q
+        assert news.get("/news/articles", params={"q": q}).status_code == 200, q
+
+
 # ---- duplicates and discovery ----------------------------------------------------------------
 
 

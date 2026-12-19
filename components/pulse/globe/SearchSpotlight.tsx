@@ -3,13 +3,15 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { findInArchive, getRelated, getStory } from "@/lib/pulse/archive";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
-import { COUNTRIES, countryName } from "@/lib/pulse/data/geography";
+import { countryName } from "@/lib/pulse/data/geography";
+import { meaningsOf, type Meaning } from "@/lib/pulse/ambiguous";
+import { correct } from "@/lib/pulse/text";
 import { globeSearch, type GlobePlace, type SeekPhase } from "@/lib/pulse/globe/searchLink";
 import { resolveSearch, type ArchiveReader, type GlobeHit, type GlobeSearchRequest } from "@/lib/pulse/globe/searchResults";
 import type { Story } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
 import { Icon } from "../ui/Icon";
-import { OriginalLink, SaveButton, StoryCard, StoryImage, StoryMeta, TextButton } from "../ui/primitives";
+import { imageFor, OriginalLink, SaveButton, StoryCard, StoryImage, StoryMeta, TextButton } from "../ui/primitives";
 
 interface Spot {
   /** What was searched, as shown on the card. */
@@ -28,12 +30,16 @@ interface Spot {
   related: Story[];
   exact: boolean;
   /**
-   * asking: the archive is being searched; shown: a story on its pin; list: the news without the
+   * choose: the name has several meanings, the reader picks one; asking: the archive is being searched; shown: a story on its pin; list: the news without the
    * globe; none: nothing found; failed: the archive couldn't be reached.
    */
-  status: "asking" | "spinning" | "shown" | "list" | "none" | "failed";
+  status: "choose" | "asking" | "spinning" | "shown" | "list" | "none" | "failed";
   /** What was asked, to try again. */
   req: GlobeSearchRequest;
+  /** choose: what the name can mean. */
+  meanings?: Meaning[];
+  /** The search with its typing mistakes corrected, when that finds stories. */
+  better?: string;
 }
 const archive: ArchiveReader = { find: findInArchive, story: getStory };
 const NEWS_SHOWN = 6;
@@ -80,9 +86,15 @@ export function SearchSpotlight() {
   const run = useCallback(
     async (req: GlobeSearchRequest) => {
       const mine = ++turn.current;
+      const meanings = Object.keys(req).every((k) => k === "q") ? meaningsOf(req.q ?? "") : [];
       const asking: Spot = { q: req.q ?? "", explore: {}, current: null, hits: [], all: [], total: 0, news: [], related: [], exact: true, status: "asking", req };
-      setSpot(asking);
+      setSpot(meanings.length ? { ...asking, status: "choose", meanings } : asking);
       if (route.view !== "home") navigate("home");
+      if (meanings.length) {
+        globeSearch.release();
+        window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
+        return;
+      }
       // From further down the page, go back up to the globe first.
       const atTop = new Promise<void>((done) => {
         if (window.scrollY <= 4) return done();
@@ -92,16 +104,23 @@ export function SearchSpotlight() {
         requestAnimationFrame(wait);
       });
       try {
-        const r = await resolveSearch(archive, req, COUNTRIES, (c) => service.taxonomy.name(c), [...service.geo.continents, ...service.geo.subregions()]);
+        const r = await resolveSearch(archive, req, service.geo.countries, (c) => service.taxonomy.name(c), [...service.geo.continents, ...service.geo.subregions()]);
         const listed = r.mode === "news" && r.total > 0;
         const top = listed ? null : r.top;
         const news = listed ? r.results.slice(0, NEWS_SHOWN) : [];
         // Extra reading beside few matches; the matches still show if it can't be loaded.
         const related = news.length && news.length < 3 ? (await getRelated(news[0].id).catch(() => [])).filter((s) => !news.some((n) => n.id === s.id)).slice(0, 3) : [];
+        const better = r.corrections && Object.keys(r.corrections).length ? correct(req.q ?? "", r.corrections) : undefined;
         await atTop;
         if (turn.current !== mine) return;
+        if (r.total === 0) {
+          // Nothing to fly to: say so at once, without turning Earth.
+          globeSearch.release();
+          setSpot({ ...asking, q: r.label, explore: r.explore, status: "none", better });
+          return;
+        }
         globeSearch.seek(top && place(top), top ? r.others.map(place) : [], reduced, listed);
-        setSpot({ q: r.label, explore: r.explore, current: top, hits: top ? [top, ...r.others] : [], all: r.all, total: r.total, news, related, exact: r.exact, status: "spinning", req });
+        setSpot({ q: r.label, explore: r.explore, current: top, hits: top ? [top, ...r.others] : [], all: r.all, total: r.total, news, related, exact: r.exact, status: "spinning", req, better });
       } catch {
         if (turn.current !== mine) return;
         globeSearch.release();
@@ -202,7 +221,7 @@ export function SearchSpotlight() {
     };
     const onScroll = () => {
       // While a search is being looked up, the page is still scrolling back to the globe.
-      if (window.scrollY > window.innerHeight * 0.5 && spotRef.current?.status !== "asking") close();
+      if (window.scrollY > window.innerHeight * 0.5 && spotRef.current?.status !== "asking" && spotRef.current?.status !== "choose") close();
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown);
@@ -234,15 +253,16 @@ export function SearchSpotlight() {
   // "No stories" notice goes away by itself.
   useEffect(() => {
     if (spot?.status !== "none") return;
+    if (spot.better) return; // there is something to answer
     const id = window.setTimeout(close, 12_000);
     return () => window.clearTimeout(id);
-  }, [spot?.status, close]);
+  }, [spot?.status, spot?.better, close]);
 
   // When the card appears, move focus to it (unless the reader has gone elsewhere meanwhile).
   useEffect(() => {
     if (spot?.status !== "shown") return;
     const a = document.activeElement;
-    if (!a || a === document.body || a.matches("input[type=search]")) titleRef.current?.focus({ preventScroll: true });
+    if (!a || a === document.body || a.matches("input[type=search], h1")) titleRef.current?.focus({ preventScroll: true });
   }, [spot?.status, spot?.current?.story.id]);
 
   /** Another country's pin: turn Earth to it and show its story. */
@@ -255,14 +275,16 @@ export function SearchSpotlight() {
   };
 
   const live =
-    spot?.status === "spinning" || spot?.status === "asking"
+    spot?.status === "choose"
+      ? `Which ${spot.q} do you mean?`
+      : spot?.status === "spinning" || spot?.status === "asking"
       ? `Searching the world for ${spot.q}`
       : spot?.status === "shown" && spot.current
         ? `${spot.current.story.headline}, in ${where(spot.current)}. ${spot.total} ${spot.total === 1 ? "story matches" : "stories match"}.`
         : spot?.status === "list"
           ? `${listTitle(spot)}.`
           : spot?.status === "none"
-            ? `No stories found for ${spot.q}`
+            ? `No stories found for ${spot.q}${spot.better ? `. Did you mean ${spot.better}?` : ""}`
             : spot?.status === "failed"
               ? "The search couldn't be completed"
               : "";
@@ -279,20 +301,31 @@ export function SearchSpotlight() {
   };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20" aria-hidden={!spot}>
+    <div data-keep-focus className="pointer-events-none fixed inset-0 z-20" aria-hidden={!spot}>
       <p role="status" aria-live="polite" className="sr-only">
         {live}
       </p>
       {(spot?.status === "asking" || (spot?.status === "spinning" && !reduced)) && (
-        <p className="wp-fade-in absolute inset-x-0 bottom-[18%] text-center font-label text-[11px] tracking-[0.34em] text-wp-fg/70 uppercase">Searching the world…</p>
+        <p className="wp-fade-in absolute inset-x-0 bottom-[18%] text-center font-label text-[12px] tracking-[0.34em] text-wp-fg/70 uppercase">Searching the world…</p>
       )}
+      {spot?.status === "choose" && <WhichOne q={spot.q} meanings={spot.meanings ?? []} onPick={(m) => globeSearch.run(m.search)} onClose={close} />}
+
       {(spot?.status === "none" || spot?.status === "failed") && (
-        <div className="wp-glass-menu wp-fade-in pointer-events-auto absolute bottom-[16%] left-1/2 flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-3 rounded-[22px] py-2 pr-2 pl-5 text-[13.5px]">
+        <div className="wp-glass-menu wp-fade-in pointer-events-auto absolute bottom-[16%] left-1/2 flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-wrap items-center gap-3 rounded-[22px] py-2 pr-2 pl-5 text-[13.5px]">
           {spot.status === "failed" ? (
             <span>The search couldn&apos;t be completed. The news service can&apos;t be reached.</span>
           ) : (
             <span>
               No stored story matches <q>{spot.q}</q>
+              {spot.better && (
+                <>
+                  . Did you mean{" "}
+                  <button type="button" onClick={() => globeSearch.run({ q: spot.better })} className="font-semibold underline underline-offset-4 hover:decoration-2">
+                    {spot.better}
+                  </button>
+                  ?
+                </>
+              )}
             </span>
           )}
           <button
@@ -302,11 +335,11 @@ export function SearchSpotlight() {
               close();
               navigate("explore", { ...spot.explore, scope: "all" });
             }}
-            className="shrink-0 rounded-full bg-wp-fg px-3.5 py-1.5 text-[12.5px] font-semibold text-black hover:bg-white"
+            className="wp-touch shrink-0 rounded-full bg-wp-fg px-3.5 py-1.5 text-[12.5px] font-semibold text-black hover:bg-white"
           >
             {spot.status === "failed" ? "Try again" : "More options"}
           </button>
-          <button type="button" onClick={close} aria-label="Dismiss" className="grid size-7 place-items-center rounded-full text-wp-fg/70 hover:bg-white/10 hover:text-wp-fg">
+          <button type="button" onClick={close} aria-label="Dismiss" className="wp-touch grid size-7 place-items-center rounded-full text-wp-fg/70 hover:bg-white/10 hover:text-wp-fg">
             <Icon name="close" className="size-3.5" />
           </button>
         </div>
@@ -359,7 +392,7 @@ export function SearchSpotlight() {
                 <span className="wp-ping absolute -top-7 -left-7 size-14 rounded-full border border-wp-fg/40 [animation-delay:1.1s]" />
                 <span className="absolute -top-4 -left-4 size-8 rounded-full border border-wp-fg/55" />
                 <span className="absolute -top-[5px] -left-[5px] size-2.5 rounded-full bg-wp-fg shadow-[0_0_14px_rgb(245_242_233/0.8)]" />
-                <span ref={labelRef} className="wp-glass-chip wp-fade-in absolute -top-[11px] left-4 rounded-full px-2.5 py-0.5 font-label text-[10px] tracking-[0.14em] whitespace-nowrap text-wp-fg/90 uppercase">
+                <span ref={labelRef} className="wp-glass-chip wp-fade-in absolute -top-[11px] left-4 rounded-full px-2.5 py-0.5 font-label text-[12px] tracking-[0.14em] whitespace-nowrap text-wp-fg/90 uppercase">
                   {spot.current.place ?? countryName(spot.current.code)}
                 </span>
               </>
@@ -378,23 +411,25 @@ export function SearchSpotlight() {
               style={mobile ? undefined : { width: CARD_W, opacity: 0 }}
             >
               <div className={mobile ? "flex gap-3 p-3" : ""}>
-                <button type="button" onClick={() => openStory(story.id)} tabIndex={-1} aria-hidden className={mobile ? "shrink-0" : "block w-full"}>
-                  <StoryImage story={story} sizes={mobile ? "112px" : "300px"} className={mobile ? "aspect-square w-24 rounded-xl" : "aspect-[2/1] rounded-t-[19px]"} />
-                </button>
+                {imageFor(story) && (
+                  <button type="button" onClick={() => openStory(story.id)} tabIndex={-1} aria-hidden className={mobile ? "shrink-0" : "block w-full"}>
+                    <StoryImage story={story} sizes={mobile ? "112px" : "300px"} className={mobile ? "aspect-square w-24 rounded-xl" : "aspect-[2/1] rounded-t-[19px]"} />
+                  </button>
+                )}
                 <div className={mobile ? "min-w-0 flex-1" : "p-4 pb-3"}>
                   <div className="mb-1.5 flex items-center justify-between gap-2">
-                    <p className="font-label text-[9.5px] tracking-[0.2em] text-wp-muted uppercase">
+                    <p className="font-label text-[12px] tracking-[0.2em] text-wp-muted uppercase">
                       {spot.total} {spot.total === 1 ? "story matches" : "stories match"} “{spot.q}”
                     </p>
                     {here.length > 1 && (
                       <div className="flex shrink-0 items-center gap-0.5 text-wp-fg/75" aria-label={`Stories at ${spot.current!.place ?? countryName(spot.current!.code)}`} role="group">
-                        <button type="button" onClick={() => step(-1)} aria-label="Previous story here" className="grid size-6 place-items-center rounded-full hover:bg-white/[0.08] hover:text-wp-fg">
+                        <button type="button" onClick={() => step(-1)} aria-label="Previous story here" className="wp-touch grid size-6 place-items-center rounded-full hover:bg-white/[0.08] hover:text-wp-fg">
                           <Icon name="arrow" className="size-3 rotate-180" />
                         </button>
-                        <span className="font-label text-[10px] tabular-nums">
+                        <span className="font-label text-[12px] tabular-nums">
                           {at + 1}/{here.length}
                         </span>
-                        <button type="button" onClick={() => step(1)} aria-label="Next story here" className="grid size-6 place-items-center rounded-full hover:bg-white/[0.08] hover:text-wp-fg">
+                        <button type="button" onClick={() => step(1)} aria-label="Next story here" className="wp-touch grid size-6 place-items-center rounded-full hover:bg-white/[0.08] hover:text-wp-fg">
                           <Icon name="arrow" className="size-3" />
                         </button>
                       </div>
@@ -427,12 +462,12 @@ export function SearchSpotlight() {
                       close();
                       navigate("explore", { ...to, scope: "all" });
                     }}
-                    className="rounded-full px-2.5 py-1 text-[12px] text-wp-fg/70 hover:bg-white/[0.07] hover:text-wp-fg"
+                    className="wp-touch rounded-full px-2.5 py-1 text-[12px] text-wp-fg/70 hover:bg-white/[0.07] hover:text-wp-fg"
                   >
                     All results
                   </button>
                   <SaveButton id={story.id} />
-                  <button type="button" onClick={close} aria-label="Close search result" className="grid size-8 place-items-center rounded-full text-wp-fg/70 hover:bg-white/[0.07] hover:text-wp-fg">
+                  <button type="button" onClick={close} aria-label="Close search result" className="wp-touch grid size-8 place-items-center rounded-full text-wp-fg/70 hover:bg-white/[0.07] hover:text-wp-fg">
                     <Icon name="close" className="size-3.5" />
                   </button>
                 </div>
@@ -447,6 +482,38 @@ export function SearchSpotlight() {
 
 const listTitle = (s: Spot) =>
   s.exact ? `${s.total} ${s.total === 1 ? "story matches" : "stories match"} “${s.q}”` : `Nothing matches “${s.q}” exactly. The closest stories`;
+
+/** Asks which of several places with the same name is meant. */
+function WhichOne({ q, meanings, onPick, onClose }: { q: string; meanings: Meaning[]; onPick: (m: Meaning) => void; onClose: () => void }) {
+  const first = useRef<HTMLButtonElement>(null);
+  useEffect(() => first.current?.focus({ preventScroll: true }), [q]);
+  return (
+    <div role="group" aria-label={`Which ${q} do you mean?`} className="wp-glass-menu wp-fade-in pointer-events-auto absolute bottom-[14%] left-1/2 w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 rounded-[22px] p-4">
+      <div className="flex items-center justify-between gap-4">
+        <p className="text-[14px] font-semibold">
+          Which <q>{q}</q> do you mean?
+        </p>
+        <button type="button" onClick={onClose} aria-label="Close" className="wp-touch grid size-8 place-items-center rounded-full text-wp-fg/70 hover:bg-white/10 hover:text-wp-fg">
+          <Icon name="close" className="size-3.5" />
+        </button>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {meanings.map((m, i) => (
+          <button
+            key={m.label + m.hint}
+            ref={i === 0 ? first : undefined}
+            type="button"
+            onClick={() => onPick(m)}
+            className="rounded-2xl border border-wp-line bg-black/50 px-4 py-2.5 text-left hover:border-wp-fg/50 hover:bg-white/[0.07]"
+          >
+            <span className="block text-[14px] font-semibold">{m.label}</span>
+            <span className="block text-[12px] text-wp-fg/70">{m.hint}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /** The news, popping up where Earth was: matches first, then related stories when there are few. */
 function NewsPopup({ spot, onClose, onAll }: { spot: Spot; onClose: () => void; onAll: () => void }) {
@@ -465,7 +532,7 @@ function NewsPopup({ spot, onClose, onAll }: { spot: Spot; onClose: () => void; 
   }, []);
   useEffect(() => {
     const a = document.activeElement;
-    if (!a || a === document.body || a.matches("input[type=search]")) ref.current?.focus({ preventScroll: true });
+    if (!a || a === document.body || a.matches("input[type=search], h1")) ref.current?.focus({ preventScroll: true });
   }, []);
   const cards = (stories: Story[], from: number) => (
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -485,10 +552,21 @@ function NewsPopup({ spot, onClose, onAll }: { spot: Spot; onClose: () => void; 
       style={fit}
     >
       <header className="flex items-center justify-between gap-3 border-b border-wp-line px-4 py-2.5 sm:px-5">
-        <h2 className="min-w-0 text-[13.5px] font-semibold">{listTitle(spot)}</h2>
+        <h2 className="min-w-0 text-[13.5px] font-semibold">
+          {listTitle(spot)}
+          {spot.better && (
+            <span className="block font-normal text-wp-fg/75">
+              Did you mean{" "}
+              <button type="button" onClick={() => globeSearch.run({ q: spot.better })} className="font-semibold text-wp-fg underline underline-offset-4 hover:decoration-2">
+                {spot.better}
+              </button>
+              ?
+            </span>
+          )}
+        </h2>
         <div className="flex shrink-0 items-center gap-1.5">
           {spot.total > spot.news.length && <TextButton onClick={onAll}>All results</TextButton>}
-          <button type="button" onClick={onClose} aria-label="Close search results" className="grid size-8 place-items-center rounded-full text-wp-fg/70 hover:bg-white/[0.07] hover:text-wp-fg">
+          <button type="button" onClick={onClose} aria-label="Close search results" className="wp-touch grid size-8 place-items-center rounded-full text-wp-fg/70 hover:bg-white/[0.07] hover:text-wp-fg">
             <Icon name="close" className="size-3.5" />
           </button>
         </div>
@@ -497,7 +575,7 @@ function NewsPopup({ spot, onClose, onAll }: { spot: Spot; onClose: () => void; 
         {cards(spot.news, 0)}
         {spot.related.length > 0 && (
           <>
-            <h3 className="mt-5 mb-3 font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">Related stories</h3>
+            <h3 className="mt-5 mb-3 font-label text-[12px] tracking-[0.24em] text-wp-muted uppercase">Related stories</h3>
             {cards(spot.related, spot.news.length)}
           </>
         )}

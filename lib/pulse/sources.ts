@@ -52,9 +52,9 @@ export function originalLink(story: Pick<Story, "sources">): { publisher: string
 }
 
 export const SOURCE_STATUS_LABEL: Record<SourceStatus, string> = {
-  verified: "Sources verified",
-  "partly-verified": "Partly verified",
-  "needs-verification": "Source verification needed",
+  verified: "Links checked",
+  "partly-verified": "Some links checked",
+  "needs-verification": "Links not checked",
 };
 
 export const SOURCE_TYPE_LABEL: Record<SourceType, string> = {

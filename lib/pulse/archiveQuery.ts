@@ -17,6 +17,8 @@ export interface ArchiveQuery {
   /** Which date the days mean: when it was published, when it happened, or either. */
   dateField?: "any" | "published" | "event";
   sort?: "relevance" | "newest" | "oldest" | "significance";
+  /** Still typing: the last word may be unfinished. */
+  prefix?: boolean;
 }
 
 /** The parameters of GET /news/search, always in the same order (they also name the remembered results). */
@@ -37,6 +39,7 @@ export function archiveParams(q: ArchiveQuery, today = new Date(), tz = timeZone
   put("to", to);
   if (q.dateField !== "any") put("dateField", q.dateField);
   for (const k of ["category", "subcategory", "region", "country", "place", "organisation", "event", "sort"] as const) put(k, q[k]);
+  if (q.prefix) put("prefix", "true");
   put("tz", tz);
   return out.toString();
 }

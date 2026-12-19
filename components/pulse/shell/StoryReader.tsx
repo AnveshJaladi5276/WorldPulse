@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRelated, useStories } from "@/lib/pulse/archive";
 import { countryName } from "@/lib/pulse/data/geography";
 import { formatRange, localDay } from "@/lib/pulse/dates";
@@ -11,7 +11,7 @@ import type { Story } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
 import { Message } from "../ui/archive";
 import { Icon } from "../ui/Icon";
-import { DemoBadge, SaveButton, StoryCard, StoryImage } from "../ui/primitives";
+import { DemoBadge, imageFor, SaveButton, StoryCard, StoryImage } from "../ui/primitives";
 import { BackgroundReading, ImageCredits, OriginalSources } from "./StorySources";
 
 /**
@@ -20,7 +20,14 @@ import { BackgroundReading, ImageCredits, OriginalSources } from "./StorySources
  * after 10 s the story counts once toward today's streak.
  */
 export function StoryReader() {
-  const { storyId, service, closeStory } = usePulse();
+  const { storyId, service, closeStory, returnFocus } = usePulse();
+  // Once the reader is closed, the keyboard is back where the story was opened from.
+  const open = storyId !== null;
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (wasOpen.current && !open) returnFocus();
+    wasOpen.current = open;
+  }, [open, returnFocus]);
   const inFeed = storyId ? service.story(storyId) : undefined;
   // An older story (from a search, a saved list or a link) is fetched by its id.
   const { stories, loading, failed, retry } = useStories(storyId && !inFeed ? [storyId] : []);
@@ -28,9 +35,7 @@ export function StoryReader() {
   if (!storyId) return null;
   if (!story)
     return (
-      <div className="pointer-events-auto fixed inset-0 z-50 flex justify-end">
-        <button type="button" aria-label="Close story" tabIndex={-1} onClick={closeStory} className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" />
-        <div role="dialog" aria-modal="true" aria-label="Story" className="relative h-full w-full max-w-[40rem] border-l border-white/[0.08] bg-[#060606] pt-24 shadow-2xl">
+      <Drawer onClose={closeStory} label="Story" className="pt-24">
           <Message title={loading ? "Opening the story…" : failed ? "The story couldn't be loaded." : "This story isn't in World Pulse."} hint={failed ? "The news service can't be reached." : undefined}>
             {failed && (
               <button type="button" onClick={retry} className="rounded-full bg-wp-fg px-5 py-2 text-[13px] font-semibold text-black hover:bg-white">
@@ -41,16 +46,46 @@ export function StoryReader() {
               Close
             </button>
           </Message>
-        </div>
-      </div>
+      </Drawer>
     );
   return <Reader key={story.id} story={story} onClose={closeStory} />;
+}
+
+/** The dialog around a story. The page behind it is inert (DashboardApp), so the keyboard stays inside. */
+function Drawer({ onClose, label, labelledBy, className = "", children }: { onClose: () => void; label?: string; labelledBy?: string; className?: string; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  useEffect(() => {
+    ref.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    const html = document.documentElement;
+    html.style.setProperty("overflow", "hidden");
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      html.style.removeProperty("overflow");
+    };
+  }, [onClose]);
+  return (
+    <div className="pointer-events-auto fixed inset-0 z-50 flex justify-end" role="presentation">
+      <button type="button" aria-hidden tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" />
+      <article
+        ref={ref}
+        tabIndex={-1}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        aria-labelledby={labelledBy}
+        className={`relative flex h-full w-full max-w-[40rem] flex-col overflow-y-auto border-l border-white/[0.08] bg-[#060606] shadow-2xl ${className}`}
+      >
+        {children}
+      </article>
+    </div>
+  );
 }
 
 function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
   const { service, navigate } = usePulse();
   const { reads } = usePulseState();
-  const closeRef = useRef<HTMLButtonElement>(null);
   const counted = (reads[localDay()] ?? []).includes(story.id);
   const [seconds, setSeconds] = useState(0);
   const event = story.eventId ? service.event(story.eventId) : undefined;
@@ -84,45 +119,23 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
     return () => window.clearInterval(tick);
   }, [story.id]);
 
-  // Focus, Escape, scroll lock, and focus restore.
-  useEffect(() => {
-    const before = document.activeElement as HTMLElement | null;
-    closeRef.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    document.addEventListener("keydown", onKey);
-    const html = document.documentElement;
-    html.style.setProperty("overflow", "hidden");
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      html.style.removeProperty("overflow");
-      before?.focus?.();
-    };
-  }, [onClose]);
-
   return (
-    <div className="pointer-events-auto fixed inset-0 z-50 flex justify-end" role="presentation">
-      <button type="button" aria-label="Close story" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" />
-      <article
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="reader-title"
-        className="relative flex h-full w-full max-w-[40rem] flex-col overflow-y-auto border-l border-white/[0.08] bg-[#060606] shadow-2xl"
-      >
+    <Drawer onClose={onClose} labelledBy="reader-title">
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-white/[0.07] bg-[#060606]/95 px-5 py-3 backdrop-blur">
           <DemoBadge>{story.origin === "ingested" ? "Report from a publisher" : "Curated archive · demonstration data"}</DemoBadge>
           <div className="flex items-center gap-2">
             <SaveButton id={story.id} />
-            <button ref={closeRef} type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-full border border-white/12 text-wp-fg/75 hover:border-white/35 hover:text-wp-fg">
+            <button type="button" onClick={onClose} aria-label="Close" className="wp-touch grid size-8 place-items-center rounded-full border border-white/12 text-wp-fg/75 hover:border-white/35 hover:text-wp-fg">
               <Icon name="close" className="size-4" />
             </button>
           </div>
         </div>
 
-        <StoryImage story={story} sizes="(min-width: 640px) 640px, 100vw" className="aspect-[16/9] shrink-0" />
+        {imageFor(story) && <StoryImage story={story} sizes="(min-width: 640px) 640px, 100vw" className="aspect-[16/9] shrink-0" />}
 
         <div className="flex flex-col gap-5 px-5 pt-5 pb-10 sm:px-7">
           <div>
-            <p className="font-label text-[11px] tracking-[0.16em] text-wp-fg/80 uppercase">
+            <p className="font-label text-[12px] tracking-[0.16em] text-wp-fg/80 uppercase">
               {service.taxonomy.name(story.category)} · {story.countries.map(countryName).join(", ")}
             </p>
             <h2 id="reader-title" className="mt-2 font-display text-[clamp(1.5rem,3.4vw,2.1rem)] leading-[1.08] font-extrabold tracking-[-0.01em]">
@@ -181,7 +194,7 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
 
           <div className="flex flex-wrap gap-1.5">
             {story.topics.map((t) => (
-              <button key={t} type="button" onClick={() => navigate("explore", { q: t })} className="rounded-full border border-white/12 px-3 py-1 text-[12.5px] text-wp-fg/75 hover:border-white/30 hover:text-wp-fg">
+              <button key={t} type="button" onClick={() => navigate("explore", { q: t })} className="wp-touch rounded-full border border-white/12 px-3 py-1 text-[12.5px] text-wp-fg/75 hover:border-white/30 hover:text-wp-fg">
                 {t}
               </button>
             ))}
@@ -190,7 +203,7 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
           {event && (
             <button type="button" onClick={() => navigate("intelligence", { event: event.id })} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left hover:border-white/30">
               <span>
-                <span className="block font-label text-[10px] tracking-[0.2em] text-wp-muted uppercase">Part of an event</span>
+                <span className="block font-label text-[12px] tracking-[0.2em] text-wp-muted uppercase">Part of an event</span>
                 <span className="text-[14.5px] font-semibold">{event.title}</span>
                 <span className="block text-[12.5px] text-wp-muted">Timeline, context and related developments</span>
               </span>
@@ -211,7 +224,7 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
 
           {related.length > 0 && (
             <section aria-labelledby="reader-related" className="border-t border-white/[0.07] pt-5">
-              <h3 id="reader-related" className="mb-3 font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">
+              <h3 id="reader-related" className="mb-3 font-label text-[12px] tracking-[0.24em] text-wp-muted uppercase">
                 Related stories
               </h3>
               <div className="flex flex-col gap-4">
@@ -222,8 +235,7 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
             </section>
           )}
         </div>
-      </article>
-    </div>
+    </Drawer>
   );
 }
 
@@ -235,18 +247,18 @@ function FiledUnder({ story, onPick }: { story: Story; onPick: (params: Record<s
   const subsOf = (top: string) => (story.subcategories ?? []).filter((c) => tax.rootOf(c) === top);
   return (
     <section aria-labelledby="reader-filed">
-      <h3 id="reader-filed" className="font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">
+      <h3 id="reader-filed" className="font-label text-[12px] tracking-[0.24em] text-wp-muted uppercase">
         Filed under
       </h3>
       <ul className="mt-2 flex flex-col gap-1.5">
         {tops.map((top, i) => (
           <li key={top} className="flex flex-wrap items-center gap-1.5 text-[13px]">
-            <button type="button" onClick={() => onPick({ category: top })} className="font-semibold text-wp-fg/90 underline decoration-white/20 underline-offset-4 hover:decoration-white/60">
+            <button type="button" onClick={() => onPick({ category: top })} className="wp-touch font-semibold text-wp-fg/90 underline decoration-white/20 underline-offset-4 hover:decoration-white/60">
               {tax.name(top)}
             </button>
-            {i === 0 && tops.length > 1 && <span className="font-label text-[9.5px] tracking-[0.18em] text-wp-muted uppercase">Primary</span>}
+            {i === 0 && tops.length > 1 && <span className="font-label text-[12px] tracking-[0.18em] text-wp-muted uppercase">Primary</span>}
             {subsOf(top).map((sub) => (
-              <button key={sub} type="button" onClick={() => onPick({ category: top, subcategory: sub })} className="rounded-full border border-white/12 px-2.5 py-0.5 text-[12px] text-wp-fg/70 hover:border-white/30 hover:text-wp-fg">
+              <button key={sub} type="button" onClick={() => onPick({ category: top, subcategory: sub })} className="wp-touch rounded-full border border-white/12 px-2.5 py-0.5 text-[12px] text-wp-fg/70 hover:border-white/30 hover:text-wp-fg">
                 {tax.name(sub)}
               </button>
             ))}
@@ -264,7 +276,7 @@ function WhereAndWho({ story, onPick }: { story: Story; onPick: (params: Record<
   const geo = service.geo;
   const places = (story.places ?? []).filter((id) => geo.place(id));
   const orgs = (story.organisations ?? []).map((id) => geo.organisation(id)).filter((o) => o !== undefined);
-  const chip = "rounded-full border border-white/12 px-2.5 py-0.5 text-[12px] text-wp-fg/70 hover:border-white/30 hover:text-wp-fg";
+  const chip = "wp-touch rounded-full border border-white/12 px-2.5 py-0.5 text-[12px] text-wp-fg/70 hover:border-white/30 hover:text-wp-fg";
   return (
     <dl className="mt-3 grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5 text-[13px]">
       <dt className="text-wp-muted">Where</dt>

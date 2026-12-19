@@ -1,5 +1,6 @@
 import { PLACES, placeNamed, placeOfStory } from "../data/places";
 import type { ArchiveQuery } from "../archiveQuery";
+import { plainWords } from "../text";
 import type { RegionId, Story } from "../types";
 import { countryPoint } from "./countryPoints";
 
@@ -52,6 +53,10 @@ export interface GlobeSearchRequest {
   category?: string;
   subcategory?: string;
   organisation?: string;
+  /** A picked region id. */
+  region?: string;
+  /** Country code to search the words in ("Georgia" within US: the state). */
+  within?: string;
   storyId?: string;
 }
 
@@ -75,31 +80,35 @@ export interface ResolvedSearch {
   results: Story[];
   /** False when nothing matched everything typed and these are the closest stories. */
   exact: boolean;
+  /** Misspelt words and what some story has instead. */
+  corrections?: Record<string, string>;
 }
+
+type Named = { code: string; name: string; aliases?: string[] };
 
 /** The stored archive, as the globe search reads it (see archive.ts): the first results and the total. */
 export interface ArchiveReader {
-  find(query: ArchiveQuery): Promise<{ items: Story[]; total: number; match: "exact" | "closest" | "none" }>;
+  find(query: ArchiveQuery): Promise<{ items: Story[]; total: number; match: "exact" | "closest" | "none"; corrections?: Record<string, string> }>;
   story(id: string): Promise<Story | undefined>;
 }
-
-const fold = (s: string) => s.toLocaleLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
 /**
  * Turns a search into what the globe shows:
  * - a picked story → that story, at its place;
  * - a search naming a place ("Cannes", "Kennedy Space Center") → the stories that happened there
  *   first, then other matches for the words;
- * - a search naming (or picking) a country → that country's stories, mainly-about-it first, pinned
- *   at their places inside it;
+ * - a search naming (or picking) a country, by its name or an everyday one ("UK") → that country's
+ *   stories, mainly-about-it first, then newest, pinned at their places inside it;
  * - a search naming a region ("Europe") → that region's stories;
- * - words that include a country or place ("India elections") → the matches there;
+ * - words that include a country or place ("India elections") → the matches there; several countries
+ *   ("India Pakistan") get a pin each;
+ * - a treaty named after a place ("Paris Agreement") is about the treaty, not the place;
  * - anything else (a topic, a headline, a date) → not a place: the news itself, without the globe.
  */
 export async function resolveSearch(
   archive: ArchiveReader,
   req: GlobeSearchRequest,
-  countries: { code: string; name: string }[],
+  countries: Named[],
   categoryLabel: (slug: string) => string,
   regions: { id: RegionId; name: string }[] = [],
 ): Promise<ResolvedSearch> {
@@ -112,9 +121,9 @@ export async function resolveSearch(
     return { label: q || story.headline, top, others: [], all: top ? [top] : [], total: 1, explore: q ? { q } : {}, mode: top ? "place" : "news", results: [story], exact: true };
   }
 
-  const place = !req.country && !req.category && q ? placeNamed(q) : undefined;
+  const place = !req.country && !req.category && !req.region && !req.within && q ? placeNamed(q) : undefined;
   if (place) {
-    const [inIt, byName] = await Promise.all([archive.find({ place: place.id, sort: "significance" }), archive.find({ text: q, sort: "significance" })]);
+    const [inIt, byName] = await Promise.all([archive.find({ place: place.id, sort: "newest" }), archive.find({ text: q })]);
     const named = byName.match === "exact" ? byName : { items: [], total: 0 };
     const found = [...new Map([...inIt.items, ...named.items].map((s) => [s.id, s])).values()];
     const isThere = (s: Story) => placeOfStory(s)?.id === place.id;
@@ -127,19 +136,26 @@ export async function resolveSearch(
     return { label: place.name, top: at, others: others.filter((o) => o.key !== place.id), all: at ? [at, ...all.slice(1)] : all, total, explore: { q: place.name }, mode: at || !results.length ? "place" : "news", results, exact: true };
   }
 
-  const named = req.country ?? (q ? countries.find((c) => fold(c.name) === fold(q) || c.code.toLowerCase() === fold(q))?.code : undefined);
+  if (req.within) {
+    const { items: results, total, match } = await archive.find({ text: q, country: req.within });
+    const { top, others, all } = globeHits(results, 6, req.within);
+    return { label: q, top, others, all, total, explore: { q, country: req.within }, mode: top ? "place" : "news", results, exact: match !== "closest" };
+  }
+
+  // By name only: two-letter codes are also words ("it", "AI").
+  const named = req.country ?? (q && !req.region ? countries.find((c) => [c.name, ...(c.aliases ?? [])].some((n) => plainWords(n) === plainWords(q)))?.code : undefined);
   if (named && countryPoint(named)) {
-    // Stories mainly about this country first (it is listed first), then those it is part of.
-    const { items: inIt, total } = await archive.find({ country: named, sort: "significance" });
+    // Stories mainly about this country first (it is listed first), then those it is part of; newest first in both.
+    const { items: inIt, total } = await archive.find({ country: named, sort: "newest" });
     const results = [...inIt.filter((s) => s.countries[0] === named), ...inIt.filter((s) => s.countries[0] !== named)];
     const label = countries.find((c) => c.code === named)?.name ?? named;
     const { top, others, all } = globeHits(results, 6, named);
     return { label, top, others, all, total, explore: { country: named }, mode: "place", results, exact: true };
   }
 
-  const region = !req.category && q ? regions.find((r) => fold(r.name) === fold(q) || r.id === fold(q)) : undefined;
+  const region = !req.category && q ? regions.find((r) => (req.region ? r.id === req.region : plainWords(r.name) === plainWords(q))) : undefined;
   if (region) {
-    const { items: results, total } = await archive.find({ region: region.id, sort: "significance" });
+    const { items: results, total } = await archive.find({ region: region.id, sort: "newest" });
     const { top, others, all } = globeHits(results);
     return { label: region.name, top, others, all, total, explore: { region: region.id }, mode: top || !results.length ? "place" : "news", results, exact: true };
   }
@@ -151,19 +167,43 @@ export async function resolveSearch(
     return { label: q || categoryLabel(req.subcategory ?? req.category ?? ""), ...globeHits(results), total, explore, mode: "news", results, exact: true };
   }
 
-  const { items: stories, total, match } = await archive.find({ text: q });
+  const { items: stories, total, match, corrections } = await archive.find({ text: q });
   const exact = match !== "closest";
   const codes = exact ? countriesIn(q, countries) : new Set<string>();
   const there = stories.filter((s) => s.countries.some((c) => codes.has(c)));
   const results = [...there, ...stories.filter((s) => !there.includes(s))];
-  const { top, others, all } = globeHits(results);
-  return { label: q, top, others, all, total, explore: { q }, mode: top && codes.has(top.code) ? "place" : "news", results, exact };
+  let { top, others, all } = globeHits(results);
+  if (codes.size > 1) {
+    // Every country that was asked for gets its own pin.
+    const pins = [...codes].flatMap((code) => {
+      const s = there.find((x) => x.countries.includes(code));
+      return (s && pinFor(s, code)) ?? [];
+    });
+    if (pins.length) [top, others, all] = [pins[0], pins.slice(1), [...pins, ...all.filter((h) => !pins.some((p) => p.key === h.key))]];
+  }
+  return { label: q, top, others, all, total, explore: { q }, mode: top && codes.has(top.code) ? "place" : "news", results, exact, corrections };
 }
 
-/** Countries a longer search mentions, by their own name or by a place in them ("Paris Agreement" → FR). */
-function countriesIn(q: string, countries: { code: string; name: string }[]): Set<string> {
-  const words = (s: string) => ` ${fold(s).replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
-  const text = words(q);
-  const named = [...countries, ...PLACES.map((p) => ({ code: p.country, name: p.name }))];
-  return new Set(named.filter((c) => text.includes(words(c.name))).map((c) => c.code));
+/** A treaty or the like, named after where it was signed. */
+const TREATY = /\b(agreements?|accords?|protocols?|conventions?|treaty|treaties|pact|declaration)\b/;
+
+/** Countries a longer search mentions, by name or by a place in them ("Mumbai floods" → IN), in the order typed. */
+function countriesIn(q: string, countries: Named[]): Set<string> {
+  let text = ` ${plainWords(q)} `;
+  if (TREATY.test(text)) return new Set();
+  const typed = new Set(q.split(/[^\p{L}\p{N}.]+/u).map((w) => w.replace(/\./g, "")));
+  const names = [
+    // "US" counts in capitals only: "tell us about floods" is no country.
+    ...countries.flatMap((c) => [c.name, ...(c.aliases ?? [])].filter((n) => n.length > 3 || typed.has(n)).map((n) => ({ code: c.code, words: ` ${plainWords(n)} ` }))),
+    ...PLACES.map((p) => ({ code: p.country, words: ` ${plainWords(p.name)} ` })),
+  ].sort((a, b) => b.words.length - a.words.length);
+  const found: [number, string][] = [];
+  for (const { code, words } of names) {
+    const at = text.indexOf(words);
+    if (at < 0) continue;
+    found.push([at, code]);
+    // Longest names first, and each word counts once: "South Sudan" isn't Sudan too.
+    text = `${text.slice(0, at + 1)}${"#".repeat(words.length - 2)}${text.slice(at + words.length - 1)}`;
+  }
+  return new Set(found.sort((a, b) => a[0] - b[0]).map(([, code]) => code));
 }

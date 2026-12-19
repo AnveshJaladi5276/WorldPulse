@@ -8,11 +8,10 @@ import { usePulseState } from "@/lib/pulse/store";
 import { href, usePulse, VIEW_LABEL, VIEWS, type View } from "../PulseProvider";
 import { Icon, type IconName } from "../ui/Icon";
 import { GlobalSearch } from "./GlobalSearch";
-import { NotificationsPanel } from "./NotificationsPanel";
 
-type Menu = null | "notifications" | "profile" | "mobile";
+type Menu = null | "profile" | "mobile";
 
-/** Sticky header: brand, main navigation, notifications, saved stories, profile. */
+/** Sticky header: brand, main navigation, saved stories, profile. Alerts have no button until something sends them. */
 export function Header() {
   const { route, navigate, preview, email } = usePulse();
   const { saved } = usePulseState();
@@ -25,10 +24,21 @@ export function Header() {
     const onDown = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setMenu(null);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(null);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      root.current?.querySelector<HTMLElement>("[aria-expanded=true][data-menu]")?.focus();
+      setMenu(null);
+    };
+    // Tabbing out of an open menu closes it, so it never covers what has the focus.
+    const onLeave = (e: FocusEvent) => {
+      if (e.relatedTarget && !root.current?.contains(e.relatedTarget as Node)) setMenu(null);
+    };
+    const el = root.current;
+    el?.addEventListener("focusout", onLeave);
     document.addEventListener("pointerdown", onDown);
     document.addEventListener("keydown", onKey);
     return () => {
+      el?.removeEventListener("focusout", onLeave);
       document.removeEventListener("pointerdown", onDown);
       document.removeEventListener("keydown", onKey);
     };
@@ -50,7 +60,7 @@ export function Header() {
   return (
     <header ref={root} className="pointer-events-none sticky top-0 z-30 px-2 pt-2 sm:px-4 sm:pt-3">
       <div className="wp-glass-bar pointer-events-auto mx-auto flex h-16 max-w-[1440px] items-center gap-2 rounded-[22px] px-3 sm:gap-4 sm:px-6">
-        <a href={href("home")} className="flex shrink-0 items-center gap-2.5" aria-label="WORLD PULSE home">
+        <a href={href("home")} className="wp-touch flex shrink-0 items-center gap-2.5" aria-label="WORLD PULSE home">
           <span aria-hidden className="wp-logo block aspect-[883/664] w-8 sm:w-9" />
           <span className="font-display text-[13px] font-extrabold tracking-[0.12em] whitespace-nowrap sm:text-[15px] sm:tracking-[0.18em]">WORLD PULSE</span>
         </a>
@@ -62,20 +72,14 @@ export function Header() {
         </nav>
 
         <div className="ml-auto flex items-center gap-0 sm:gap-1 lg:ml-0">
-          <HeaderButton icon="bell" label="Notifications" active={menu === "notifications"} onClick={() => toggle("notifications")} expanded={menu === "notifications"} />
-          <HeaderButton icon="bookmark" label={`Saved stories (${saved.length})`} onClick={() => navigate("my-pulse", { tab: "saved" })} badge={saved.length || undefined} />
-          <HeaderButton icon="user" label="Profile" active={menu === "profile"} onClick={() => toggle("profile")} expanded={menu === "profile"} />
+          <HeaderButton icon="bookmark" label={`Saved stories (${saved.length})`} onClick={() => navigate("my-pulse", { tab: "saved" })} badge={saved.length || undefined} className="max-[359px]:hidden" />
+          <HeaderButton icon="user" label="Profile menu" active={menu === "profile"} onClick={() => toggle("profile")} expanded={menu === "profile"} />
           <HeaderButton icon={menu === "mobile" ? "close" : "menu"} label="Menu" className="lg:hidden" active={menu === "mobile"} onClick={() => toggle("mobile")} expanded={menu === "mobile"} />
         </div>
       </div>
 
-      {menu === "notifications" && (
-        <Popover>
-          <NotificationsPanel />
-        </Popover>
-      )}
       {menu === "profile" && (
-        <Popover narrow>
+        <Popover>
           <div className="border-b border-white/[0.08] p-4">
             <p className="truncate text-[14px] font-semibold">{email ?? "Preview visitor"}</p>
             <p className="mt-0.5 text-[12.5px] text-wp-muted">
@@ -88,7 +92,7 @@ export function Header() {
                 ["My Pulse", "my-pulse", {}],
                 ["Saved stories", "my-pulse", { tab: "saved" }],
                 ["Reading history", "my-pulse", { tab: "history" }],
-                ["Preferences", "my-pulse", { tab: "preferences" }],
+                ["Following", "my-pulse", { tab: "following" }],
               ] as [string, View, Record<string, string>][]
             ).map(([label, v, p]) => (
               <button key={label} type="button" onClick={() => navigate(v, p)} className="block w-full rounded-lg px-3 py-2 text-left text-[13.5px] text-wp-fg/85 hover:bg-white/[0.06]">
@@ -148,21 +152,22 @@ function HeaderButton({ icon, label, onClick, active, expanded, badge, className
       aria-label={label}
       title={label}
       aria-expanded={expanded}
+      data-menu={expanded === undefined ? undefined : ""}
       onClick={onClick}
-      className={`relative grid size-9 place-items-center sm:size-10 rounded-full text-wp-fg/75 transition-colors hover:bg-white/[0.07] hover:text-wp-fg ${active ? "bg-white/[0.09] text-wp-fg" : ""} ${className}`}
+      className={`wp-touch relative grid size-9 place-items-center sm:size-10 rounded-full text-wp-fg/75 transition-colors hover:bg-white/[0.07] hover:text-wp-fg ${active ? "bg-white/[0.09] text-wp-fg" : ""} ${className}`}
     >
       <Icon name={icon} />
       {badge ? (
-        <span className="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-wp-fg px-1 font-label text-[9.5px] leading-4 text-black">{badge > 99 ? "99+" : badge}</span>
+        <span className="absolute top-1 right-1 grid min-w-4 place-items-center rounded-full bg-wp-fg px-1 font-label text-[12px] leading-4 text-black">{badge > 99 ? "99+" : badge}</span>
       ) : null}
     </button>
   );
 }
 
-function Popover({ children, narrow = false }: { children: ReactNode; narrow?: boolean }) {
+function Popover({ children }: { children: ReactNode }) {
   return (
     <div className="pointer-events-auto absolute top-[calc(100%+8px)] right-3 z-40 sm:right-6">
-      <div className={`wp-glass-menu wp-fade-in overflow-hidden rounded-[20px] ${narrow ? "w-[17rem]" : "w-[min(24rem,calc(100vw-1.5rem))]"}`}>{children}</div>
+      <div className="wp-glass-menu wp-fade-in w-[17rem] overflow-hidden rounded-[20px]">{children}</div>
     </div>
   );
 }

@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore, type MouseEvent } from "react";
 import { EarthBackground, useWebGLSupport } from "./globe/EarthBackground";
 import { SearchSpotlight } from "./globe/SearchSpotlight";
-import { PulseProvider, usePulse } from "./PulseProvider";
+import { focusHeading, parseRoute, PulseProvider, usePulse, VIEW_LABEL } from "./PulseProvider";
 import { Header } from "./shell/Header";
 import { StoryReader } from "./shell/StoryReader";
 import { ArchiveView } from "./views/ArchiveView";
@@ -26,21 +26,45 @@ export function DashboardApp({ preview = false, email = null }: { preview?: bool
 }
 
 function Dashboard() {
-  const { route, preview, data, reloadNews } = usePulse();
+  const { route, navigate, storyId, preview, data, reloadNews } = usePulse();
   const webgl = useWebGLSupport();
   const home = route.view === "home";
   const scrolled = useScrolledPastHero();
+  usePageChange();
+  // Links between pages start the new page at its top and remember where this one was, as buttons do.
+  const followLink = (e: MouseEvent) => {
+    const link = (e.target as Element).closest?.<HTMLAnchorElement>('a[href^="#/"]');
+    if (!link || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    const { view, params } = parseRoute(link.getAttribute("href")!);
+    navigate(view, params);
+  };
+  // While a story is open, nothing behind it can be reached.
+  const behind = storyId !== null;
   return (
     <div className="wp-dash relative min-h-[100svh] bg-black font-body text-wp-fg">
-      <EarthBackground controls={home && !scrolled} />
+      <div inert={behind}>
+        <EarthBackground controls={home && !scrolled} />
+      </div>
       <div data-arrival-hide>
         <Scrim home={home} />
       </div>
 
       {/* Everything above the globe: only real controls take the pointer, so empty space drags Earth. */}
-      <div data-arrival-hide className="pointer-events-none relative z-10">
+      <div data-arrival-hide inert={behind} onClick={followLink} className="pointer-events-none relative z-10">
+        {/* Not a real "#main" link: the address after # is the page. */}
+        <a
+          href="#main"
+          onClick={(e) => {
+            e.preventDefault();
+            focusHeading();
+          }}
+          className="pointer-events-auto sr-only z-50 rounded-full bg-wp-fg px-5 py-3 text-[14px] font-semibold text-black focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        >
+          Skip to content
+        </a>
         {preview && (
-          <p className="pointer-events-auto bg-[#151514]/90 px-4 py-1.5 text-center font-label text-[10.5px] tracking-[0.18em] text-wp-muted uppercase">
+          <p className="pointer-events-auto bg-[#151514]/90 px-4 py-1.5 text-center font-label text-[12px] tracking-[0.18em] text-wp-muted uppercase">
             Development preview — not signed in · never available in production
           </p>
         )}
@@ -70,6 +94,35 @@ function Dashboard() {
       <StoryReader />
     </div>
   );
+}
+
+const noop = () => () => {};
+
+/** A new page gets its own title, and the keyboard and screen reader start at its heading. */
+function usePageChange() {
+  const { route, service } = usePulse();
+  const { event, c } = route.params;
+  const detail = route.view === "intelligence" && event ? service.event(event)?.title : route.view === "categories" && c ? service.taxonomy.name(c) : undefined;
+  const title = `${detail ?? VIEW_LABEL[route.view]} — WORLD PULSE`;
+  useEffect(() => {
+    // Next writes the route's own title once more while the page is loading.
+    const set = () => document.title !== title && (document.title = title);
+    set();
+    const watch = new MutationObserver(set);
+    watch.observe(document.head, { childList: true, subtree: true, characterData: true });
+    return () => watch.disconnect();
+  }, [title]);
+  // The server can't see the address: until the browser has read it, no page has been shown yet.
+  const ready = useSyncExternalStore(noop, () => true, () => false);
+  const page = ready ? [route.view, event, c].join("|") : null;
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    if (page === null) return;
+    const changed = shown.current !== null && shown.current !== page;
+    shown.current = page;
+    // A globe search that came back to Home has its own place for the keyboard.
+    if (changed && !document.activeElement?.closest("[data-keep-focus]")) focusHeading();
+  }, [page]);
 }
 
 function subscribeScroll(cb: () => void) {

@@ -33,7 +33,7 @@ interface Route {
 const STORY = "story";
 
 /** Routes live in the URL hash (#/explore?category=space) so back/forward and links work. */
-function parse(hash: string): Route {
+export function parseRoute(hash: string): Route {
   const raw = hash.replace(/^#\/?/, "");
   const [path, qs = ""] = raw.split("?");
   const view = (VIEWS as readonly string[]).includes(path) ? (path as View) : "home";
@@ -44,6 +44,14 @@ function parse(hash: string): Route {
 export function href(view: View, params: Params = {}) {
   const qs = new URLSearchParams(Object.entries(params).filter(([, v]) => v !== "" && v != null)).toString();
   return `#/${view}${qs ? `?${qs}` : ""}`;
+}
+
+/** Moves the keyboard and screen reader to the page's heading, without scrolling. */
+export function focusHeading() {
+  const h = document.querySelector<HTMLElement>("#main h1");
+  if (!h) return;
+  h.tabIndex = -1;
+  h.focus({ preventScroll: true });
 }
 
 function subscribe(cb: () => void) {
@@ -59,6 +67,8 @@ interface PulseCtx {
   setParams: (params: Params) => void;
   openStory: (id: string) => void;
   closeStory: () => void;
+  /** Puts the keyboard back on what opened the story, or at the top of the page if that is gone. */
+  returnFocus: () => void;
   storyId: string | null;
   preview: boolean;
   /** Signed-in address (account mode), or null in the development preview. */
@@ -168,12 +178,13 @@ export function PulseProvider({ children, preview, email = null }: { children: R
     [dataset, days],
   );
   const hash = useSyncExternalStore(subscribe, () => location.hash, () => "");
-  const route = useMemo(() => parse(hash), [hash]);
+  const route = useMemo(() => parseRoute(hash), [hash]);
   const storyId = route.story;
   // Scroll positions by address, so going back to a list lands where the reader left it.
   const scrolls = useRef(new Map<string, number>());
   const shownPage = useRef<string | null>(null);
   const openedHere = useRef(false);
+  const opener = useRef<HTMLElement | null>(null);
   const page = href(route.view, route.params);
   useEffect(() => {
     if (!storyId) openedHere.current = false;
@@ -190,7 +201,7 @@ export function PulseProvider({ children, preview, email = null }: { children: R
   const navigate = useCallback((view: View, params: Params = {}) => {
     const next = href(view, params);
     if (location.hash !== next) {
-      const { view: from, params: had } = parse(location.hash);
+      const { view: from, params: had } = parseRoute(location.hash);
       scrolls.current.set(href(from, had), window.scrollY);
       scrolls.current.delete(next);
       location.hash = next;
@@ -206,24 +217,31 @@ export function PulseProvider({ children, preview, email = null }: { children: R
   );
   const openStory = useCallback((id: string) => {
     pulseActions.opened(id);
-    const { view, params, story } = parse(location.hash);
+    const { view, params, story } = parseRoute(location.hash);
     const next = href(view, { ...params, [STORY]: id });
     // A related story takes the place of the one being read: one step back always leaves the reader.
     if (story) location.replace(next);
     else {
       openedHere.current = true;
+      opener.current = document.activeElement as HTMLElement | null;
       location.hash = next;
     }
   }, []);
+  const returnFocus = useCallback(() => {
+    const el = opener.current;
+    opener.current = null;
+    if (el?.isConnected && el !== document.body) el.focus({ preventScroll: true });
+    else focusHeading();
+  }, []);
   const closeStory = useCallback(() => {
     if (openedHere.current) return history.back();
-    const { view, params } = parse(location.hash);
+    const { view, params } = parseRoute(location.hash);
     location.replace(href(view, params));
   }, []);
 
   const value = useMemo(
-    () => ({ service, route, navigate, setParams, openStory, closeStory, storyId, preview, email, data, days: days, reloadNews }),
-    [service, route, navigate, setParams, openStory, closeStory, storyId, preview, email, data, days, reloadNews],
+    () => ({ service, route, navigate, setParams, openStory, closeStory, returnFocus, storyId, preview, email, data, days: days, reloadNews }),
+    [service, route, navigate, setParams, openStory, closeStory, returnFocus, storyId, preview, email, data, days, reloadNews],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

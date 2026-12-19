@@ -286,10 +286,6 @@ def in_dates(start: date | None, end: date | None, tz: ZoneInfo, field: DateFiel
     return and_(*event) if field == "event" else or_(published_between(start, end, tz), and_(*event))
 
 
-def contains(word: str):
-    return Article.search_text.contains(word, autoescape=True)
-
-
 ORDER = {
     "newest": (Article.sort_at.desc(), Article.id.desc()),
     "oldest": (Article.sort_at.asc(), Article.id.asc()),
@@ -328,12 +324,18 @@ def search(
     sort: Literal["relevance", "newest", "oldest", "significance"] = "relevance",
     limit: Annotated[int, Query(ge=1, le=100)] = 24,
     offset: Annotated[int, Query(ge=0)] = 0,
+    prefix: bool = False,
 ):
     """Historical search: the whole stored archive, one page at a time.
 
     `match` is "exact" when stories match everything asked; "closest" when none do and these are the
     nearest (the same month or year, or at least half of the words); else "none". Whenever there is
-    no exact match, `discovery.needed` says the archive is missing it.
+    no exact match, `discovery.needed` says the archive is missing it, and `corrections` may name
+    misspelt words and what some story has instead ({"tsunmai": "tsunami"}), but only when the
+    corrected search finds something.
+
+    Words are matched whole, in any English form. `prefix` is for suggestions while typing: the last
+    word may be unfinished.
     """
     words = search_index.terms(q)
     base = filters.conditions(db)
@@ -343,26 +345,34 @@ def search(
         event = and_(Article.event_dated, Article.date_precision == "day", func.right(Article.date_value, 5) == month_day)
         dates.append({"published": published, "event": event}.get(date_field, or_(published, event)))
     for y in year or []:  # "World Cup 2014": in the text or the date
-        dates.append(or_(contains(str(y)), in_dates(date(y, 1, 1), date(y, 12, 31), tz, date_field)))
+        dates.append(or_(search_index.has(str(y)), in_dates(date(y, 1, 1), date(y, 12, 31), tz, date_field)))
 
     order = ORDER.get(sort, ORDER["newest"])
-    if sort == "relevance" and words:  # every word in the headline first, then the newest
-        in_headline = and_(*(func.lower(Article.headline).contains(w, autoescape=True) for w in words))
-        order = (case((in_headline, 0), else_=1), *ORDER["newest"])
-    total, rows = page_of(db, [*base, *dates, *map(contains, words)], order, limit, offset)
+    if sort == "relevance" and words:
+        order = (search_index.relevance(q or "", words), *ORDER["newest"])
+    wanted = search_index.has_all(words, prefix=prefix)
+    total, rows = page_of(db, [*base, *dates, *wanted], order, limit, offset)
+    if not total and len(words) >= 2:
+        total, rows = page_of(db, [*base, *dates, search_index.has_joined(words)], order, limit, offset)
     match = "exact" if total else "none"
+
+    corrections: dict[str, str] = {}
+    if not total and words and not prefix:
+        corrections = search_index.corrections(db, words)
+        if corrections and not page_of(db, [*base, *dates, *search_index.has_all([corrections.get(w, w) for w in words])], order, 1, 0)[0]:
+            corrections = {}
 
     if not total and date_from and date_from == date_to:
         y, m = date_from.year, date_from.month
         for start, end in ((date(y, m, 1), date(y, m, monthrange(y, m)[1])), (date(y, 1, 1), date(y, 12, 31))):
-            total, rows = page_of(db, [*base, in_dates(start, end, tz, date_field), *map(contains, words)], order, limit, offset)
+            total, rows = page_of(db, [*base, in_dates(start, end, tz, date_field), *wanted], order, limit, offset)
             if total:
                 match = "closest"
                 break
     loose = [w for w in [*words, *map(str, year or [])] if len(w) >= 3]
     if not total and len(loose) >= 2:
-        score = sum((case((contains(w), 1), else_=0) for w in loose), literal(0))
-        near = [*base, or_(*map(contains, loose)), score >= (len(loose) + 1) // 2]
+        score = sum((case((search_index.has(w), 1), else_=0) for w in loose), literal(0))
+        near = [*base, or_(*map(search_index.has, loose)), score >= (len(loose) + 1) // 2]
         total, rows = page_of(db, near, (score.desc(), *ORDER["newest"]), limit, offset)
         match = "closest" if total else "none"
 
@@ -375,7 +385,7 @@ def search(
         if v
     }
     return {
-        "total": total, "limit": limit, "offset": offset, "match": match, "items": serialize(db, rows),
+        "total": total, "limit": limit, "offset": offset, "match": match, "items": serialize(db, rows), "corrections": corrections,
         "discovery": discovery.describe(db, settings, asked, needed=match != "exact"),
     }
 
@@ -436,7 +446,7 @@ def list_articles(
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
     """Plain filtered list. `ids` (comma separated, at most 100) fetches particular stories."""
-    conds = filters.conditions(db) + [contains(w) for w in search_index.terms(q)]
+    conds = filters.conditions(db) + search_index.has_all(search_index.terms(q))
     if ids is not None:
         conds.append(Article.slug.in_([i for i in ids.split(",") if i][:100]))
     if date_from or date_to:
@@ -451,7 +461,7 @@ def related(slug: str, db: DB, limit: Annotated[int, Query(ge=1, le=12)] = 4):
     a = db.scalar(select(Article).where(Article.slug == slug))
     if a is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such story.")
-    topics = [contains(t) for t in map(search_index.normalise, (a.topics or [])[:10]) if t]
+    topics = [search_index.has_phrase(t) for t in (a.topics or [])[:10] if search_index.normalise(t)]
     same_event = Article.event_id == a.event_id if a.event_id else false()
     codes = list(db.scalars(select(ArticleCountry.country_code).where(ArticleCountry.article_id == a.id)))
     same_country = exists().where(ArticleCountry.article_id == Article.id, ArticleCountry.country_code.in_(codes))

@@ -5,7 +5,7 @@ import type { ArchiveQuery } from "@/lib/pulse/archiveQuery";
 import { endOf, formatFuzzy, formatRange, localDay, monthName } from "@/lib/pulse/dates";
 import type { Story } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
-import { ArchiveResults, useCounts } from "../ui/archive";
+import { ArchiveResults, Filters, useCounts } from "../ui/archive";
 import { GeoFilters } from "../ui/GeoFilters";
 import { Panel, StoryCard } from "../ui/primitives";
 import { ViewShell } from "./ExploreView";
@@ -58,15 +58,16 @@ export function ArchiveView() {
   return (
     <ViewShell eyebrow="Historical archive" title="Search through time" intro="Older news, found by date, headline or topic. Each record shows its date only as precisely as it is known.">
       <Panel as="div" className="p-4 sm:p-6">
-        <div className="flex flex-col gap-4">
-          <OldNewsSearch value={p.q ?? ""} onSearch={(q) => set({ q })} />
+        <OldNewsSearch value={p.q ?? ""} onSearch={(q) => set({ q })} />
+        {/* Starts open on phones until something is searched for; a new search closes it. */}
+        <Filters key={p.q ?? ""} label="Dates and filters" startOpen={!asked} active={Object.entries(p).filter(([k, v]) => v && k !== "q" && k !== "sort" && k !== "by").length} className="mt-4 flex flex-col gap-4">
           <div>
-            <p className="mb-2 font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">Year</p>
+            <p className="mb-2 font-label text-[12px] tracking-[0.24em] text-wp-muted uppercase">Year</p>
             <div className="flex flex-wrap gap-1.5">
               {year && <YearButton active={false} onClick={() => browse()}>Any</YearButton>}
               {decades.map((dec) => (
                 <span key={dec} className="flex flex-wrap items-center gap-1.5">
-                  <span className="ml-1 text-[11px] text-wp-muted">{dec}s</span>
+                  <span className="ml-1 text-[12px] text-wp-muted">{dec}s</span>
                   {years
                     .filter((y) => Math.floor(y.year / 10) * 10 === dec)
                     .map((y) => (
@@ -80,7 +81,7 @@ export function ArchiveView() {
           </div>
           {year && (
             <div>
-              <p className="mb-2 font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">Month in {year}</p>
+              <p className="mb-2 font-label text-[12px] tracking-[0.24em] text-wp-muted uppercase">Month in {year}</p>
               <div className="flex flex-wrap gap-1.5">
                 <YearButton active={!month} onClick={() => browse(year)}>
                   Whole year
@@ -95,7 +96,7 @@ export function ArchiveView() {
           )}
           {month && daysInMonth.length > 0 && (
             <div>
-              <p className="mb-2 font-label text-[10.5px] tracking-[0.24em] text-wp-muted uppercase">
+              <p className="mb-2 font-label text-[12px] tracking-[0.24em] text-wp-muted uppercase">
                 Day in {monthName(month)} {year}
               </p>
               <div className="flex flex-wrap gap-1.5">
@@ -121,17 +122,17 @@ export function ArchiveView() {
             <Select label="Which date" value={dateField} onChange={(v) => set({ by: v === "any" ? "" : v })} options={[["any", "Published or happened"], ["published", "Date published"], ["event", "Date of the event"]]} />
             <Select label="Order" value={p.sort === "newest" ? "newest" : "oldest"} onChange={(v) => set({ sort: v })} options={[["oldest", "Oldest first"], ["newest", "Newest first"]]} />
             {Object.values(p).some(Boolean) && (
-              <button type="button" onClick={() => setParams({})} className="h-8 text-[12.5px] text-wp-muted underline underline-offset-2 hover:text-wp-fg">
+              <button type="button" onClick={() => setParams({})} className="wp-touch h-8 text-[12.5px] text-wp-muted underline underline-offset-2 hover:text-wp-fg">
                 Reset
               </button>
             )}
           </div>
-        </div>
+        </Filters>
       </Panel>
 
       <Panel as="div" className="p-4 sm:p-6">
         {asked ? (
-          <ArchiveResults search={search} asked={query} note={span ? `Dates: ${span}.` : undefined}>
+          <ArchiveResults search={search} asked={query} note={span ? `Dates: ${span}.` : undefined} onCorrect={p.q ? { text: p.q, run: (q) => set({ q }) } : undefined}>
             {(stories) => <Timeline stories={stories} />}
           </ArchiveResults>
         ) : (
@@ -158,7 +159,7 @@ function Timeline({ stories }: { stories: Story[] }) {
           <li key={s.id} className="relative pb-6 pl-6">
             <span aria-hidden className="absolute top-1.5 -left-[4.5px] size-2 rounded-full bg-wp-fg" />
             {showYear && <span className="absolute top-0 -left-24 hidden w-20 text-right font-display text-[18px] font-extrabold sm:block">{y}</span>}
-            <p className="mb-1 font-label text-[11px] tracking-[0.12em] text-wp-muted uppercase">
+            <p className="mb-1 font-label text-[12px] tracking-[0.12em] text-wp-muted uppercase">
               {s.publishedAt ? (
                 <>
                   Published <time dateTime={s.publishedAt}>{formatFuzzy({ value: day, precision: "day" }, true)}</time>
@@ -183,7 +184,7 @@ function YearButton({ active, onClick, children, title }: { active: boolean; onC
       title={title}
       aria-pressed={active}
       onClick={onClick}
-      className="rounded-lg border border-white/10 px-2.5 py-1 text-[12.5px] text-wp-fg/75 tabular-nums hover:border-white/30 hover:text-wp-fg aria-pressed:border-wp-fg aria-pressed:bg-wp-fg aria-pressed:text-black"
+      className="wp-touch rounded-lg border border-white/10 px-2.5 py-1 text-[12.5px] text-wp-fg/75 tabular-nums hover:border-white/30 hover:text-wp-fg aria-pressed:border-wp-fg aria-pressed:bg-wp-fg aria-pressed:text-black"
     >
       {children}
     </button>
@@ -192,7 +193,7 @@ function YearButton({ active, onClick, children, title }: { active: boolean; onC
 
 function DateField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <label className="flex flex-col gap-1 text-[11px] text-wp-muted">
+    <label className="flex flex-col gap-1 text-[12px] text-wp-muted">
       {label}
       <input
         type="date"
@@ -200,7 +201,7 @@ function DateField({ label, value, onChange }: { label: string; value: string; o
         min="1900-01-01"
         max="2100-12-31"
         onChange={(e) => onChange(e.target.value)}
-        className="h-8 rounded-full border border-white/15 bg-black px-3 text-[12.5px] text-wp-fg [color-scheme:dark] focus:border-wp-fg/50 focus:outline-none"
+        className="wp-touch h-8 rounded-full border border-white/15 bg-black px-3 text-[12.5px] text-wp-fg [color-scheme:dark] focus:border-wp-fg/50 focus:outline-none"
       />
     </label>
   );

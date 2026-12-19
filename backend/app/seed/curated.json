@@ -449,7 +449,8 @@
       "subregion": "southern-europe",
       "independent": true,
       "aliases": [
-        "Bosnia & Herzegovina"
+        "Bosnia & Herzegovina",
+        "Bosnia"
       ]
     },
     {
@@ -694,7 +695,8 @@
       "subregion": "western-africa",
       "independent": true,
       "aliases": [
-        "Côte d'Ivoire"
+        "Côte d'Ivoire",
+        "Ivory Coast"
       ]
     },
     {
@@ -740,7 +742,10 @@
       "name": "Czechia",
       "region": "europe",
       "subregion": "eastern-europe",
-      "independent": true
+      "independent": true,
+      "aliases": [
+        "Czech Republic"
+      ]
     },
     {
       "code": "DK",
@@ -789,7 +794,9 @@
       "aliases": [
         "Congo - Kinshasa",
         "Congo, Democratic Republic of the",
-        "Democratic Republic of the Congo"
+        "Democratic Republic of the Congo",
+        "DRC",
+        "Congo-Kinshasa"
       ]
     },
     {
@@ -852,7 +859,10 @@
       "name": "Eswatini",
       "region": "africa",
       "subregion": "southern-africa",
-      "independent": true
+      "independent": true,
+      "aliases": [
+        "Swaziland"
+      ]
     },
     {
       "code": "ET",
@@ -867,7 +877,10 @@
       "code": "EU",
       "name": "European Union",
       "region": "europe",
-      "kind": "supranational"
+      "kind": "supranational",
+      "aliases": [
+        "EU"
+      ]
     },
     {
       "code": "FK",
@@ -1598,7 +1611,8 @@
       "subregion": "south-eastern-asia",
       "independent": true,
       "aliases": [
-        "Myanmar (Burma)"
+        "Myanmar (Burma)",
+        "Burma"
       ]
     },
     {
@@ -1641,7 +1655,8 @@
       "independent": true,
       "aliases": [
         "Netherlands, Kingdom of the",
-        "Netherlands (Kingdom of the)"
+        "Netherlands (Kingdom of the)",
+        "Holland"
       ]
     },
     {
@@ -1717,7 +1732,8 @@
       "independent": true,
       "aliases": [
         "Korea, Democratic People's Republic of",
-        "Democratic People's Republic of Korea"
+        "Democratic People's Republic of Korea",
+        "DPRK"
       ]
     },
     {
@@ -1727,7 +1743,10 @@
       "name": "North Macedonia",
       "region": "europe",
       "subregion": "southern-europe",
-      "independent": true
+      "independent": true,
+      "aliases": [
+        "Macedonia"
+      ]
     },
     {
       "code": "MP",
@@ -1889,7 +1908,8 @@
       "independent": true,
       "aliases": [
         "Congo - Brazzaville",
-        "Congo"
+        "Congo",
+        "Congo-Brazzaville"
       ]
     },
     {
@@ -2057,7 +2077,10 @@
       "name": "Saudi Arabia",
       "region": "asia",
       "subregion": "western-asia",
-      "independent": true
+      "independent": true,
+      "aliases": [
+        "KSA"
+      ]
     },
     {
       "code": "SN",
@@ -2183,7 +2206,8 @@
       "independent": true,
       "aliases": [
         "Korea, Republic of",
-        "Republic of Korea"
+        "Republic of Korea",
+        "ROK"
       ]
     },
     {
@@ -2332,7 +2356,10 @@
       "name": "Timor-Leste",
       "region": "asia",
       "subregion": "south-eastern-asia",
-      "independent": true
+      "independent": true,
+      "aliases": [
+        "East Timor"
+      ]
     },
     {
       "code": "TG",
@@ -2389,7 +2416,10 @@
       "name": "Türkiye",
       "region": "asia",
       "subregion": "western-asia",
-      "independent": true
+      "independent": true,
+      "aliases": [
+        "Turkey"
+      ]
     },
     {
       "code": "TM",
@@ -2446,7 +2476,11 @@
       "name": "United Arab Emirates",
       "region": "asia",
       "subregion": "western-asia",
-      "independent": true
+      "independent": true,
+      "aliases": [
+        "UAE",
+        "Emirates"
+      ]
     },
     {
       "code": "GB",
@@ -2457,7 +2491,10 @@
       "subregion": "northern-europe",
       "independent": true,
       "aliases": [
-        "United Kingdom of Great Britain and Northern Ireland"
+        "United Kingdom of Great Britain and Northern Ireland",
+        "UK",
+        "Britain",
+        "Great Britain"
       ]
     },
     {
@@ -2469,7 +2506,9 @@
       "subregion": "northern-america",
       "independent": true,
       "aliases": [
-        "United States of America"
+        "United States of America",
+        "US",
+        "USA"
       ]
     },
     {
@@ -2534,7 +2573,8 @@
       "subregion": "southern-europe",
       "independent": true,
       "aliases": [
-        "Holy See"
+        "Holy See",
+        "Vatican"
       ]
     },
     {

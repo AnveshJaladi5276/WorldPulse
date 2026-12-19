@@ -6,21 +6,23 @@ import { useArchiveSearch } from "@/lib/pulse/archive";
 import type { ClaimStatus, PulseEvent, SourceLink } from "@/lib/pulse/types";
 import { useToday } from "../clock";
 import { usePulse } from "../PulseProvider";
-import { ArchiveResults, Message, NoLatest, useNothing, WindowBadge } from "../ui/archive";
+import { ArchiveResults, Message, NoLatest, WindowBadge } from "../ui/archive";
 import { Icon } from "../ui/Icon";
 import { DemoBadge, Panel, relativeTime, StoryCard, TextButton } from "../ui/primitives";
 import { FollowButton } from "./CategoriesView";
 import { ViewShell } from "./ExploreView";
 
 export const CLAIM: Record<ClaimStatus, { label: string; hint: string; cls: string }> = {
-  verified: { label: "Verified fact", hint: "Stated in the linked sources", cls: "border-wp-fg/70 text-wp-fg" },
+  verified: { label: "Stated by sources", hint: "Stated in the linked sources; not proved independently by World Pulse", cls: "border-wp-fg/70 text-wp-fg" },
   reported: { label: "Reported", hint: "Reported or estimated; figures may vary between sources", cls: "border-white/30 border-dashed text-wp-fg/80" },
   analysis: { label: "Analysis", hint: "Interpretation written by World Pulse editors, not a fact", cls: "border-white/20 text-wp-muted italic" },
 };
 
 export function IntelligenceView() {
-  const nothing = useNothing();
   const { service, route, data, reloadNews } = usePulse();
+  // Those in the latest news first.
+  const inNews = new Set(service.latestEvents().map((e) => e.id));
+  const events = [...service.events()].sort((a, b) => Number(inNews.has(b.id)) - Number(inNews.has(a.id)));
   const event = route.params.event ? service.event(route.params.event) : undefined;
   if (event) return <EventDetail key={event.id} event={event} />;
   // An event's page is opened by its address: say what is going on instead of showing the list.
@@ -44,17 +46,17 @@ export function IntelligenceView() {
     <ViewShell
       eyebrow="Intelligence"
       title="Events, explained"
-      intro="Stories grouped into the events they belong to, with timelines, context and sources. Every statement is labelled as a verified fact, a report or analysis."
-      badge={<WindowBadge />}
+      intro="Stories grouped into the events they belong to, with timelines, context and sources. Every statement is labelled: stated by sources, reported, or analysis."
+      badge={<></>}
     >
       <DailyBriefing />
       <Panel as="div" className="p-4 sm:p-6">
         <ClaimLegend />
         <ul className="mt-5 grid gap-3 md:grid-cols-2">
-          {service.latestEvents().length === 0 && <li className="py-4 text-[14px] text-wp-muted">{nothing("No tracked event has news from the last three days. Search for an event by name to open it.")}</li>}
-          {service.latestEvents().map((e) => (
+          {events.length === 0 && <li className="py-4 text-[14px] text-wp-muted">{data.source === "loading" ? "Loading…" : data.source === "error" ? "The events couldn't be loaded." : "No events are tracked yet."}</li>}
+          {events.map((e) => (
             <li key={e.id}>
-              <EventCard event={e} />
+              <EventCard event={e} inNews={inNews.has(e.id)} />
             </li>
           ))}
         </ul>
@@ -63,11 +65,12 @@ export function IntelligenceView() {
   );
 }
 
-function EventCard({ event }: { event: PulseEvent }) {
+function EventCard({ event, inNews = false }: { event: PulseEvent; inNews?: boolean }) {
   const { navigate, service } = usePulse();
   return (
     <button type="button" onClick={() => navigate("intelligence", { event: event.id })} className="wp-glass-inset group flex h-full w-full flex-col rounded-2xl p-5 text-left">
-      <p className="font-label text-[10.5px] tracking-[0.16em] text-wp-muted uppercase">
+      <p className="font-label text-[12px] tracking-[0.16em] text-wp-muted uppercase">
+        {inNews ? "In the latest news · " : ""}
         {service.taxonomy.name(event.category, true)} · {formatFuzzy(event.timeline[0].date)} – {formatFuzzy(event.timeline[event.timeline.length - 1].date)}
       </p>
       <h2 className="mt-2 font-display text-[19px] leading-tight font-extrabold group-hover:underline group-hover:underline-offset-4">{event.title}</h2>
@@ -84,7 +87,7 @@ function ClaimLegend() {
     <div className="flex flex-wrap gap-x-5 gap-y-2 text-[12px] text-wp-muted">
       {(Object.keys(CLAIM) as ClaimStatus[]).map((k) => (
         <span key={k} className="inline-flex items-center gap-2">
-          <span className={`rounded-full border px-2 py-0.5 font-label text-[9.5px] tracking-[0.12em] uppercase not-italic ${CLAIM[k].cls}`}>{CLAIM[k].label}</span>
+          <span className={`rounded-full border px-2 py-0.5 font-label text-[12px] tracking-[0.12em] uppercase not-italic ${CLAIM[k].cls}`}>{CLAIM[k].label}</span>
           {CLAIM[k].hint}
         </span>
       ))}
@@ -105,15 +108,18 @@ function DailyBriefing() {
     <Panel depth={3} as="section" aria-labelledby="briefing-title" className="p-5 sm:p-7">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="font-label text-[10.5px] tracking-[0.32em] text-wp-muted uppercase">Daily briefing</p>
+          <p className="font-label text-[12px] tracking-[0.24em] text-wp-muted uppercase">Daily briefing</p>
           <h2 id="briefing-title" className="mt-1.5 font-display text-[1.5rem] font-extrabold">
             {new Date(`${today}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}
           </h2>
         </div>
-        <DemoBadge>Assembled by rules · not AI</DemoBadge>
+        <div className="flex flex-wrap gap-2">
+          <WindowBadge />
+          <DemoBadge>Assembled by rules · not AI</DemoBadge>
+        </div>
       </div>
       <p className="mb-4 max-w-2xl text-[13px] text-wp-muted">
-        AI analysis isn&apos;t connected yet. This briefing is the highest-impact stories of the last three days, picked by their ratings, with no generated text.
+        Up to five stories from the last three days with the highest importance ratings. Chosen by simple rules; no AI is used and no text is generated.
       </p>
       {items.length === 0 && <NoLatest />}
       <ol className="flex flex-col divide-y divide-white/[0.07]">
@@ -152,16 +158,16 @@ function EventDetail({ event }: { event: PulseEvent }) {
 
       <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
         <Panel aria-labelledby="ev-timeline" className="p-5 sm:p-7">
-          <h2 id="ev-timeline" className="mb-5 font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
+          <h2 id="ev-timeline" className="mb-5 font-label text-[12px] tracking-[0.22em] text-wp-muted uppercase">
             Timeline
           </h2>
           <ol className="relative ml-1 border-l border-white/[0.12]">
             {event.timeline.map((t) => (
               <li key={t.label} className="relative pb-5 pl-6 last:pb-0">
                 <span aria-hidden className="absolute top-1.5 -left-[4.5px] size-2 rounded-full bg-wp-fg" />
-                <p className="font-label text-[11px] tracking-[0.1em] text-wp-muted uppercase">{formatFuzzy(t.date, true)}</p>
+                <p className="font-label text-[12px] tracking-[0.1em] text-wp-muted uppercase">{formatFuzzy(t.date, true)}</p>
                 {t.storyId ? (
-                  <button type="button" onClick={() => openStory(t.storyId!)} className="mt-0.5 text-left text-[15px] hover:underline hover:underline-offset-4">
+                  <button type="button" onClick={() => openStory(t.storyId!)} className="wp-touch mt-0.5 text-left text-[15px] hover:underline hover:underline-offset-4">
                     {t.label}
                   </button>
                 ) : (
@@ -174,13 +180,13 @@ function EventDetail({ event }: { event: PulseEvent }) {
 
         <div className="flex flex-col gap-6">
           <Panel aria-labelledby="ev-points" className="p-5 sm:p-7">
-            <h2 id="ev-points" className="mb-4 font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
+            <h2 id="ev-points" className="mb-4 font-label text-[12px] tracking-[0.22em] text-wp-muted uppercase">
               Key points
             </h2>
             <ul className="flex flex-col gap-3">
               {event.keyPoints.map((k) => (
                 <li key={k.text} className="flex flex-col gap-1.5">
-                  <span className={`self-start rounded-full border px-2 py-0.5 font-label text-[9.5px] tracking-[0.12em] uppercase ${CLAIM[k.status].cls}`} title={CLAIM[k.status].hint}>
+                  <span className={`self-start rounded-full border px-2 py-0.5 font-label text-[12px] tracking-[0.12em] uppercase ${CLAIM[k.status].cls}`} title={CLAIM[k.status].hint}>
                     {CLAIM[k.status].label}
                   </span>
                   <p className={`text-[14.5px] leading-relaxed ${k.status === "analysis" ? "text-wp-fg/70 italic" : ""}`}>{k.text}</p>
@@ -189,8 +195,8 @@ function EventDetail({ event }: { event: PulseEvent }) {
             </ul>
           </Panel>
           <Panel aria-labelledby="ev-why" className="p-5 sm:p-7">
-            <h2 id="ev-why" className="mb-2 flex items-center gap-3 font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
-              Why it matters <span className="rounded-full border border-white/20 px-2 py-0.5 text-[9px] tracking-[0.12em] italic">Analysis</span>
+            <h2 id="ev-why" className="mb-2 flex items-center gap-3 font-label text-[12px] tracking-[0.22em] text-wp-muted uppercase">
+              Why it matters <span className="rounded-full border border-white/20 px-2 py-0.5 text-[12px] tracking-[0.12em] italic">Analysis</span>
             </h2>
             <p className="text-[14.5px] leading-relaxed text-wp-fg/75 italic">{event.whyItMatters}</p>
           </Panel>
@@ -199,7 +205,7 @@ function EventDetail({ event }: { event: PulseEvent }) {
 
       <Panel aria-labelledby="ev-sources" className="p-5 sm:p-7">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 id="ev-sources" className="font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
+          <h2 id="ev-sources" className="font-label text-[12px] tracking-[0.22em] text-wp-muted uppercase">
             Sources & perspectives
           </h2>
           <p className="text-[12px] text-wp-muted">
@@ -223,7 +229,7 @@ function EventDetail({ event }: { event: PulseEvent }) {
       </Panel>
 
       <Panel aria-labelledby="ev-stories" className="p-5 sm:p-7">
-        <h2 id="ev-stories" className="mb-5 font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
+        <h2 id="ev-stories" className="mb-5 font-label text-[12px] tracking-[0.22em] text-wp-muted uppercase">
           Coverage in World Pulse{search.results ? ` · ${search.results.total}` : ""}
         </h2>
         <ArchiveResults search={search} asked={`“${event.title}”`}>
@@ -239,7 +245,7 @@ function EventDetail({ event }: { event: PulseEvent }) {
 
       {related.length > 0 && (
         <Panel aria-labelledby="ev-related" className="p-5 sm:p-7">
-          <h2 id="ev-related" className="mb-4 font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
+          <h2 id="ev-related" className="mb-4 font-label text-[12px] tracking-[0.22em] text-wp-muted uppercase">
             Related developments
           </h2>
           <div className="grid gap-3 md:grid-cols-2">

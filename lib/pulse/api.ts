@@ -104,6 +104,8 @@ export interface SearchPage {
   limit: number;
   offset: number;
   match: "exact" | "closest" | "none";
+  /** Misspelt words and what some story has instead, when searching for that finds something. */
+  corrections?: Record<string, string>;
   discovery: Discovery;
 }
 

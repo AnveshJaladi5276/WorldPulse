@@ -38,7 +38,7 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
     if (typed.length < 3) return;
     let live = true;
     const id = window.setTimeout(() => {
-      findInArchive({ text: typed }, 4).then(
+      findInArchive({ text: typed, prefix: true }, 4).then(
         (r) => live && setOlder({ text: typed, items: r.match === "exact" ? r.items.map((s) => ({ kind: "story", label: s.headline, target: { view: "story", params: { id: s.id } } })) : [] }),
         () => {}, // suggestions are optional; submitting the search reports a failure
       );
@@ -74,7 +74,7 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
               p.place && placeNamed(s.label.split(" · ")[0])
                 ? { q: s.label.split(" · ")[0] }
                 : p.region
-                  ? { q: s.label }
+                  ? { q: s.label, region: p.region }
                   : { country: p.country, category: p.category, subcategory: p.subcategory, organisation: p.organisation, q: p.q ?? s.label },
             )
           : false;
@@ -129,7 +129,7 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
       <label htmlFor={`${listId}-input`} className="sr-only">
         Search World Pulse
       </label>
-      <Icon name="search" className={`pointer-events-none absolute top-1/2 -translate-y-1/2 text-wp-muted ${hero ? "left-4.5 size-5 sm:left-5" : "left-3.5 size-4"}`} />
+      <Icon name="search" className={`pointer-events-none absolute top-1/2 z-10 -translate-y-1/2 text-wp-muted ${hero ? "left-4.5 size-5 sm:left-5" : "left-3.5 size-4"}`} />
       <input
         ref={inputRef}
         id={`${listId}-input`}
@@ -170,7 +170,7 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
           className="wp-glass-menu absolute top-full right-0 left-0 z-40 mt-2 max-h-[min(60vh,26rem)] overflow-auto rounded-[20px] p-1.5 text-left"
         >
           {text.trim().length < 2 && (
-            <li role="presentation" className="flex items-center justify-between px-3 pt-1.5 pb-1 font-label text-[10px] tracking-[0.2em] text-wp-muted uppercase">
+            <li role="presentation" className="flex items-center justify-between px-3 pt-1.5 pb-1 font-label text-[12px] tracking-[0.2em] text-wp-muted uppercase">
               <span>{recentCount ? "Recent searches" : "Try"}</span>
               {recentCount > 0 && (
                 <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pulseActions.clearSearches()} className="tracking-normal normal-case hover:text-wp-fg">
@@ -191,7 +191,7 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
             >
               <Icon name={i < recentCount ? "clock" : s.kind === "story" ? "layers" : s.kind === "country" ? "globe" : s.kind === "event" ? "spark" : "search"} className="size-4 shrink-0 text-wp-muted" />
               <span className="min-w-0 flex-1 truncate">{s.label}</span>
-              {text.trim().length >= 2 && <span className="font-label text-[10px] tracking-[0.14em] text-wp-muted uppercase">{KIND_LABEL[s.kind]}</span>}
+              {text.trim().length >= 2 && <span className="font-label text-[12px] tracking-[0.14em] text-wp-muted uppercase">{KIND_LABEL[s.kind]}</span>}
             </li>
           ))}
         </ul>
