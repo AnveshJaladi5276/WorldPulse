@@ -4,7 +4,7 @@ import { addDays, endOf, formatFuzzy, formatRange, startOf } from "./dates";
 import { createNewsService } from "./newsService";
 import { currentStreak, longestStreak, recordRead, week } from "./streak";
 
-const svc = createNewsService({ mode: "demo", stories: DEMO_STORIES, events: DEMO_EVENTS });
+const svc = createNewsService({ stories: DEMO_STORIES, events: DEMO_EVENTS });
 
 describe("fuzzy dates", () => {
   it("never invents a day or month", () => {
@@ -63,16 +63,6 @@ describe("news service", () => {
   it("finds related stories through shared events and topics", () => {
     const r = svc.related(svc.story("webb-launch")!);
     expect(r[0].id).toBe("webb-first-images");
-  });
-  it("answers on-this-day only for day-precise dates", () => {
-    expect(svc.onThisDay(7, 20).map((s) => s.id)).toEqual(["apollo-11"]);
-    expect(svc.onThisDay(7, 1).map((s) => s.id)).not.toContain("pakistan-floods-2010");
-  });
-  it("summarises the dataset honestly", () => {
-    const snap = svc.snapshot();
-    expect(snap.stories).toBe(DEMO_STORIES.length);
-    expect(snap.continents).toBe(6);
-    expect(snap.firstYear).toBe(1945);
   });
 });
 

@@ -1,10 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { findInArchive, getRelated, getStory } from "@/lib/pulse/archive";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import { COUNTRIES, countryName } from "@/lib/pulse/data/geography";
 import { globeSearch, type GlobePlace, type SeekPhase } from "@/lib/pulse/globe/searchLink";
-import { resolveSearch, type GlobeHit, type GlobeSearchRequest } from "@/lib/pulse/globe/searchResults";
+import { resolveSearch, type ArchiveReader, type GlobeHit, type GlobeSearchRequest } from "@/lib/pulse/globe/searchResults";
 import type { Story } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
 import { Icon } from "../ui/Icon";
@@ -26,9 +27,15 @@ interface Spot {
   news: Story[];
   related: Story[];
   exact: boolean;
-  /** shown: a story on its pin; list: the news without the globe; none: nothing found. */
-  status: "spinning" | "shown" | "list" | "none";
+  /**
+   * asking: the archive is being searched; shown: a story on its pin; list: the news without the
+   * globe; none: nothing found; failed: the archive couldn't be reached.
+   */
+  status: "asking" | "spinning" | "shown" | "list" | "none" | "failed";
+  /** What was asked, to try again. */
+  req: GlobeSearchRequest;
 }
+const archive: ArchiveReader = { find: findInArchive, story: getStory };
 const NEWS_SHOWN = 6;
 
 const place = (h: GlobeHit): GlobePlace => ({ key: h.key, lat: h.lat, lon: h.lon });
@@ -60,39 +67,52 @@ export function SearchSpotlight() {
     spotRef.current = spot;
   });
 
+  // Each search (and closing) makes the answers of earlier ones outdated.
+  const turn = useRef(0);
   const close = useCallback(() => {
+    turn.current += 1;
     if (!spotRef.current) return;
     globeSearch.release();
     setSpot(null);
   }, []);
 
-  // The search runner: pick what to pin, then ask the globe to spin and land on it.
+  // The search runner: search the stored archive, pick what to pin, then ask the globe to spin and land on it.
   const run = useCallback(
-    (req: GlobeSearchRequest) => {
-      const r = resolveSearch(service, req, COUNTRIES, (c) => service.taxonomy.name(c), [...service.geo.continents, ...service.geo.subregions()]);
-      const { others, total } = r;
-      const listed = r.mode === "news" && total > 0;
-      const top = listed ? null : r.top;
-      const news = listed ? r.results.slice(0, NEWS_SHOWN) : [];
-      const related = news.length && news.length < 3 ? service.related(news[0], NEWS_SHOWN).filter((s) => !news.includes(s)).slice(0, 3) : [];
-      const start = () => {
-        globeSearch.seek(top && place(top), top ? others.map(place) : [], reduced, listed);
-        setSpot({ q: r.label, explore: r.explore, current: top, hits: top ? [top, ...others] : [], all: r.all, total, news, related, exact: r.exact, status: "spinning" });
-      };
+    async (req: GlobeSearchRequest) => {
+      const mine = ++turn.current;
+      const asking: Spot = { q: req.q ?? "", explore: {}, current: null, hits: [], all: [], total: 0, news: [], related: [], exact: true, status: "asking", req };
+      setSpot(asking);
       if (route.view !== "home") navigate("home");
       // From further down the page, go back up to the globe first.
-      if (window.scrollY > 4) {
+      const atTop = new Promise<void>((done) => {
+        if (window.scrollY <= 4) return done();
         window.scrollTo({ top: 0, behavior: reduced ? "auto" : "smooth" });
         const t0 = performance.now();
-        const wait = () => (window.scrollY <= 4 || performance.now() - t0 > 1200 ? start() : requestAnimationFrame(wait));
+        const wait = () => (window.scrollY <= 4 || performance.now() - t0 > 1200 ? done() : requestAnimationFrame(wait));
         requestAnimationFrame(wait);
-      } else start();
+      });
+      try {
+        const r = await resolveSearch(archive, req, COUNTRIES, (c) => service.taxonomy.name(c), [...service.geo.continents, ...service.geo.subregions()]);
+        const listed = r.mode === "news" && r.total > 0;
+        const top = listed ? null : r.top;
+        const news = listed ? r.results.slice(0, NEWS_SHOWN) : [];
+        // Extra reading beside few matches; the matches still show if it can't be loaded.
+        const related = news.length && news.length < 3 ? (await getRelated(news[0].id).catch(() => [])).filter((s) => !news.some((n) => n.id === s.id)).slice(0, 3) : [];
+        await atTop;
+        if (turn.current !== mine) return;
+        globeSearch.seek(top && place(top), top ? r.others.map(place) : [], reduced, listed);
+        setSpot({ q: r.label, explore: r.explore, current: top, hits: top ? [top, ...r.others] : [], all: r.all, total: r.total, news, related, exact: r.exact, status: "spinning", req });
+      } catch {
+        if (turn.current !== mine) return;
+        globeSearch.release();
+        setSpot({ ...asking, status: "failed" });
+      }
     },
     [service, navigate, route.view, reduced],
   );
 
   useEffect(() => {
-    globeSearch.setRunner(run);
+    globeSearch.setRunner((r) => void run(r));
     return () => globeSearch.setRunner(null);
   }, [run]);
 
@@ -181,7 +201,8 @@ export function SearchSpotlight() {
       down = null;
     };
     const onScroll = () => {
-      if (window.scrollY > window.innerHeight * 0.5) close();
+      // While a search is being looked up, the page is still scrolling back to the globe.
+      if (window.scrollY > window.innerHeight * 0.5 && spotRef.current?.status !== "asking") close();
     };
     window.addEventListener("keydown", onKey);
     window.addEventListener("pointerdown", onDown);
@@ -213,7 +234,7 @@ export function SearchSpotlight() {
   // "No stories" notice goes away by itself.
   useEffect(() => {
     if (spot?.status !== "none") return;
-    const id = window.setTimeout(close, 6000);
+    const id = window.setTimeout(close, 12_000);
     return () => window.clearTimeout(id);
   }, [spot?.status, close]);
 
@@ -228,12 +249,13 @@ export function SearchSpotlight() {
   const pick = (h: GlobeHit) => {
     const s = spotRef.current;
     if (!s) return;
+    turn.current += 1;
     globeSearch.seek(place(h), s.hits.filter((o) => o.key !== h.key).map(place), true);
     setSpot({ ...s, current: h, status: "spinning" });
   };
 
   const live =
-    spot?.status === "spinning"
+    spot?.status === "spinning" || spot?.status === "asking"
       ? `Searching the world for ${spot.q}`
       : spot?.status === "shown" && spot.current
         ? `${spot.current.story.headline}, in ${where(spot.current)}. ${spot.total} ${spot.total === 1 ? "story matches" : "stories match"}.`
@@ -241,7 +263,9 @@ export function SearchSpotlight() {
           ? `${listTitle(spot)}.`
           : spot?.status === "none"
             ? `No stories found for ${spot.q}`
-            : "";
+            : spot?.status === "failed"
+              ? "The search couldn't be completed"
+              : "";
 
   const story = spot?.current?.story;
   const shown = spot?.status === "shown" && story;
@@ -259,14 +283,29 @@ export function SearchSpotlight() {
       <p role="status" aria-live="polite" className="sr-only">
         {live}
       </p>
-      {spot?.status === "spinning" && !reduced && (
+      {(spot?.status === "asking" || (spot?.status === "spinning" && !reduced)) && (
         <p className="wp-fade-in absolute inset-x-0 bottom-[18%] text-center font-label text-[11px] tracking-[0.34em] text-wp-fg/70 uppercase">Searching the world…</p>
       )}
-      {spot?.status === "none" && (
-        <div className="wp-glass-menu wp-fade-in pointer-events-auto absolute bottom-[16%] left-1/2 flex -translate-x-1/2 items-center gap-3 rounded-full py-2 pr-2 pl-5 text-[13.5px]">
-          <span>
-            No stories found for <q>{spot.q}</q>
-          </span>
+      {(spot?.status === "none" || spot?.status === "failed") && (
+        <div className="wp-glass-menu wp-fade-in pointer-events-auto absolute bottom-[16%] left-1/2 flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-3 rounded-[22px] py-2 pr-2 pl-5 text-[13.5px]">
+          {spot.status === "failed" ? (
+            <span>The search couldn&apos;t be completed. The news service can&apos;t be reached.</span>
+          ) : (
+            <span>
+              No stored story matches <q>{spot.q}</q>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              if (spot.status === "failed") return void run(spot.req);
+              close();
+              navigate("explore", { ...spot.explore, scope: "all" });
+            }}
+            className="shrink-0 rounded-full bg-wp-fg px-3.5 py-1.5 text-[12.5px] font-semibold text-black hover:bg-white"
+          >
+            {spot.status === "failed" ? "Try again" : "More options"}
+          </button>
           <button type="button" onClick={close} aria-label="Dismiss" className="grid size-7 place-items-center rounded-full text-wp-fg/70 hover:bg-white/10 hover:text-wp-fg">
             <Icon name="close" className="size-3.5" />
           </button>

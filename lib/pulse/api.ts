@@ -39,7 +39,6 @@ export interface NewsStatus {
   lastIngestionAt: string | null;
 }
 
-/** Everything the dashboard shows, fetched once (the archive is small; views filter in memory). */
 export interface TaxonomyData {
   categories: Category[];
   aliases: CategoryAlias[];
@@ -49,20 +48,27 @@ export interface TaxonomyData {
   organisations: Organisation[];
 }
 
+const LATEST_PAGE = 500;
+
 export const newsStatus = () => call<NewsStatus>("/news/status");
 
+async function loadLatest(): Promise<Story[]> {
+  const stories = new Map<string, Story>();
+  for (let offset = 0; ; offset += LATEST_PAGE) {
+    const page = await call<{ total: number; items: Story[] }>(`/news/latest?tz=${encodeURIComponent(timeZone())}&limit=${LATEST_PAGE}&offset=${offset}`);
+    for (const s of page.items) stories.set(s.id, s);
+    if (offset + page.items.length >= page.total || page.items.length === 0) return [...stories.values()];
+  }
+}
+
+/** The latest three days (all of them, page by page) and what the dashboard needs to label them. */
 export async function loadNews(): Promise<{ stories: Story[]; events: PulseEvent[]; status: NewsStatus; taxonomy: TaxonomyData }> {
-  const [status, events, taxonomy] = await Promise.all([
+  const [status, events, taxonomy, stories] = await Promise.all([
     call<NewsStatus>("/news/status"),
     call<{ items: PulseEvent[] }>("/news/events"),
     call<TaxonomyData>("/news/taxonomy"),
+    loadLatest(),
   ]);
-  const stories: Story[] = [];
-  for (let offset = 0; offset < 5000; offset += 500) {
-    const page = await call<{ total: number; items: Story[] }>(`/news/articles?limit=500&offset=${offset}`);
-    stories.push(...page.items);
-    if (stories.length >= page.total || page.items.length === 0) break;
-  }
   return { stories, events: events.items, status, taxonomy: {
       categories: taxonomy.categories,
       aliases: taxonomy.aliases ?? [],
@@ -73,6 +79,58 @@ export async function loadNews(): Promise<{ stories: Story[]; events: PulseEvent
     },
   };
 }
+
+export interface DiscoveryRequest {
+  id: number;
+  query: Record<string, unknown>;
+  status: "waiting" | "running" | "done" | "failed";
+  message: string | null;
+}
+
+/** What a search says about looking beyond the stored archive (the future n8n workflow). */
+export interface Discovery {
+  /** Nothing stored matches exactly, so the archive is missing it. */
+  needed: boolean;
+  /** The workflow is connected. */
+  available: boolean;
+  message?: string;
+  query?: Record<string, unknown>;
+  request?: DiscoveryRequest;
+}
+
+export interface SearchPage {
+  items: Story[];
+  total: number;
+  limit: number;
+  offset: number;
+  match: "exact" | "closest" | "none";
+  discovery: Discovery;
+}
+
+export interface Facets {
+  total: number;
+  country: Record<string, number>;
+  region: Record<string, number>;
+  place: Record<string, number>;
+  organisation: Record<string, number>;
+  category: Record<string, number>;
+  years: { year: number; count: number }[];
+}
+
+export interface Calendar {
+  items: { value: number; count: number }[];
+}
+
+/** The whole stored archive, read on request. */
+export const archiveApi = {
+  search: (params: string, offset: number, limit: number) => call<SearchPage>(`/news/search?${params}&limit=${limit}&offset=${offset}`),
+  byIds: (ids: string[]) => call<{ items: Story[] }>(`/news/articles?limit=${Math.max(1, ids.length)}&ids=${encodeURIComponent(ids.join(","))}`),
+  related: (id: string) => call<{ items: Story[] }>(`/news/articles/${encodeURIComponent(id)}/related`),
+  facets: () => call<Facets>("/news/facets"),
+  calendar: (params: string) => call<Calendar>(`/news/calendar?${params}`),
+  askDiscovery: (query: Record<string, unknown>) => call<DiscoveryRequest>("/news/discovery", { json: { query } }),
+  discovery: (id: number) => call<DiscoveryRequest>(`/news/discovery/${id}`),
+};
 
 export interface ServerPulse {
   email: string;

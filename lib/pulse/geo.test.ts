@@ -7,7 +7,7 @@ import { WORLD_COUNTRIES } from "./data/worldCountries";
 import { createGeography, DEFAULT_GEOGRAPHY as geo } from "./geo";
 import { createNewsService } from "./newsService";
 
-const svc = createNewsService({ mode: "demo", stories: DEMO_STORIES, events: DEMO_EVENTS });
+const svc = createNewsService({ stories: DEMO_STORIES, events: DEMO_EVENTS });
 const ids = (q: Parameters<typeof svc.query>[0]) => svc.query(q).map((s) => s.id);
 const tsv = (f: string) =>
   readFileSync(new URL(`./data/reference/${f}`, import.meta.url), "utf8")
@@ -115,14 +115,5 @@ describe("geography filters", () => {
     expect(ids({ text: "California" })).toEqual(expect.arrayContaining(["chatgpt-release", "ports-backlog-2021"]));
     expect(ids({ text: "Zuid-Holland" })).toContain("nato-hague-2025");
     expect(ids({ text: "World Health Organization" })).toContain("ebola-pheic");
-  });
-
-  it("counts stories per country, region, place and organisation", () => {
-    const c = svc.geoCounts();
-    expect(c.country.get("IN")).toBeGreaterThan(5);
-    expect(c.region.get("antarctica")).toBeUndefined();
-    expect(c.place.get("florida")).toBe(c.place.get("kennedy-space-center"));
-    expect(c.organisation.get("who")).toBe(4);
-    expect(svc.snapshot().continents).toBe(6);
   });
 });

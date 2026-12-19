@@ -5,7 +5,7 @@ import { STORY_CATEGORIES } from "./data/storyCategories";
 import { createNewsService } from "./newsService";
 import { createTaxonomy, DEFAULT_TAXONOMY as tax } from "./taxonomy";
 
-const svc = createNewsService({ mode: "demo", stories: DEMO_STORIES, events: DEMO_EVENTS });
+const svc = createNewsService({ stories: DEMO_STORIES, events: DEMO_EVENTS });
 const ids = (q: Parameters<typeof svc.query>[0]) => svc.query(q).map((s) => s.id);
 
 describe("category taxonomy", () => {

@@ -3,22 +3,32 @@
 GET /news/status                 counts by origin and the latest ingestion, so the UI can label data honestly
 GET /news/taxonomy               regions (continents and subregions), countries, places, organisations,
                                  categories (nested via `parent`), aliases
-GET /news/articles               search + filters + sort + paging
+GET /news/latest                 the default feed: published in the last 3 calendar days, newest first
+GET /news/search                 historical search over the whole archive, paged
+GET /news/facets                 story counts per country, region, place, organisation, category, year
+GET /news/calendar               months of a year / days of a month that have stories
+GET /news/articles               plain filtered list, or particular stories by id
+GET /news/articles/{slug}/related
 GET /news/articles/{slug}
 GET /news/publishers             publishers with their type and story counts
 GET /news/events                 event clusters
 GET /news/events/{id}
 """
 
-from datetime import UTC, date
+from calendar import monthrange
+from datetime import UTC, date, datetime, time, timedelta
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from fastapi import APIRouter, HTTPException, Query, status
-from sqlalchemy import String, and_, cast, exists, false, func, or_, select
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import Field
+from sqlalchemy import and_, case, exists, extract, false, func, literal, or_, select
 from sqlalchemy.orm import Session
 
+from .config import Settings, get_settings
 from .deps import DB
 from .models import aware
+from . import discovery, search_index
 from . import geo as geo_mod
 from . import sources as src_mod
 from . import taxonomy as tax_mod
@@ -84,7 +94,11 @@ def serialize(db: Session, articles: list[Article]) -> list[dict]:
             "significance": a.significance,
             "impact": a.impact,
             "origin": a.origin,
+            # False: no event date is known, `date` only repeats the publication day.
+            "eventDated": a.event_dated,
         }
+        if a.discovery_id:
+            item["discoveryId"] = a.discovery_id
         if a.end_value:
             item["endDate"] = _fuzzy(a.end_value, a.end_precision)
         if a.image_id:
@@ -166,97 +180,285 @@ def taxonomy(db: DB):
     }
 
 
+LATEST_DAYS = 3
+
+
+class Filters:
+    """The filters every news list understands. Unknown values match nothing (never everything)."""
+
+    def __init__(
+        self,
+        category: str | None = None,
+        subcategory: str | None = None,
+        country: str | None = None,
+        region: str | None = None,
+        place: str | None = None,
+        organisation: str | None = None,
+        event: str | None = None,
+        publisher: Annotated[str | None, Query(max_length=160)] = None,
+        verification: Literal["verified", "partly-verified", "needs-verification"] | None = None,
+        origin: Literal["curated", "ingested"] | None = None,
+    ):
+        self.category, self.subcategory, self.country, self.region = category, subcategory, country, region
+        self.place, self.organisation, self.event, self.publisher = place, organisation, event, publisher
+        self.verification, self.origin = verification, origin
+
+    def asked(self) -> dict[str, str]:
+        """What is being looked for (not how the results are narrowed), for a discovery request."""
+        return {k: v for k, v in vars(self).items() if v and k not in ("verification", "origin")}
+
+    def conditions(self, db: Session) -> list:
+        conds = []
+        tax = tax_mod.load(db) if (self.category or self.subcategory) else None
+        # A category matches the primary, a secondary category, or any subcategory below it; old
+        # slugs (aliases) work.
+        for wanted in (self.category, self.subcategory):
+            if wanted:
+                slugs = tax.matching(wanted)
+                conds.append(exists().where(ArticleCategory.article_id == Article.id, ArticleCategory.category_slug.in_(slugs)) if slugs else false())
+        if self.origin:
+            conds.append(Article.origin == self.origin)
+        if self.event:
+            conds.append(Article.event_id == self.event)
+        geo = geo_mod.load(db) if (self.country or self.place or self.organisation) else None
+        if self.country:
+            code = geo.country(self.country)
+            conds.append(exists().where(ArticleCountry.article_id == Article.id, ArticleCountry.country_code == code) if code else false())
+        if self.region:  # a continent or a subregion
+            conds.append(
+                exists().where(
+                    ArticleCountry.article_id == Article.id, ArticleCountry.country_code == Country.code,
+                    or_(Country.region_id == self.region, Country.subregion_id == self.region),
+                )
+            )
+        if self.place:  # the place or anything inside it
+            ids = geo.place_and_below(self.place) if self.place in geo.place_parent else set()
+            conds.append(exists().where(ArticlePlace.article_id == Article.id, ArticlePlace.place_id.in_(ids)) if ids else false())
+        if self.organisation:
+            oid = geo.organisation(self.organisation)
+            conds.append(exists().where(ArticleOrganisation.article_id == Article.id, ArticleOrganisation.organisation_id == oid) if oid else false())
+        if self.publisher:  # any link from that publisher (name, any case)
+            conds.append(exists().where(ArticleLink.article_id == Article.id, ArticleLink.source_id == Source.id, func.lower(Source.name) == self.publisher.lower()))
+        if self.verification:  # from the original (non-background) sources
+            original = and_(ArticleLink.article_id == Article.id, ArticleLink.role != "background")
+            checked = and_(ArticleLink.verification == "verified", ArticleLink.checked_on.is_not(None))
+            has_verified = exists().where(original, checked)
+            has_unverified = exists().where(original, ~checked)
+            conds.append(
+                {"needs-verification": ~has_verified, "verified": and_(has_verified, ~has_unverified), "partly-verified": and_(has_verified, has_unverified)}[self.verification]
+            )
+        return conds
+
+
+DateField = Literal["any", "published", "event"]
+
+
+def time_zone(tz: Annotated[str, Query(max_length=64)] = "UTC") -> ZoneInfo:
+    try:
+        return ZoneInfo(tz)
+    except (ZoneInfoNotFoundError, ValueError, OSError):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Unknown time zone.") from None
+
+
+Zone = Annotated[ZoneInfo, Depends(time_zone)]
+
+
+def published_between(start: date | None, end: date | None, tz: ZoneInfo):
+    """Published on these calendar days, as the reader's clock shows them."""
+    conds = [Article.published_at.is_not(None)]
+    if start:
+        conds.append(Article.published_at >= datetime.combine(start, time(), tz))
+    if end:
+        conds.append(Article.published_at < datetime.combine(end + timedelta(days=1), time(), tz))
+    return and_(*conds)
+
+
+def in_dates(start: date | None, end: date | None, tz: ZoneInfo, field: DateField):
+    """Publication and event dates are separate. An event range matches any overlap, so "July 2010"
+    is found by a search for 15 July 2010."""
+    event = [Article.event_dated]
+    if start:
+        event.append(Article.date_end >= start)
+    if end:
+        event.append(Article.date_start <= end)
+    if field == "published":
+        return published_between(start, end, tz)
+    return and_(*event) if field == "event" else or_(published_between(start, end, tz), and_(*event))
+
+
+def contains(word: str):
+    return Article.search_text.contains(word, autoescape=True)
+
+
+ORDER = {
+    "newest": (Article.sort_at.desc(), Article.id.desc()),
+    "oldest": (Article.sort_at.asc(), Article.id.asc()),
+    "significance": ((Article.significance + Article.impact).desc(), Article.sort_at.desc(), Article.id.desc()),
+}
+
+
+def page_of(db: Session, conds: list, order, limit: int, offset: int) -> tuple[int, list[Article]]:
+    total = db.scalar(select(func.count()).select_from(Article).where(*conds)) or 0
+    rows = list(db.scalars(select(Article).where(*conds).order_by(*order).limit(limit).offset(offset))) if total > offset else []
+    return total, rows
+
+
+@router.get("/latest")
+def latest(db: DB, tz: Zone, limit: Annotated[int, Query(ge=1, le=500)] = 200, offset: Annotated[int, Query(ge=0)] = 0):
+    """The default feed: published today, yesterday or two days ago on the reader's calendar, newest
+    first. Nothing older is ever added, however few there are."""
+    today = datetime.now(tz).date()
+    start = today - timedelta(days=LATEST_DAYS - 1)
+    total, rows = page_of(db, [published_between(start, today, tz)], (Article.published_at.desc(), Article.id.desc()), limit, offset)
+    return {"window": {"from": start.isoformat(), "to": today.isoformat(), "timeZone": tz.key}, "total": total, "items": serialize(db, rows)}
+
+
+@router.get("/search")
+def search(
+    db: DB,
+    tz: Zone,
+    settings: Annotated[Settings, Depends(get_settings)],
+    filters: Annotated[Filters, Depends()],
+    q: Annotated[str | None, Query(max_length=300)] = None,
+    date_from: Annotated[date | None, Query(alias="from")] = None,
+    date_to: Annotated[date | None, Query(alias="to")] = None,
+    month_day: Annotated[str | None, Query(alias="monthDay", pattern=r"^\d{2}-\d{2}$")] = None,
+    year: Annotated[list[Annotated[int, Field(ge=1000, le=2999)]] | None, Query(max_length=4)] = None,
+    date_field: Annotated[DateField, Query(alias="dateField")] = "any",
+    sort: Literal["relevance", "newest", "oldest", "significance"] = "relevance",
+    limit: Annotated[int, Query(ge=1, le=100)] = 24,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    """Historical search: the whole stored archive, one page at a time.
+
+    `match` is "exact" when stories match everything asked; "closest" when none do and these are the
+    nearest (the same month or year, or at least half of the words); else "none". Whenever there is
+    no exact match, `discovery.needed` says the archive is missing it.
+    """
+    words = search_index.terms(q)
+    base = filters.conditions(db)
+    dates = [in_dates(date_from, date_to, tz, date_field)] if date_from or date_to else []
+    if month_day:
+        published = func.to_char(func.timezone(tz.key, Article.published_at), "MM-DD") == month_day
+        event = and_(Article.event_dated, Article.date_precision == "day", func.right(Article.date_value, 5) == month_day)
+        dates.append({"published": published, "event": event}.get(date_field, or_(published, event)))
+    for y in year or []:  # "World Cup 2014": in the text or the date
+        dates.append(or_(contains(str(y)), in_dates(date(y, 1, 1), date(y, 12, 31), tz, date_field)))
+
+    order = ORDER.get(sort, ORDER["newest"])
+    if sort == "relevance" and words:  # every word in the headline first, then the newest
+        in_headline = and_(*(func.lower(Article.headline).contains(w, autoescape=True) for w in words))
+        order = (case((in_headline, 0), else_=1), *ORDER["newest"])
+    total, rows = page_of(db, [*base, *dates, *map(contains, words)], order, limit, offset)
+    match = "exact" if total else "none"
+
+    if not total and date_from and date_from == date_to:
+        y, m = date_from.year, date_from.month
+        for start, end in ((date(y, m, 1), date(y, m, monthrange(y, m)[1])), (date(y, 1, 1), date(y, 12, 31))):
+            total, rows = page_of(db, [*base, in_dates(start, end, tz, date_field), *map(contains, words)], order, limit, offset)
+            if total:
+                match = "closest"
+                break
+    loose = [w for w in [*words, *map(str, year or [])] if len(w) >= 3]
+    if not total and len(loose) >= 2:
+        score = sum((case((contains(w), 1), else_=0) for w in loose), literal(0))
+        near = [*base, or_(*map(contains, loose)), score >= (len(loose) + 1) // 2]
+        total, rows = page_of(db, near, (score.desc(), *ORDER["newest"]), limit, offset)
+        match = "closest" if total else "none"
+
+    asked = filters.asked() | {
+        k: v
+        for k, v in {
+            "q": " ".join((q or "").split()), "from": date_from and date_from.isoformat(), "to": date_to and date_to.isoformat(),
+            "dateField": date_field if date_field != "any" and (dates or month_day) else None, "monthDay": month_day, "years": year,
+        }.items()
+        if v
+    }
+    return {
+        "total": total, "limit": limit, "offset": offset, "match": match, "items": serialize(db, rows),
+        "discovery": discovery.describe(db, settings, asked, needed=match != "exact"),
+    }
+
+
+@router.get("/facets")
+def facets(db: DB):
+    """How many stored stories each country, region, place, organisation, category and year has."""
+    stories = func.count(func.distinct(ArticleCountry.article_id))
+    regions: dict[str, int] = {}
+    for col in (Country.region_id, Country.subregion_id):
+        rows = db.execute(select(col, stories).join(ArticleCountry, ArticleCountry.country_code == Country.code).where(col.is_not(None)).group_by(col))
+        regions |= dict(rows.all())
+    # Every place paired with itself and the places it is in, so a state counts its cities' stories once.
+    up = select(Place.id.label("id"), Place.id.label("above")).cte("up", recursive=True)
+    up = up.union(select(up.c.id, Place.parent_id).join(Place, Place.id == up.c.above).where(Place.parent_id.is_not(None)))
+    tree = select(Category.slug.label("slug"), Category.slug.label("above")).cte("tree", recursive=True)
+    tree = tree.union(select(tree.c.slug, Category.parent_slug).join(Category, Category.slug == tree.c.above).where(Category.parent_slug.is_not(None)))
+    places = select(up.c.above, func.count(func.distinct(ArticlePlace.article_id))).join(ArticlePlace, ArticlePlace.place_id == up.c.id).group_by(up.c.above)
+    categories = (
+        select(tree.c.above, func.count(func.distinct(ArticleCategory.article_id)))
+        .select_from(ArticleCategory)
+        .join(CategoryAlias, CategoryAlias.alias == ArticleCategory.category_slug, isouter=True)
+        .join(tree, tree.c.slug == func.coalesce(CategoryAlias.category_slug, ArticleCategory.category_slug))
+        .group_by(tree.c.above)
+    )
+    organisations = select(ArticleOrganisation.organisation_id, func.count()).group_by(ArticleOrganisation.organisation_id)
+    year = extract("year", Article.date_start)
+    return {
+        "total": db.scalar(select(func.count()).select_from(Article)),
+        "country": dict(db.execute(select(ArticleCountry.country_code, stories).group_by(ArticleCountry.country_code)).all()),
+        "region": regions,
+        "place": dict(db.execute(places).all()),
+        "organisation": dict(db.execute(organisations).all()),
+        "category": dict(db.execute(categories).all()),
+        "years": [{"year": int(y), "count": n} for y, n in db.execute(select(year, func.count()).group_by(year).order_by(year.desc()))],
+    }
+
+
+@router.get("/calendar")
+def calendar(db: DB, year: Annotated[int, Query(ge=1, le=9999)], month: Annotated[int | None, Query(ge=1, le=12)] = None):
+    """The months of a year, or the days of a month, that have stories known that precisely."""
+    part = extract("day" if month else "month", Article.date_start)
+    conds = [extract("year", Article.date_start) == year]
+    conds += [extract("month", Article.date_start) == month, Article.date_precision == "day"] if month else [Article.date_precision != "year"]
+    return {"items": [{"value": int(v), "count": n} for v, n in db.execute(select(part, func.count()).where(*conds).group_by(part).order_by(part))]}
+
+
 @router.get("/articles")
 def list_articles(
     db: DB,
-    q: Annotated[str | None, Query(max_length=200)] = None,
-    category: str | None = None,
-    subcategory: str | None = None,
-    country: str | None = None,
-    region: str | None = None,
-    place: str | None = None,
-    organisation: str | None = None,
-    publisher: Annotated[str | None, Query(max_length=160)] = None,
-    verification: Literal["verified", "partly-verified", "needs-verification"] | None = None,
-    origin: Literal["curated", "ingested"] | None = None,
+    filters: Annotated[Filters, Depends()],
+    ids: Annotated[str | None, Query(max_length=12000)] = None,
+    q: Annotated[str | None, Query(max_length=300)] = None,
     date_from: Annotated[date | None, Query(alias="from")] = None,
     date_to: Annotated[date | None, Query(alias="to")] = None,
     sort: Literal["newest", "oldest", "significance"] = "newest",
     limit: Annotated[int, Query(ge=1, le=500)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    conds = []
-    tax = tax_mod.load(db)
-    # A category matches the primary, a secondary category, or any subcategory below it; old slugs
-    # (aliases) work; an unknown slug matches nothing.
-    for wanted in (category, subcategory):
-        if wanted:
-            slugs = tax.matching(wanted)
-            conds.append(exists().where(ArticleCategory.article_id == Article.id, ArticleCategory.category_slug.in_(slugs)) if slugs else false())
-    if origin:
-        conds.append(Article.origin == origin)
-    geo = geo_mod.load(db) if (country or place or organisation or q) else None
-    # Unknown values match nothing (never everything).
-    if country:
-        code = geo.country(country)
-        conds.append(exists().where(ArticleCountry.article_id == Article.id, ArticleCountry.country_code == code) if code else false())
-    if region:  # a continent or a subregion
-        conds.append(
-            exists().where(
-                ArticleCountry.article_id == Article.id, ArticleCountry.country_code == Country.code,
-                or_(Country.region_id == region, Country.subregion_id == region),
-            )
-        )
-    if place:  # the place or anything inside it
-        ids = geo.place_and_below(place) if place in geo.place_parent else set()
-        conds.append(exists().where(ArticlePlace.article_id == Article.id, ArticlePlace.place_id.in_(ids)) if ids else false())
-    if organisation:
-        oid = geo.organisation(organisation)
-        conds.append(exists().where(ArticleOrganisation.article_id == Article.id, ArticleOrganisation.organisation_id == oid) if oid else false())
-    if publisher:  # any link from that publisher (name, any case)
-        conds.append(exists().where(ArticleLink.article_id == Article.id, ArticleLink.source_id == Source.id, func.lower(Source.name) == publisher.lower()))
-    if verification:  # from the original (non-background) sources
-        original = and_(ArticleLink.article_id == Article.id, ArticleLink.role != "background")
-        checked = and_(ArticleLink.verification == "verified", ArticleLink.checked_on.is_not(None))
-        has_verified = exists().where(original, checked)
-        has_unverified = exists().where(original, ~checked)
-        conds.append(
-            {"needs-verification": ~has_verified, "verified": and_(has_verified, ~has_unverified), "partly-verified": and_(has_verified, has_unverified)}[verification]
-        )
-    # Ranges match any overlap, so "July 2010" is found by a search for 15 July 2010.
-    if date_from:
-        conds.append(Article.date_end >= date_from)
-    if date_to:
-        conds.append(Article.date_start <= date_to)
-    for term in (q or "").split():
-        like = f"%{term}%"
-        # Places named like the term (or with such an alias), and every place inside them.
-        named = set(db.scalars(select(Place.id).where(or_(Place.name.ilike(like), cast(Place.aliases, String).ilike(like)))))
-        in_named = set().union(*(geo.place_and_below(pid) for pid in named)) if named else set()
-        conds.append(
-            or_(
-                Article.headline.ilike(like),
-                Article.summary.ilike(like),
-                cast(Article.topics, String).ilike(like),
-                exists().where(ArticleCategory.article_id == Article.id, ArticleCategory.category_slug == Category.slug, Category.name.ilike(like)),
-                exists().where(ArticleCountry.article_id == Article.id, ArticleCountry.country_code == Country.code, Country.name.ilike(like)),
-                exists().where(ArticlePlace.article_id == Article.id, ArticlePlace.place_id.in_(in_named)) if in_named else false(),
-                exists().where(
-                    ArticleOrganisation.article_id == Article.id, ArticleOrganisation.organisation_id == Organisation.id,
-                    or_(Organisation.name.ilike(like), Organisation.acronym.ilike(like)),
-                ),
-                exists().where(ArticleLink.article_id == Article.id, ArticleLink.source_id == Source.id, Source.name.ilike(like)),
-            )
-        )
-    where = and_(*conds) if conds else True
-    order = {
-        "newest": (Article.date_end.desc(), Article.published_at.desc().nulls_last(), Article.id.desc()),
-        "oldest": (Article.date_start.asc(), Article.id.asc()),
-        "significance": ((Article.significance + Article.impact).desc(), Article.date_end.desc(), Article.id.desc()),
-    }[sort]
-    total = db.scalar(select(func.count()).select_from(Article).where(where))
-    rows = list(db.scalars(select(Article).where(where).order_by(*order).limit(limit).offset(offset)))
+    """Plain filtered list. `ids` (comma separated, at most 100) fetches particular stories."""
+    conds = filters.conditions(db) + [contains(w) for w in search_index.terms(q)]
+    if ids is not None:
+        conds.append(Article.slug.in_([i for i in ids.split(",") if i][:100]))
+    if date_from or date_to:
+        conds.append(in_dates(date_from, date_to, ZoneInfo("UTC"), "any"))
+    total, rows = page_of(db, conds, ORDER[sort], limit, offset)
     return {"total": total, "items": serialize(db, rows)}
+
+
+@router.get("/articles/{slug}/related")
+def related(slug: str, db: DB, limit: Annotated[int, Query(ge=1, le=12)] = 4):
+    """Stories of the same event, or sharing topics (then category and country)."""
+    a = db.scalar(select(Article).where(Article.slug == slug))
+    if a is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, detail="No such story.")
+    topics = [contains(t) for t in map(search_index.normalise, (a.topics or [])[:10]) if t]
+    same_event = Article.event_id == a.event_id if a.event_id else false()
+    codes = list(db.scalars(select(ArticleCountry.country_code).where(ArticleCountry.article_id == a.id)))
+    same_country = exists().where(ArticleCountry.article_id == Article.id, ArticleCountry.country_code.in_(codes))
+    score = sum((case((t, 2), else_=0) for t in topics), case((same_event, 5), else_=0))
+    score = score + case((Article.category_slug == a.category_slug, 1), else_=0) + case((same_country, 1), else_=0)
+    rows = db.scalars(select(Article).where(Article.id != a.id, or_(same_event, *topics)).order_by(score.desc(), *ORDER["newest"]).limit(limit))
+    return {"items": serialize(db, list(rows))}
 
 
 @router.get("/publishers")

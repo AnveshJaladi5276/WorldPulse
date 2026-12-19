@@ -2,13 +2,15 @@
 
 import { countryName } from "@/lib/pulse/data/geography";
 import { formatFuzzy } from "@/lib/pulse/dates";
+import { useArchiveSearch } from "@/lib/pulse/archive";
 import type { ClaimStatus, PulseEvent, SourceLink } from "@/lib/pulse/types";
+import { useToday } from "../clock";
 import { usePulse } from "../PulseProvider";
+import { ArchiveResults, Message, NoLatest, useNothing, WindowBadge } from "../ui/archive";
 import { Icon } from "../ui/Icon";
-import { DemoBadge, Panel, StoryCard, TextButton } from "../ui/primitives";
+import { DemoBadge, Panel, relativeTime, StoryCard, TextButton } from "../ui/primitives";
 import { FollowButton } from "./CategoriesView";
 import { ViewShell } from "./ExploreView";
-import { useToday } from "./HomeView";
 
 export const CLAIM: Record<ClaimStatus, { label: string; hint: string; cls: string }> = {
   verified: { label: "Verified fact", hint: "Stated in the linked sources", cls: "border-wp-fg/70 text-wp-fg" },
@@ -17,20 +19,39 @@ export const CLAIM: Record<ClaimStatus, { label: string; hint: string; cls: stri
 };
 
 export function IntelligenceView() {
-  const { service, route } = usePulse();
+  const nothing = useNothing();
+  const { service, route, data, reloadNews } = usePulse();
   const event = route.params.event ? service.event(route.params.event) : undefined;
-  if (event) return <EventDetail event={event} />;
+  if (event) return <EventDetail key={event.id} event={event} />;
+  // An event's page is opened by its address: say what is going on instead of showing the list.
+  if (route.params.event && data.source !== "api")
+    return (
+      <ViewShell eyebrow="Intelligence" title="Events, explained">
+        <Panel as="div" className="p-4 sm:p-6">
+          {data.source === "loading" ? (
+            <Message title="Loading the event…" />
+          ) : (
+            <Message title="The event couldn't be loaded." hint="The news service can't be reached.">
+              <button type="button" onClick={reloadNews} className="rounded-full bg-wp-fg px-5 py-2 text-[13px] font-semibold text-black hover:bg-white">
+                Try again
+              </button>
+            </Message>
+          )}
+        </Panel>
+      </ViewShell>
+    );
   return (
     <ViewShell
       eyebrow="Intelligence"
       title="Events, explained"
       intro="Stories grouped into the events they belong to, with timelines, context and sources. Every statement is labelled as a verified fact, a report or analysis."
+      badge={<WindowBadge />}
     >
       <DailyBriefing />
       <Panel as="div" className="p-4 sm:p-6">
         <ClaimLegend />
         <ul className="mt-5 grid gap-3 md:grid-cols-2">
-          {service.latestEvents().length === 0 && <li className="py-4 text-[14px] text-wp-muted">No tracked event is in the latest news. Search for an event by name to open it.</li>}
+          {service.latestEvents().length === 0 && <li className="py-4 text-[14px] text-wp-muted">{nothing("No tracked event has news from the last three days. Search for an event by name to open it.")}</li>}
           {service.latestEvents().map((e) => (
             <li key={e.id}>
               <EventCard event={e} />
@@ -79,7 +100,7 @@ function DailyBriefing() {
   const { service, openStory } = usePulse();
   const today = useToday();
   if (!today) return null;
-  const items = service.query({ latest: true, sort: "significance", limit: 5 }).map((s) => ({ s, why: formatFuzzy(s.date) }));
+  const items = service.query({ sort: "significance", limit: 5 }).map((s) => ({ s, why: relativeTime(s.publishedAt!) }));
   return (
     <Panel depth={3} as="section" aria-labelledby="briefing-title" className="p-5 sm:p-7">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
@@ -92,8 +113,9 @@ function DailyBriefing() {
         <DemoBadge>Assembled by rules · not AI</DemoBadge>
       </div>
       <p className="mb-4 max-w-2xl text-[13px] text-wp-muted">
-        AI analysis isn&apos;t connected yet. This briefing is the highest-impact stories in the latest news, picked by their ratings, with no generated text.
+        AI analysis isn&apos;t connected yet. This briefing is the highest-impact stories of the last three days, picked by their ratings, with no generated text.
       </p>
+      {items.length === 0 && <NoLatest />}
       <ol className="flex flex-col divide-y divide-white/[0.07]">
         {items.map(({ s, why }) => (
           <li key={s.id}>
@@ -110,7 +132,9 @@ function DailyBriefing() {
 
 function EventDetail({ event }: { event: PulseEvent }) {
   const { service, navigate, openStory } = usePulse();
-  const stories = service.eventStories(event.id);
+  // An event is opened on purpose, so its stories come from the whole archive.
+  const search = useArchiveSearch({ event: event.id, sort: "newest" });
+  const stories = search.results?.items ?? [];
   const sources = new Map<string, SourceLink>();
   for (const s of stories) for (const src of s.sources) sources.set(src.url, src);
   const publishers = [...new Set([...sources.values()].map((s) => s.publisher))];
@@ -179,6 +203,7 @@ function EventDetail({ event }: { event: PulseEvent }) {
             Sources & perspectives
           </h2>
           <p className="text-[12px] text-wp-muted">
+            {search.status === "loading" ? "Loading sources… " : null}
             {publishers.length} {publishers.length === 1 ? "source" : "sources"}: {publishers.join(", ")}. More perspectives appear when several publishers cover an event.
           </p>
         </div>
@@ -199,13 +224,17 @@ function EventDetail({ event }: { event: PulseEvent }) {
 
       <Panel aria-labelledby="ev-stories" className="p-5 sm:p-7">
         <h2 id="ev-stories" className="mb-5 font-label text-[10.5px] tracking-[0.28em] text-wp-muted uppercase">
-          Coverage in World Pulse · {stories.length}
+          Coverage in World Pulse{search.results ? ` · ${search.results.total}` : ""}
         </h2>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {stories.map((s) => (
-            <StoryCard key={s.id} story={s} variant="feature" />
-          ))}
-        </div>
+        <ArchiveResults search={search} asked={`“${event.title}”`}>
+          {(items) => (
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {items.map((s) => (
+                <StoryCard key={s.id} story={s} variant="feature" />
+              ))}
+            </div>
+          )}
+        </ArchiveResults>
       </Panel>
 
       {related.length > 0 && (

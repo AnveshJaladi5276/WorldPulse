@@ -43,7 +43,14 @@ Content-Type: application/json
 |---|---|---|---|
 | GET | `/news/status` | — | `{ curated, ingested, latestPublishedAt, lastIngestionAt }` |
 | GET | `/news/taxonomy` | — | `{ regions:[{id,name,blurb,kind,parent?}], countries:[{code,name,region,subregion?,alpha3?,m49?,independent?,kind?,aliases?}], places:[{id,name,kind,label?,country,parent?,isoCode?,lat?,lon?,aliases?,origin}], organisations:[{id,name,acronym?,kind,aliases?,origin}], categories:[{slug,name,short,description,related,parent?}], aliases:[{alias,to}] }`. Only active categories, top level first; a subcategory has `parent`. Read categories from here: they are data, not code |
-| GET | `/news/articles` | `q` (≤200 characters; every word must match the headline, summary, topics, or a category, country, place (or the place it is in), organisation or source name; case-insensitive) · `category` (matches the primary category, a secondary one, or any subcategory below it; old slugs work through the aliases; an unknown slug matches nothing) · `subcategory` (same rules) · `country` (alpha-2 or alpha-3 code, or a name or alias; an unknown value matches nothing) · `region` (a continent or a subregion such as `western-africa`) · `place` (a place id; a state also matches the places inside it) · `organisation` (id, acronym or name) · `publisher` (a publisher name, any case) · `verification` = `verified`, `partly-verified` or `needs-verification` (from the story's original, non-background sources) · `origin` = `curated` or `ingested` · `from`, `to` (ISO dates; match any overlap with the story's possible date span) · `sort` = `newest` (default), `oldest` or `significance` · `limit` 1–500 (default 50) · `offset` ≥0 | `{ total, items: Story[] }` |
+| GET | `/news/latest` | `tz` (IANA zone, default `UTC`) · `limit` 1–500 (default 200) · `offset` | `{ window:{from,to,timeZone}, total, items }`: only reports **published** today, yesterday or two days ago in that time zone, newest first. Never filled with older stories |
+| GET | `/news/search` | the filters of `/news/articles`, plus `tz`, `dateField` = `any` (default), `published` or `event`, `year` (repeatable, up to 4), `monthDay` (`MM-DD`, any year), `event` · `sort` · `limit` 1–100 (default 24) · `offset` | `{ total, limit, offset, match: "exact"\|"closest"\|"none", items, discovery:{needed, available, message?, query?, request?} }`. Searches the whole database, with no day limit and no ceiling. `needed` means no stored story matches exactly |
+| GET | `/news/facets` | — | story counts by country, region, category and so on, for the filters |
+| GET | `/news/calendar` | `year`, `month?` | story counts by month or day, for the archive |
+| GET | `/news/articles/{slug}/related` | `limit` 1–12 (default 4) | related stories |
+| POST | `/news/discovery` | body `{ query }`: the `discovery.query` of a search, unchanged. Needs a session | the request `{ id, query, status, message, createdAt, updatedAt }`. Stored once per search. 503 unless `WP_DISCOVERY_ENABLED`; 429 when 200 are open |
+| GET | `/news/discovery/{id}` | — | the same request: `waiting`, `running`, `done` or `failed` |
+| GET | `/news/articles` | `ids` (comma-separated) · `q` (≤200 characters; every word must match the headline, summary, topics, or a category, country, place (or the place it is in), organisation or source name; case-insensitive) · `category` (matches the primary category, a secondary one, or any subcategory below it; old slugs work through the aliases; an unknown slug matches nothing) · `subcategory` (same rules) · `country` (alpha-2 or alpha-3 code, or a name or alias; an unknown value matches nothing) · `region` (a continent or a subregion such as `western-africa`) · `place` (a place id; a state also matches the places inside it) · `organisation` (id, acronym or name) · `publisher` (a publisher name, any case) · `verification` = `verified`, `partly-verified` or `needs-verification` (from the story's original, non-background sources) · `origin` = `curated` or `ingested` · `from`, `to` (ISO dates; match any overlap with the story's possible date span) · `sort` = `newest` (default), `oldest` or `significance` · `limit` 1–500 (default 50) · `offset` ≥0 | `{ total, items: Story[] }` |
 | GET | `/news/articles/{slug}` | — | `Story`, or 404 "No such story." |
 | GET | `/news/publishers` | — | `[{name, type?, homepage?, country?, stories, background}]`: `stories` counts stories that link to the publisher as an original source, `background` as background reading. Original sources first |
 | GET | `/news/events` | — | `{ items: Event[] }` ordered by position |
@@ -120,8 +127,10 @@ GET /api/news/articles?q=chandrayaan&limit=1
 
 | Method | Path | Body / query | Response |
 |---|---|---|---|
-| POST | `/ingest/articles` | `{ workflow: 1–80 characters, runId?: ≤120 characters, articles: [ ≤100 objects ] }` | `{ run:{id,workflow,received,created,duplicates,rejected,problems[]}, results:[{index,status:"created"\|"duplicate"\|"rejected", id?, reason?}] }` |
+| POST | `/ingest/articles` | `{ workflow: 1–80 characters, runId?: ≤120 characters, discoveryId?, articles: [ ≤100 objects ] }` | `{ run:{id,workflow,received,created,duplicates,rejected,problems[]}, results:[{index,status:"created"\|"duplicate"\|"rejected", id?, reason?}] }` |
 | GET | `/ingest/runs` | `?limit=1–100` (default 20) | recent runs, newest first, with counts and problems |
+| GET | `/ingest/discovery` | `?status=waiting` (default), `running`, `done` or `failed` · `limit` 1–100 | `{ items: [request] }`: searches waiting for the future n8n workflow |
+| POST | `/ingest/discovery/{id}` | `{ status: running, done or failed, message? }` | the request |
 
 **Article object**
 
@@ -131,6 +140,7 @@ GET /api/news/articles?q=chandrayaan&limit=1
 | `title` | Required. Tags are stripped; at most 300 characters are kept |
 | `summary` | Tags are stripped; at most 600 characters are kept, ending in "…" when cut |
 | `publishedAt` | ISO 8601 **with a time zone**; not more than 10 min in the future; not before 1900 |
+| `eventDate` | Optional: `YYYY`, `YYYY-MM` or `YYYY-MM-DD`. Kept apart from `publishedAt` |
 | `source` | `{name 1–160, homepage?, type?}`. `type` is a publisher type; it is kept only for a publisher that has none yet |
 | `sourceType` | Optional: what the article's link is (`news-report`, `press-release`, …) |
 | `links` | Optional, ≤10 more sources: `{url, publisher: {name, homepage?, type?}, role? (primary, secondary (default) or background), sourceType?, headline?, author?, published? (YYYY, YYYY-MM or YYYY-MM-DD)}`. Repeated links are stored once |

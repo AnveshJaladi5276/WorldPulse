@@ -10,9 +10,12 @@ from .config import get_settings
 from .db import _session_factory, init_db
 from .news_seed import seed_curated
 from .routes_auth import router as auth_router
+from .routes_discovery import automation as discovery_automation
+from .routes_discovery import router as discovery_router
 from .routes_ingest import router as ingest_router
 from .routes_me import router as me_router
 from .routes_news import router as news_router
+from .search_index import index_missing
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
@@ -23,6 +26,8 @@ async def lifespan(_: FastAPI):
     if get_settings().wp_seed_curated:
         with _session_factory()() as db:
             seed_curated(db)
+    with _session_factory()() as db:
+        index_missing(db)
     yield
 
 
@@ -45,6 +50,8 @@ def create_app(*, run_init: bool = True) -> FastAPI:
     )
     app.include_router(auth_router)
     app.include_router(news_router)
+    app.include_router(discovery_router)
+    app.include_router(discovery_automation)
     app.include_router(me_router)
     app.include_router(ingest_router)
 

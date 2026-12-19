@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { pulseActions, usePulseState } from "@/lib/pulse/store";
 import type { Taxonomy } from "@/lib/pulse/taxonomy";
 import { href, usePulse, useTaxonomy } from "../PulseProvider";
+import { NoLatest, useCounts, useNothing, WindowBadge } from "../ui/archive";
 import { Icon } from "../ui/Icon";
 import { Chip, Panel, StoryCard, TextButton } from "../ui/primitives";
 import { ViewShell } from "./ExploreView";
@@ -36,6 +37,7 @@ export function FollowButton({ kind, value, label }: { kind: "countries" | "cate
 
 /** Categories: search the list (subcategories too), open one to see its stories, follow it, jump to related ones. */
 export function CategoriesView() {
+  const nothing = useNothing();
   const { service, route, setParams, navigate } = usePulse();
   const tax = service.taxonomy;
   const [filter, setFilter] = useState("");
@@ -44,20 +46,20 @@ export function CategoriesView() {
   const selected = route.params.c ? tax.get(tax.rootOf(route.params.c) ?? route.params.c) : undefined;
   const sub = route.params.s ? tax.get(route.params.s) : undefined;
   // The latest news per category; older stories are found by searching.
-  const counts = useMemo(() => service.categoryCounts(true), [service]);
-  const allCounts = useMemo(() => service.categoryCounts(), [service]);
+  const counts = useMemo(() => service.categoryCounts(), [service]);
+  const allCounts = useCounts()?.category;
   const f = filter.trim().toLowerCase();
   const subMatches = (slug: string) => (f ? tax.children(slug).filter((c) => c.name.toLowerCase().includes(f)) : []);
   const shown = tax.top.filter((c) => (c.name + " " + c.description).toLowerCase().includes(f) || subMatches(c.slug).length > 0);
 
   if (selected) {
     const sort = route.params.sort === "significance" ? "significance" : "newest";
-    const stories = service.query({ category: selected.slug, subcategory: sub?.slug, sort, latest: true });
-    const older = (allCounts.get(sub?.slug ?? selected.slug) ?? 0) - stories.length;
+    const stories = service.query({ category: selected.slug, subcategory: sub?.slug, sort });
+    const older = allCounts && (allCounts.get(sub?.slug ?? selected.slug) ?? 0) - stories.length;
     const children = tax.children(selected.slug);
     const base = (extra: Record<string, string> = {}) => ({ c: selected.slug, ...(sub ? { s: sub.slug } : {}), ...(sort === "significance" ? { sort } : {}), ...extra });
     return (
-      <ViewShell eyebrow="Category" title={selected.name} intro={selected.description}>
+      <ViewShell eyebrow="Category" title={selected.name} intro={selected.description} badge={<WindowBadge />}>
         <Panel as="div" className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
           <div className="flex flex-wrap items-center gap-2">
             <FollowButton kind="categories" value={selected.slug} label={selected.short} />
@@ -110,22 +112,20 @@ export function CategoriesView() {
                 <StoryCard key={s.id} story={s} variant="feature" headingLevel={2} />
               ))}
             </div>
-          ) : older > 0 ? (
-            <div className="py-8 text-center">
-              <p className="text-[14px]">Nothing in {sub?.name ?? selected.name} in the latest news.</p>
-              <button
-                type="button"
-                onClick={() => navigate("explore", { category: selected.slug, subcategory: sub?.slug ?? "", scope: "all" })}
-                className="mt-3 rounded-full bg-wp-fg px-5 py-2 text-[13px] font-semibold text-black hover:bg-white"
-              >
-                Search older news ({older})
-              </button>
-            </div>
           ) : (
-            <div className="py-8 text-center">
-              <p className="text-[14px]">No stories in {sub?.name ?? selected.name} yet.</p>
-              <p className="mt-1 text-[13px] text-wp-muted">The category is supported, but this collection has no verified content for it yet. Nothing is made up to fill it. Follow it to hear when there is.</p>
-            </div>
+            <NoLatest what={`Nothing in ${sub?.name ?? selected.name}`}>
+              {older === 0 ? (
+                <p className="max-w-xl text-[13px] text-wp-muted">The archive has no story for this category yet either. Nothing is made up to fill it. Follow it to hear when there is.</p>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => navigate("explore", { category: selected.slug, subcategory: sub?.slug ?? "", scope: "all" })}
+                  className="rounded-full bg-wp-fg px-5 py-2 text-[13px] font-semibold text-black hover:bg-white"
+                >
+                  Search older news{older ? ` (${older})` : ""}
+                </button>
+              )}
+            </NoLatest>
           )}
         </Panel>
       </ViewShell>
@@ -133,7 +133,7 @@ export function CategoriesView() {
   }
 
   return (
-    <ViewShell eyebrow="Categories" title="Every subject" intro={`${tax.top.length} categories and ${tax.all.length - tax.top.length} subcategories, from elections to esports. Follow the ones you care about to shape My Pulse and your alerts.`}>
+    <ViewShell eyebrow="Categories" title="Every subject" intro={`${tax.top.length} categories and ${tax.all.length - tax.top.length} subcategories, from elections to esports. Follow the ones you care about to shape My Pulse and your alerts.`} badge={<WindowBadge />}>
       <Panel as="div" className="p-4 sm:p-6">
         <div className="relative max-w-md">
           <label htmlFor="cat-filter" className="sr-only">
@@ -170,7 +170,7 @@ export function CategoriesView() {
                   </p>
                 )}
                 <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-                  <span className="text-[12px] text-wp-muted tabular-nums">{counts.get(c.slug) ? `${counts.get(c.slug)} latest` : allCounts.get(c.slug) ? "No latest news" : "No stories yet"}</span>
+                  <span className="text-[12px] text-wp-muted tabular-nums">{counts.get(c.slug) ? `${counts.get(c.slug)} latest` : !allCounts || allCounts.get(c.slug) ? nothing("No latest news") : "No stories yet"}</span>
                   <button
                     type="button"
                     aria-pressed={following}

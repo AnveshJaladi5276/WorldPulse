@@ -1,38 +1,18 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useState } from "react";
 import { COUNTRIES, countryName } from "@/lib/pulse/data/geography";
+import { useFacets } from "@/lib/pulse/archive";
 import { formatFuzzy, localDay } from "@/lib/pulse/dates";
+import type { Story } from "@/lib/pulse/types";
 import { usePulseState } from "@/lib/pulse/store";
 import { currentStreak, STREAK_RULE } from "@/lib/pulse/streak";
+import { useNow, useToday } from "../clock";
 import { href, usePulse } from "../PulseProvider";
 import { GlobalSearch } from "../shell/GlobalSearch";
+import { NoLatest, useNothing, WindowBadge } from "../ui/archive";
 import { Icon } from "../ui/Icon";
-import { Chip, DemoBadge, Panel, SectionHeader, StoryCard, TextButton } from "../ui/primitives";
-
-const noop = () => () => {};
-/** Current time on the client, refreshed each minute (null while server-rendering). */
-let nowCache = 0;
-function subscribeMinute(cb: () => void) {
-  const id = window.setInterval(cb, 60_000);
-  return () => window.clearInterval(id);
-}
-export function useNow(): number | null {
-  return useSyncExternalStore(
-    subscribeMinute,
-    () => {
-      const t = Math.floor(Date.now() / 60_000) * 60_000;
-      if (t !== nowCache) nowCache = t;
-      return nowCache;
-    },
-    () => null,
-  );
-}
-
-/** Today's local date, only on the client (the server can't know the reader's day). */
-export function useToday(): string | null {
-  return useSyncExternalStore(noop, () => localDay(), () => null);
-}
+import { Chip, DemoBadge, Panel, relativeTime, SectionHeader, StoryCard, TextButton } from "../ui/primitives";
 
 export function HomeView({ webgl }: { webgl: boolean }) {
   return (
@@ -83,14 +63,16 @@ function Hero({ webgl }: { webgl: boolean }) {
 
 function Snapshot() {
   const { service, data } = usePulse();
-  const s = service.snapshot();
+  // Counts of the whole archive, from the API (the dashboard itself holds only the latest news).
+  const { value: f, status } = useFacets();
+  const n = (v?: number) => (v === undefined ? "–" : v.toLocaleString());
   const stats: [string, string][] = [
-    [String(s.stories), "Stories"],
-    [String(s.events), "Tracked events"],
-    [String(s.countries), "Countries"],
-    [String(s.continents), "Continents"],
-    [String(s.categories), "Categories"],
-    [`${s.firstYear}–${s.lastYear}`, "Years covered"],
+    [n(f?.total), "Stories"],
+    [n(f && service.events().length), "Tracked events"],
+    [n(f && Object.keys(f.country).length), "Countries"],
+    [n(f && service.regions.filter((r) => f.region[r.id]).length), "Continents"],
+    [n(f && service.taxonomy.top.filter((c) => f.category[c.slug]).length), "Categories"],
+    [f?.years.length ? `${f.years[f.years.length - 1].year}–${f.years[0].year}` : "–", "Years covered"],
   ];
   return (
     <Panel depth={3} id="snapshot" aria-labelledby="snapshot-title" className="scroll-mt-20 p-5 sm:p-7">
@@ -99,9 +81,13 @@ function Snapshot() {
         eyebrow="Global snapshot"
         title="What's in World Pulse"
         intro={
-          data.ingested > 0
-            ? `${data.curated} curated historical records (demonstration data) and ${data.ingested} reports collected from publishers. Counts of what World Pulse holds — not global statistics.`
-            : "Counts of the curated demonstration dataset — not live global statistics."
+          !f
+            ? status === "error"
+              ? "The archive's counts couldn't be loaded."
+              : "Counting what the archive holds…"
+            : data.ingested > 0
+            ? `${data.curated} curated historical records (demonstration data) and ${data.ingested} reports collected from publishers. Counts of everything searchable in World Pulse — not global statistics.`
+              : "Everything searchable in World Pulse: the curated demonstration dataset — not live global statistics."
         }
       />
       <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-2xl border border-wp-line bg-wp-line sm:grid-cols-3 lg:grid-cols-6">
@@ -119,9 +105,9 @@ function Snapshot() {
 function TopHeadlines() {
   const { service, navigate } = usePulse();
   const { lead, features, more } = useMemo(() => {
-    const recent = service.query({ latest: true });
-    const lead = recent.find((s) => s.image && s.significance >= 4) ?? recent[0];
-    const rest = recent.filter((s) => s.id !== lead.id);
+    const recent = service.query();
+    const lead = recent.find((s) => s.image && s.significance >= 4) ?? (recent[0] as Story | undefined);
+    const rest = recent.filter((s) => s !== lead);
     const features = rest.filter((s) => s.image).slice(0, 4);
     const more = rest.filter((s) => !features.includes(s)).slice(0, 6);
     return { lead, features, more };
@@ -132,22 +118,31 @@ function TopHeadlines() {
         id="headlines-title"
         eyebrow="Top headlines"
         title="The most recent developments"
-        intro="The latest news, newest first, each linked to its original source. For anything older, use the search bar."
+        intro="Published in the last three days, newest first, each linked to its original source. For anything older, search."
+        badge={<WindowBadge />}
         action={<TextButton onClick={() => navigate("explore")}>All latest news</TextButton>}
       />
-      <div className="grid gap-5 lg:grid-cols-[1.45fr_1fr]">
-        <StoryCard story={lead} variant="lead" headingLevel={3} />
-        <div className="grid gap-5 sm:grid-cols-2">
-          {features.map((s) => (
-            <StoryCard key={s.id} story={s} variant="feature" />
+      {lead ? (
+        <div className={features.length ? "grid gap-5 lg:grid-cols-[1.45fr_1fr]" : ""}>
+          <StoryCard story={lead} variant="lead" headingLevel={3} />
+          {features.length > 0 && (
+            <div className="grid gap-5 sm:grid-cols-2">
+              {features.map((s) => (
+                <StoryCard key={s.id} story={s} variant="feature" />
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        <NoLatest />
+      )}
+      {more.length > 0 && (
+        <div className="mt-6 grid gap-x-8 gap-y-5 border-t border-white/[0.07] pt-6 sm:grid-cols-2 lg:grid-cols-3">
+          {more.map((s) => (
+            <StoryCard key={s.id} story={s} variant="compact" />
           ))}
         </div>
-      </div>
-      <div className="mt-6 grid gap-x-8 gap-y-5 border-t border-white/[0.07] pt-6 sm:grid-cols-2 lg:grid-cols-3">
-        {more.map((s) => (
-          <StoryCard key={s.id} story={s} variant="compact" />
-        ))}
-      </div>
+      )}
     </Panel>
   );
 }
@@ -157,9 +152,8 @@ function BreakingNews() {
   const now = useNow();
   const latest = now
     ? service
-        .query({ sort: "newest", limit: 200 })
+        .query()
         .filter((s) => s.publishedAt && now - new Date(s.publishedAt).getTime() < 24 * 3600 * 1000)
-        .sort((a, b) => b.publishedAt!.localeCompare(a.publishedAt!))
         .slice(0, 5)
     : [];
   if (latest.length)
@@ -176,10 +170,14 @@ function BreakingNews() {
     );
   return (
     <Panel aria-labelledby="breaking-title" className="flex flex-col p-5 sm:p-7">
-      <SectionHeader id="breaking-title" eyebrow="Breaking news" title="No live alerts" badge={<DemoBadge>{data.ingested > 0 ? "Nothing in 24 h" : "Not connected"}</DemoBadge>} />
+      <SectionHeader id="breaking-title" eyebrow="Breaking news" title="No live alerts" badge={<DemoBadge>{data.source === "loading" ? "Loading" : data.source === "error" ? "Couldn't load" : data.ingested > 0 ? "Nothing in 24 h" : "Not connected"}</DemoBadge>} />
       <div className="flex flex-1 flex-col justify-between gap-5">
         <p className="max-w-xl text-[14px] leading-relaxed text-wp-fg/70">
-          {data.ingested > 0
+          {data.source === "loading"
+            ? "Looking for reports from the last 24 hours… "
+            : data.source === "error"
+            ? "The news service can't be reached, so recent reports couldn't be checked. "
+            : data.ingested > 0
             ? "No reports have arrived from live sources in the last 24 hours. "
             : "Breaking news appears here only when reports arrive from live sources, which aren't connected yet. "}
           World Pulse never fills this space with simulated alerts.
@@ -243,17 +241,18 @@ function StreakMini() {
 type TrendMode = "worldwide" | "country" | "category" | "emerging" | "discussed";
 
 function Trending() {
-  const { service, navigate, data } = usePulse();
+  const nothing = useNothing();
+  const { service, navigate } = usePulse();
   const [mode, setMode] = useState<TrendMode>("worldwide");
   const [country, setCountry] = useState("IN");
   const [category, setCategory] = useState("space-astronomy");
-  const all = useMemo(() => service.query({ latest: true }), [service]);
+  const all = useMemo(() => service.query(), [service]);
   const topics = useMemo(() => {
     if (mode === "country") return service.topicCounts(all.filter((s) => s.countries.includes(country)));
-    if (mode === "category") return service.topicCounts(service.query({ category, latest: true }));
+    if (mode === "category") return service.topicCounts(service.query({ category }));
     if (mode === "emerging") {
-      const newest = Number(all[0].date.value.slice(0, 4));
-      return service.topicCounts(all.filter((s) => Number(s.date.value.slice(0, 4)) >= newest - 2));
+      // Emerging: in today's reports.
+      return service.topicCounts(all.filter((s) => s.publishedAt && localDay(new Date(s.publishedAt)) === localDay()));
     }
     const counts = service.topicCounts(all);
     return mode === "discussed" ? [...counts].sort((a, b) => b.count - a.count || b.score - a.score) : counts;
@@ -274,8 +273,8 @@ function Trending() {
         id="trending-title"
         eyebrow="Trending"
         title="Topics with the most weight"
-        intro="Ranked from the latest stories in World Pulse by significance and impact — not live reader activity."
-        badge={<DemoBadge>{data.ingested > 0 ? "Computed from stored stories" : "Computed from demo data"}</DemoBadge>}
+        intro="Ranked from the last three days of stories by significance and impact — not live reader activity."
+        badge={<WindowBadge />}
       />
       <div className="flex flex-wrap items-center gap-2">
         {MODES.map(([m, l]) => (
@@ -305,7 +304,7 @@ function Trending() {
             </button>
           </li>
         ))}
-        {topics.length === 0 && <li className="py-3 text-[14px] text-wp-muted">No stories for this selection yet.</li>}
+        {topics.length === 0 && <li className="py-3 text-[14px] text-wp-muted">{nothing("Nothing in the last three days for this selection.")}</li>}
       </ol>
     </Panel>
   );
@@ -331,14 +330,16 @@ export function Select({ label, value, onChange, options, className = "" }: { la
 }
 
 function RegionalPulse() {
+  const nothing = useNothing();
   const { service, navigate, openStory } = usePulse();
+  const regions = service.regions.map((r) => ({ r, stories: service.query({ region: r.id }) })).filter((x) => x.stories.length > 0);
   return (
     <Panel aria-labelledby="regions-title" className="p-5 sm:p-7">
-      <SectionHeader id="regions-title" eyebrow="Regional pulse" title="Around the world" />
+      <SectionHeader id="regions-title" eyebrow="Regional pulse" title="Around the world" badge={<WindowBadge />} />
+      {regions.length === 0 && <p className="text-[14px] text-wp-muted">{nothing("No region has news from the last three days.")}</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {/* Continents in the latest news. */}
-        {service.regions.filter((r) => service.query({ region: r.id, latest: true, limit: 1 }).length > 0).map((r) => {
-          const stories = service.query({ region: r.id, latest: true });
+        {regions.map(({ r, stories }) => {
           const top = stories[0];
           return (
             <div key={r.id} className="wp-glass-inset flex flex-col rounded-2xl p-4">
@@ -351,7 +352,7 @@ function RegionalPulse() {
                 <button type="button" onClick={() => openStory(top.id)} className="mt-3 text-left text-[14px] leading-snug text-wp-fg/85 hover:underline hover:underline-offset-4">
                   {top.headline}
                   <span className="mt-0.5 block text-[11.5px] text-wp-muted">
-                    {top.countries.map(countryName).join(", ")} · {formatFuzzy(top.date)}
+                    {top.countries.map(countryName).join(", ")} · {relativeTime(top.publishedAt!)}
                   </span>
                 </button>
               )}
@@ -367,16 +368,17 @@ function RegionalPulse() {
 }
 
 function CategorySpotlight() {
+  const nothing = useNothing();
   const { service, navigate } = usePulse();
-  const counts = useMemo(() => service.categoryCounts(true), [service]);
+  const counts = useMemo(() => service.categoryCounts(), [service]);
   return (
     <Panel aria-labelledby="cats-title" className="p-5 sm:p-7">
-      <SectionHeader id="cats-title" eyebrow="Categories" title="Browse by subject" action={<TextButton onClick={() => navigate("categories")}>All categories</TextButton>} />
+      <SectionHeader id="cats-title" eyebrow="Categories" title="Browse by subject" badge={<WindowBadge />} action={<TextButton onClick={() => navigate("categories")}>All categories</TextButton>} />
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-5">
         {service.taxonomy.top.map((c) => (
           <a key={c.slug} href={href("categories", { c: c.slug })} className="wp-glass-inset group rounded-xl px-3.5 py-3">
             <span className="block text-[13.5px] leading-snug text-wp-fg/90">{c.name}</span>
-            <span className="text-[11.5px] text-wp-muted tabular-nums">{counts.get(c.slug) ? `${counts.get(c.slug)} latest` : "No latest news"}</span>
+            <span className="text-[11.5px] text-wp-muted tabular-nums">{counts.get(c.slug) ? `${counts.get(c.slug)} latest` : nothing("No latest news")}</span>
           </a>
         ))}
       </div>
@@ -386,14 +388,14 @@ function CategorySpotlight() {
 
 /** Older news isn't listed on the dashboard: it is found by date, headline or topic. */
 function ArchiveTeaser() {
-  const { service, navigate } = usePulse();
-  const { firstYear, lastYear } = useMemo(() => service.snapshot(), [service]);
+  const { navigate } = usePulse();
+  const years = useFacets().value?.years;
   return (
     <Panel depth={1} aria-labelledby="archive-teaser" className="flex flex-col p-5 sm:p-7">
       <SectionHeader id="archive-teaser" eyebrow="Historical archive" title="Looking for older news?" />
       <OldNewsSearch onSearch={(q) => navigate("archive", { q })} />
       <p className="mt-3 text-[13px] leading-relaxed text-wp-muted">
-        The dashboard shows the latest news only. Everything from {firstYear} to {lastYear} is one search away.
+        The dashboard shows the last three days only. {years?.length ? `Everything from ${years[years.length - 1].year} to ${years[0].year}` : "Everything older"} is one search away.
       </p>
       <TextButton className="mt-auto self-start pt-5" onClick={() => navigate("archive")}>
         Search by date
@@ -439,10 +441,11 @@ export function OldNewsSearch({ value = "", onSearch }: { value?: string; onSear
 }
 
 function IntelligenceTeaser() {
+  const nothing = useNothing();
   const { service, navigate } = usePulse();
   return (
     <Panel depth={1} aria-labelledby="intel-teaser" className="flex flex-col p-5 sm:p-7">
-      <SectionHeader id="intel-teaser" eyebrow="Intelligence" title="Events, explained" />
+      <SectionHeader id="intel-teaser" eyebrow="Intelligence" title="Events, explained" badge={<WindowBadge />} />
       <ul className="flex flex-col divide-y divide-white/[0.07]">
         {service.latestEvents().slice(0, 5).map((e) => (
           <li key={e.id}>
@@ -457,7 +460,7 @@ function IntelligenceTeaser() {
             </button>
           </li>
         ))}
-        {service.latestEvents().length === 0 && <li className="py-3 text-[14px] text-wp-muted">No tracked event is in the latest news. Search for an event by name to open it.</li>}
+        {service.latestEvents().length === 0 && <li className="py-3 text-[14px] text-wp-muted">{nothing("No tracked event has news from the last three days. Search for an event by name to open it.")}</li>}
       </ul>
       <TextButton className="mt-auto self-start pt-5" onClick={() => navigate("intelligence")}>
         Open Intelligence

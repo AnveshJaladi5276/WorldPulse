@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRelated, useStories } from "@/lib/pulse/archive";
 import { countryName } from "@/lib/pulse/data/geography";
 import { formatRange, localDay } from "@/lib/pulse/dates";
 import { originalLink } from "@/lib/pulse/sources";
@@ -8,6 +9,7 @@ import { pulseActions, storeMode, usePulseState } from "@/lib/pulse/store";
 import { STREAK_RULE } from "@/lib/pulse/streak";
 import type { Story } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
+import { Message } from "../ui/archive";
 import { Icon } from "../ui/Icon";
 import { DemoBadge, SaveButton, StoryCard, StoryImage } from "../ui/primitives";
 import { BackgroundReading, ImageCredits, OriginalSources } from "./StorySources";
@@ -19,8 +21,29 @@ import { BackgroundReading, ImageCredits, OriginalSources } from "./StorySources
  */
 export function StoryReader() {
   const { storyId, service, closeStory } = usePulse();
-  const story = storyId ? service.story(storyId) : undefined;
-  if (!story) return null;
+  const inFeed = storyId ? service.story(storyId) : undefined;
+  // An older story (from a search, a saved list or a link) is fetched by its id.
+  const { stories, loading, failed, retry } = useStories(storyId && !inFeed ? [storyId] : []);
+  const story = inFeed ?? (storyId ? stories.get(storyId) : undefined);
+  if (!storyId) return null;
+  if (!story)
+    return (
+      <div className="pointer-events-auto fixed inset-0 z-50 flex justify-end">
+        <button type="button" aria-label="Close story" tabIndex={-1} onClick={closeStory} className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" />
+        <div role="dialog" aria-modal="true" aria-label="Story" className="relative h-full w-full max-w-[40rem] border-l border-white/[0.08] bg-[#060606] pt-24 shadow-2xl">
+          <Message title={loading ? "Opening the story…" : failed ? "The story couldn't be loaded." : "This story isn't in World Pulse."} hint={failed ? "The news service can't be reached." : undefined}>
+            {failed && (
+              <button type="button" onClick={retry} className="rounded-full bg-wp-fg px-5 py-2 text-[13px] font-semibold text-black hover:bg-white">
+                Try again
+              </button>
+            )}
+            <button type="button" onClick={closeStory} className="rounded-full border border-white/20 px-5 py-2 text-[13px] hover:border-white/40">
+              Close
+            </button>
+          </Message>
+        </div>
+      </div>
+    );
   return <Reader key={story.id} story={story} onClose={closeStory} />;
 }
 
@@ -31,7 +54,10 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
   const counted = (reads[localDay()] ?? []).includes(story.id);
   const [seconds, setSeconds] = useState(0);
   const event = story.eventId ? service.event(story.eventId) : undefined;
-  const related = service.related(story, 4);
+  // Beside a latest story, only other latest news; an older one was searched for, so the archive's.
+  const recent = service.story(story.id) !== undefined;
+  const older = useRelated(recent ? null : story.id);
+  const related = recent ? service.related(story, 4) : older;
   const original = originalLink(story);
 
   // Active, visible reading time. The opening is recorded at once (history); the story counts
@@ -73,11 +99,6 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
     };
   }, [onClose]);
 
-  const go = (fn: () => void) => {
-    onClose();
-    fn();
-  };
-
   return (
     <div className="pointer-events-auto fixed inset-0 z-50 flex justify-end" role="presentation">
       <button type="button" aria-label="Close story" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" />
@@ -112,6 +133,12 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
                 <>
                   Published <time dateTime={story.publishedAt}>{new Date(story.publishedAt).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" })}</time>
                   {story.author ? ` · ${story.author}` : ""}
+                  {story.eventDated && (
+                    <>
+                      {" "}
+                      · Event date: <time dateTime={story.date.value}>{formatRange(story.date, story.endDate)}</time>
+                    </>
+                  )}
                 </>
               ) : (
                 <>
@@ -150,18 +177,18 @@ function Reader({ story, onClose }: { story: Story; onClose: () => void }) {
           <OriginalSources story={story} />
           <BackgroundReading story={story} />
 
-          <FiledUnder story={story} onPick={(params) => go(() => navigate("explore", params))} />
+          <FiledUnder story={story} onPick={(params) => navigate("explore", { ...params, ...(recent ? {} : { scope: "all" }) })} />
 
           <div className="flex flex-wrap gap-1.5">
             {story.topics.map((t) => (
-              <button key={t} type="button" onClick={() => go(() => navigate("explore", { q: t }))} className="rounded-full border border-white/12 px-3 py-1 text-[12.5px] text-wp-fg/75 hover:border-white/30 hover:text-wp-fg">
+              <button key={t} type="button" onClick={() => navigate("explore", { q: t })} className="rounded-full border border-white/12 px-3 py-1 text-[12.5px] text-wp-fg/75 hover:border-white/30 hover:text-wp-fg">
                 {t}
               </button>
             ))}
           </div>
 
           {event && (
-            <button type="button" onClick={() => go(() => navigate("intelligence", { event: event.id }))} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left hover:border-white/30">
+            <button type="button" onClick={() => navigate("intelligence", { event: event.id })} className="flex items-center justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-left hover:border-white/30">
               <span>
                 <span className="block font-label text-[10px] tracking-[0.2em] text-wp-muted uppercase">Part of an event</span>
                 <span className="text-[14.5px] font-semibold">{event.title}</span>

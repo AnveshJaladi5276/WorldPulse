@@ -17,6 +17,13 @@ Geography (all optional; nothing is ever inferred from the text):
 - organisations: an existing id, acronym or name, or {name, acronym?, kind?, aliases?} to register one.
 New places and organisations are stored with origin "ingested" and listed in the item's result.
 
+Dates: publishedAt is when the publisher published the article, and alone decides whether it is
+latest news. eventDate (optional: "YYYY", "YYYY-MM" or "YYYY-MM-DD") is when the event happened, for
+example for an anniversary report; send it only when the article states it.
+
+Historical discovery (optional): `discoveryId` on the batch names the search it answers (see
+routes_discovery.py). New articles are marked as found for it.
+
 Sources (all optional):
 - source.type: the publisher's type (news-agency, newspaper, broadcaster, public-body, …), kept
   only for a publisher that has none yet;
@@ -48,9 +55,10 @@ from . import geo as geo_mod
 from . import sources as src_mod
 from . import taxonomy as tax_mod
 from .news_models import (
-    Article, ArticleCategory, ArticleCountry, ArticleLink, ArticleOrganisation, ArticlePlace, Event, IngestionRun, Organisation, Place,
+    Article, ArticleCategory, ArticleCountry, ArticleLink, ArticleOrganisation, ArticlePlace, DiscoveryRequest, Event, IngestionRun, Organisation, Place,
 )
 from .news_seed import source_for
+from .search_index import index_articles
 
 router = APIRouter(prefix="/ingest", tags=["ingest"])
 
@@ -126,6 +134,10 @@ class LinkIn(BaseModel):
         return v
 
 
+def precision_of(v: str) -> str:
+    return {4: "year", 7: "month"}.get(len(v), "day")
+
+
 Name = Annotated[str, Field(min_length=1, max_length=160)]
 
 
@@ -171,6 +183,7 @@ class ArticleIn(BaseModel):
     title: str = Field(min_length=1, max_length=1000)
     summary: str = Field(default="", max_length=20000)
     publishedAt: AwareDatetime
+    eventDate: str | None = Field(default=None, max_length=10)
     source: SourceIn
     category: str = Field(max_length=64)
     # Optional: more categories or subcategories (secondary). Old slugs are accepted (aliases).
@@ -188,6 +201,13 @@ class ArticleIn(BaseModel):
     impact: int = Field(default=2, ge=1, le=5)
     eventId: str | None = Field(default=None, max_length=80)
 
+    @field_validator("eventDate")
+    @classmethod
+    def _event_date(cls, v: str | None) -> str | None:
+        if v is not None:
+            fuzzy_dates.validate(v, precision_of(v))
+        return v
+
     @field_validator("publishedAt")
     @classmethod
     def _sane_time(cls, v: datetime) -> datetime:
@@ -202,6 +222,7 @@ class ArticleIn(BaseModel):
 class BatchIn(BaseModel):
     workflow: str = Field(min_length=1, max_length=80)
     runId: str | None = Field(default=None, max_length=120)
+    discoveryId: int | None = None
     articles: list[dict] = Field(max_length=MAX_BATCH)
 
 
@@ -302,6 +323,16 @@ class GeoRegistry:
 def ingest_articles(body: BatchIn, db: DB, _: Automation):
     tax = tax_mod.load(db)
     reg = GeoRegistry(db)
+    if body.discoveryId is not None and db.get(DiscoveryRequest, body.discoveryId) is None:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, detail="Unknown discoveryId.")
+    # Pages that are already an original source of a curated record: the same story, not a new one.
+    curated: dict[str, str] = {}
+    for link, record in db.execute(
+        select(ArticleLink.url, Article.slug).join(Article, Article.id == ArticleLink.article_id)
+        .where(Article.origin == "curated", ArticleLink.role != "background")
+    ):
+        curated.setdefault(canonical_url(link), record)
+    new_ids: list[int] = []
     run = IngestionRun(workflow=body.workflow, external_run_id=body.runId, received=len(body.articles))
     db.add(run)
     db.flush()
@@ -354,7 +385,7 @@ def ingest_articles(body: BatchIn, db: DB, _: Automation):
             results.append({"index": index, "status": "rejected", "reason": str(e)[:300]})
             continue
 
-        existing = seen.get(url) or db.scalar(select(Article.slug).where(Article.canonical_url == url))
+        existing = seen.get(url) or curated.get(url) or db.scalar(select(Article.slug).where(Article.canonical_url == url))
         if existing:
             results.append({"index": index, "status": "duplicate", "id": existing})
             continue
@@ -363,10 +394,13 @@ def ingest_articles(body: BatchIn, db: DB, _: Automation):
         if len(summary) > SUMMARY_MAX:
             summary = summary[:SUMMARY_MAX].rsplit(" ", 1)[0] + "…"
         day = item.publishedAt.astimezone(UTC).date()
+        event, precision = (item.eventDate, precision_of(item.eventDate)) if item.eventDate else (day.isoformat(), "day")
         slug = "n-" + hashlib.sha256(url.encode()).hexdigest()[:16]
         art = Article(
             slug=slug, headline=title, summary=summary, category_slug=tax.root(primary),
-            date_value=day.isoformat(), date_precision="day", date_start=day, date_end=day,
+            date_value=event, date_precision=precision, event_dated=item.eventDate is not None,
+            date_start=fuzzy_dates.start_of(event, precision), date_end=fuzzy_dates.end_of(event, precision),
+            discovery_id=body.discoveryId,
             topics=list(dict.fromkeys(clean_text(t) for t in item.topics if clean_text(t))),
             significance=item.significance, impact=item.impact, event_id=item.eventId, origin="ingested",
             canonical_url=url, published_at=item.publishedAt, author=clean_text(item.author) if item.author else None,
@@ -374,6 +408,7 @@ def ingest_articles(body: BatchIn, db: DB, _: Automation):
         )
         db.add(art)
         db.flush()
+        new_ids.append(art.id)
         done: set[str] = set()
         for i, (cat, role) in enumerate(roles):
             if cat not in done:
@@ -402,6 +437,8 @@ def ingest_articles(body: BatchIn, db: DB, _: Automation):
             result["registered"] = {k: v for k, v in registered.items() if v}
         results.append(result)
 
+    db.flush()
+    index_articles(db, new_ids)
     run.created = sum(r["status"] == "created" for r in results)
     run.duplicates = sum(r["status"] == "duplicate" for r in results)
     run.rejected = sum(r["status"] == "rejected" for r in results)

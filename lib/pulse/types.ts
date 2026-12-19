@@ -189,6 +189,10 @@ export interface Story {
   origin?: "curated" | "ingested";
   /** Ingested only: when the publisher published it (ISO). */
   publishedAt?: string;
+  /** False when no event date is known and `date` only repeats the day it was published. */
+  eventDated?: boolean;
+  /** Set when the story was brought in to answer a historical search (the search's request id). */
+  discoveryId?: number;
   author?: string;
 }
 
@@ -234,8 +238,6 @@ export interface StoryQuery {
   from?: string;
   to?: string;
   sort?: "newest" | "oldest" | "significance";
-  /** Only the latest news (see LATEST); older stories are reached by searching. */
-  latest?: boolean;
   limit?: number;
 }
 

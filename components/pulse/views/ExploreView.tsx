@@ -1,10 +1,12 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
-import { ORGANISATION_KINDS } from "@/lib/pulse/data/organisations";
+import { useState, type ReactNode } from "react";
+import { useArchiveSearch } from "@/lib/pulse/archive";
+import type { ArchiveQuery } from "@/lib/pulse/archiveQuery";
 import { pulseActions } from "@/lib/pulse/store";
-import type { RegionId, StoryQuery } from "@/lib/pulse/types";
+import type { RegionId, Story, StoryQuery } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
+import { ArchiveResults, NoLatest, useCounts, WindowBadge } from "../ui/archive";
 import { Icon } from "../ui/Icon";
 import { GeoFilters } from "../ui/GeoFilters";
 import { Chip, DataBadge, Panel, StoryCard } from "../ui/primitives";
@@ -36,14 +38,14 @@ const SORTS: [NonNullable<StoryQuery["sort"]>, string][] = [
 
 /**
  * Explore: free-text search plus category, subcategory, region, country, place, organisation and
- * sort filters, all combinable and kept in the URL. Without a search it lists the latest news only;
- * typing one (or arriving from the search bar, `scope=all`) looks through everything, old and new.
+ * sort filters, all combinable and kept in the URL. Without a search it lists the last three days
+ * only; typing one (or `scope=all`) searches the whole stored archive on the server.
  */
 export function ExploreView() {
   const { service, route, setParams } = usePulse();
   const tax = service.taxonomy;
   const geo = service.geo;
-  const counts = useMemo(() => service.geoCounts(), [service]);
+  const counts = useCounts();
   const p = route.params;
   // Countries in links may be alpha-3 codes or names too.
   const country = p.country ? (geo.resolveCountry(p.country) ?? p.country) : "";
@@ -62,9 +64,8 @@ export function ExploreView() {
     sort: (p.sort as StoryQuery["sort"]) || "newest",
   };
   const searching = !!p.q || p.scope === "all";
-  const found = p.q ? service.search(p.q, { ...query, text: undefined, sort: p.sort ? query.sort : undefined } as Omit<StoryQuery, "text" | "limit">) : null;
-  const results = found ? found.stories : service.query({ ...query, latest: !searching });
-  const older = searching ? 0 : service.query(query).length - results.length;
+  const search = useArchiveSearch(searching ? ({ ...query, sort: (p.sort as ArchiveQuery["sort"]) || (p.q ? "relevance" : "newest") } satisfies ArchiveQuery) : null);
+  const latest = searching ? [] : service.query(query);
   const [text, setText] = useState(p.q ?? "");
   const [lastQ, setLastQ] = useState(p.q ?? "");
   if ((p.q ?? "") !== lastQ) {
@@ -84,7 +85,7 @@ export function ExploreView() {
   ].filter(Boolean) as [string, string][];
 
   return (
-    <ViewShell eyebrow="Explore" title="Search the world" intro="The latest news. To find older stories, search by date, headline, topic or place.">
+    <ViewShell eyebrow="Explore" title="Search the world" intro="News from the last three days. To find older stories, search by date, headline, topic, person or place." badge={searching ? undefined : <WindowBadge />}>
       <Panel as="div" className="p-4 sm:p-6">
         <form
           role="search"
@@ -127,13 +128,13 @@ export function ExploreView() {
             options={[
               ["", "Any organisation"],
               ...[...geo.organisations]
-                .sort((a, b) => (counts.organisation.get(b.id) ?? 0) - (counts.organisation.get(a.id) ?? 0) || (a.acronym ?? a.name).localeCompare(b.acronym ?? b.name))
-                .map((o) => [o.id, `${o.acronym ?? o.name} · ${counts.organisation.get(o.id) ?? 0}`] as [string, string]),
+                .sort((a, b) => (counts?.organisation.get(b.id) ?? 0) - (counts?.organisation.get(a.id) ?? 0) || (a.acronym ?? a.name).localeCompare(b.acronym ?? b.name))
+                .map((o) => [o.id, `${o.acronym ?? o.name}${counts ? ` · ${counts.organisation.get(o.id) ?? 0}` : ""}`] as [string, string]),
             ]}
           />
           <span className="mx-1 hidden h-5 w-px bg-white/10 sm:block" />
-          {SORTS.map(([v, l]) => (
-            <Chip key={v} active={(p.sort || "newest") === v} onClick={() => update("sort", v)}>
+          {(p.q ? [["", "Best match"] as const, ...SORTS] : SORTS).map(([v, l]) => (
+            <Chip key={v} active={(p.sort || (p.q ? "" : "newest")) === v} onClick={() => update("sort", v)}>
               {l}
             </Chip>
           ))}
@@ -154,52 +155,36 @@ export function ExploreView() {
       </Panel>
 
       <Panel as="div" className="p-4 sm:p-6">
-        <p className="mb-5 text-[13px] text-wp-muted" aria-live="polite">
-          {searching
-            ? found && !found.exact && results.length
-              ? `Nothing matches “${p.q}” exactly. ${results.length} closest ${results.length === 1 ? "story" : "stories"}`
-              : `${results.length} ${results.length === 1 ? "story" : "stories"}, old and new`
-            : `${results.length} latest ${results.length === 1 ? "story" : "stories"}. Search to find older news.`}
-        </p>
-        {results.length ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-            {results.map((s) => (
-              <StoryCard key={s.id} story={s} variant="feature" headingLevel={2} />
-            ))}
-          </div>
-        ) : older > 0 ? (
-          <div className="py-10 text-center">
-            <p className="text-[15px]">Nothing here in the latest news.</p>
-            <button type="button" onClick={() => update("scope", "all")} className="mt-3 rounded-full bg-wp-fg px-5 py-2 text-[13px] font-semibold text-black hover:bg-white">
-              Search older news ({older})
-            </button>
-          </div>
+        {searching ? (
+          <ArchiveResults search={search} asked={p.q ? `“${p.q}”` : "these filters"} note="Searched all stored news, old and new.">
+            {(stories) => <StoryGrid stories={stories} />}
+          </ArchiveResults>
+        ) : latest.length ? (
+          <>
+            <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-[13px] text-wp-muted" aria-live="polite">
+                {latest.length} {latest.length === 1 ? "story" : "stories"} from the last three days
+              </p>
+              <button type="button" onClick={() => update("scope", "all")} className="text-[13px] text-wp-fg/80 underline underline-offset-4 hover:text-wp-fg">
+                Include older news
+              </button>
+            </div>
+            <StoryGrid stories={latest} />
+          </>
         ) : (
-          <div className="py-10 text-center">
-            {category && !p.q && !p.region && !country && !p.place && !organisation ? (
-              <>
-                <p className="text-[15px]">No stories in {tax.name(p.subcategory || category)} yet.</p>
-                <p className="mt-1 text-[13px] text-wp-muted">The category is supported; there is no verified content for it in this collection yet. Nothing is made up to fill it.</p>
-              </>
-            ) : !p.q && !category && (p.region || country || p.place || organisation) && [p.region, country, p.place, organisation].filter(Boolean).length === 1 ? (
-              <>
-                <p className="text-[15px]">
-                  No stories {organisation ? "naming" : "from"} {active.find(([k]) => k !== "sort")?.[1]} yet.
-                </p>
-                <p className="mt-1 text-[13px] text-wp-muted">
-                  {organisation ? `This ${(ORGANISATION_KINDS[geo.organisation(organisation)?.kind ?? ""] ?? "organisation").toLowerCase()} is listed` : `${active.find(([k]) => k !== "sort")?.[1]} is covered`}; there is no content for it in this collection
-                  yet. Nothing is made up to fill it.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-[15px]">No stories match.</p>
-                <p className="mt-1 text-[13px] text-wp-muted">Try fewer words or remove a filter.</p>
-              </>
-            )}
-          </div>
+          <NoLatest what={active.length ? "Nothing here" : "No news"} onOlder={active.length ? () => update("scope", "all") : undefined} />
         )}
       </Panel>
     </ViewShell>
+  );
+}
+
+function StoryGrid({ stories }: { stories: Story[] }) {
+  return (
+    <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {stories.map((s) => (
+        <StoryCard key={s.id} story={s} variant="feature" headingLevel={2} />
+      ))}
+    </div>
   );
 }

@@ -2,12 +2,14 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { loadNews, newsStatus, type NewsStatus } from "@/lib/pulse/api";
-import { DEMO_EVENTS, DEMO_STORIES } from "@/lib/pulse/data/demoStories";
+import { invalidateArchive, refreshCounts, rememberStories } from "@/lib/pulse/archive";
+import { inWindow, latestWindow, type DayRange } from "@/lib/pulse/latest";
 import { createNewsService, type NewsService } from "@/lib/pulse/newsService";
 import { configureStore, pulseActions } from "@/lib/pulse/store";
 import { createTaxonomy, type Taxonomy } from "@/lib/pulse/taxonomy";
 import { createGeography, type Geography } from "@/lib/pulse/geo";
 import type { PulseEvent, Story } from "@/lib/pulse/types";
+import { useToday } from "./clock";
 
 export const VIEWS = ["home", "explore", "categories", "archive", "intelligence", "my-pulse"] as const;
 export type View = (typeof VIEWS)[number];
@@ -25,14 +27,18 @@ export const VIEW_LABEL: Record<View, string> = {
 interface Route {
   view: View;
   params: Params;
+  /** The story open in the reader. It is part of the address, so Back closes it and the results are still there. */
+  story: string | null;
 }
+const STORY = "story";
 
 /** Routes live in the URL hash (#/explore?category=space) so back/forward and links work. */
 function parse(hash: string): Route {
   const raw = hash.replace(/^#\/?/, "");
   const [path, qs = ""] = raw.split("?");
   const view = (VIEWS as readonly string[]).includes(path) ? (path as View) : "home";
-  return { view, params: Object.fromEntries(new URLSearchParams(qs)) };
+  const { [STORY]: story = null, ...params } = Object.fromEntries(new URLSearchParams(qs));
+  return { view, params, story };
 }
 
 export function href(view: View, params: Params = {}) {
@@ -57,13 +63,17 @@ interface PulseCtx {
   preview: boolean;
   /** Signed-in address (account mode), or null in the development preview. */
   email: string | null;
-  /** Where the news came from: the API, or the bundled curated set when the API is unreachable. */
+  /** Whether the latest news has loaded. */
   data: DataStatus;
+  /** The days the latest news covers, on the reader's calendar (null until the browser says what day it is). */
+  days: DayRange | null;
   reloadNews: () => void;
 }
 
 export interface DataStatus {
-  source: "loading" | "api" | "bundled";
+  /** error: the news service can't be reached, so nothing is shown in its place. */
+  source: "loading" | "api" | "error";
+  /** What the archive holds in all. */
   curated: number;
   ingested: number;
 }
@@ -74,27 +84,35 @@ const Ctx = createContext<PulseCtx | null>(null);
 const CHECK_EVERY = 5 * 60_000;
 const versionOf = (s: NewsStatus) => [s.curated, s.ingested, s.latestPublishedAt, s.lastIngestionAt].join("|");
 
-const BUNDLED = { stories: DEMO_STORIES, events: DEMO_EVENTS };
+interface Dataset {
+  stories: Story[];
+  events: PulseEvent[];
+  status: DataStatus;
+  taxonomy?: Taxonomy;
+  geography?: Geography;
+}
+const EMPTY: Dataset = { stories: [], events: [], status: { source: "loading", curated: 0, ingested: 0 } };
 
 export function PulseProvider({ children, preview, email = null }: { children: ReactNode; preview: boolean; email?: string | null }) {
   // Personal data: the account when signed in, this device in the preview.
   configureStore(email ? "account" : "device");
-  // Start with the bundled curated records (identical to the seeded ones) so the page renders at
-  // once, then switch to the API's data, which also includes ingested news.
-  const [dataset, setDataset] = useState<{ stories: Story[]; events: PulseEvent[]; status: DataStatus; now?: number; taxonomy?: Taxonomy; geography?: Geography }>({
-    ...BUNDLED,
-    status: { source: "loading", curated: DEMO_STORIES.length, ingested: 0 },
-  });
+  // Only the latest three days are loaded. Older news is fetched when it is searched for (archive.ts).
+  const [dataset, setDataset] = useState<Dataset>(EMPTY);
+  const today = useToday();
   const [attempt, setAttempt] = useState(0);
   const version = useRef<string | null>(null);
   useEffect(() => {
+    if (!today) return;
     let live = true;
     loadNews()
       .then((d) => {
         if (!live) return;
-        version.current = versionOf(d.status);
+        const next = versionOf(d.status);
+        if (version.current === null) refreshCounts();
+        else if (version.current !== next) invalidateArchive();
+        version.current = next;
+        rememberStories(d.stories);
         setDataset({
-            now: Date.now(),
             stories: d.stories,
             events: d.events,
             status: { source: "api", curated: d.status.curated, ingested: d.status.ingested },
@@ -108,12 +126,16 @@ export function PulseProvider({ children, preview, email = null }: { children: R
         });
       })
       // Keep what is on screen if only a refresh failed.
-      .catch(() => live && version.current === null && setDataset({ ...BUNDLED, status: { source: "bundled", curated: DEMO_STORIES.length, ingested: 0 } }));
+      .catch(() => live && version.current === null && setDataset({ ...EMPTY, status: { ...EMPTY.status, source: "error" } }));
     return () => {
       live = false;
     };
-  }, [attempt]);
-  const reloadNews = useCallback(() => setAttempt((n) => n + 1), []);
+    // At midnight "today" moves on, and so does the window the API is asked for.
+  }, [attempt, today]);
+  const reloadNews = useCallback(() => {
+    if (version.current === null) setDataset(EMPTY);
+    setAttempt((n) => n + 1);
+  }, []);
   // New reports appear by themselves: while the page is visible, check now and then (and when the
   // reader comes back to it), and reload only if something changed.
   useEffect(() => {
@@ -134,17 +156,45 @@ export function PulseProvider({ children, preview, email = null }: { children: R
     };
   }, [reloadNews]);
   const data = dataset.status;
+  const days = useMemo(() => (today ? latestWindow(today) : null), [today]);
   const service = useMemo(
-    () => createNewsService({ mode: dataset.status.ingested > 0 ? "live" : "demo", stories: dataset.stories, events: dataset.events, taxonomy: dataset.taxonomy, geography: dataset.geography, now: dataset.now }),
-    [dataset],
+    () =>
+      createNewsService({
+        stories: days ? dataset.stories.filter((s) => inWindow(s, days)) : [],
+        events: dataset.events,
+        taxonomy: dataset.taxonomy,
+        geography: dataset.geography,
+      }),
+    [dataset, days],
   );
   const hash = useSyncExternalStore(subscribe, () => location.hash, () => "");
   const route = useMemo(() => parse(hash), [hash]);
-  const [storyId, setStoryId] = useState<string | null>(null);
+  const storyId = route.story;
+  // Scroll positions by address, so going back to a list lands where the reader left it.
+  const scrolls = useRef(new Map<string, number>());
+  const shownPage = useRef<string | null>(null);
+  const openedHere = useRef(false);
+  const page = href(route.view, route.params);
+  useEffect(() => {
+    if (!storyId) openedHere.current = false;
+  }, [storyId]);
+  useEffect(() => {
+    const back = shownPage.current !== null && shownPage.current !== page ? scrolls.current.get(page) : undefined;
+    shownPage.current = page;
+    if (back === undefined) return;
+    scrolls.current.delete(page);
+    const id = requestAnimationFrame(() => window.scrollTo({ top: back }));
+    return () => cancelAnimationFrame(id);
+  }, [page]);
 
   const navigate = useCallback((view: View, params: Params = {}) => {
     const next = href(view, params);
-    if (location.hash !== next) location.hash = next;
+    if (location.hash !== next) {
+      const { view: from, params: had } = parse(location.hash);
+      scrolls.current.set(href(from, had), window.scrollY);
+      scrolls.current.delete(next);
+      location.hash = next;
+    }
     window.scrollTo({ top: 0 });
   }, []);
   const setParams = useCallback(
@@ -156,13 +206,24 @@ export function PulseProvider({ children, preview, email = null }: { children: R
   );
   const openStory = useCallback((id: string) => {
     pulseActions.opened(id);
-    setStoryId(id);
+    const { view, params, story } = parse(location.hash);
+    const next = href(view, { ...params, [STORY]: id });
+    // A related story takes the place of the one being read: one step back always leaves the reader.
+    if (story) location.replace(next);
+    else {
+      openedHere.current = true;
+      location.hash = next;
+    }
   }, []);
-  const closeStory = useCallback(() => setStoryId(null), []);
+  const closeStory = useCallback(() => {
+    if (openedHere.current) return history.back();
+    const { view, params } = parse(location.hash);
+    location.replace(href(view, params));
+  }, []);
 
   const value = useMemo(
-    () => ({ service, route, navigate, setParams, openStory, closeStory, storyId, preview, email, data, reloadNews }),
-    [service, route, navigate, setParams, openStory, closeStory, storyId, preview, email, data, reloadNews],
+    () => ({ service, route, navigate, setParams, openStory, closeStory, storyId, preview, email, data, days: days, reloadNews }),
+    [service, route, navigate, setParams, openStory, closeStory, storyId, preview, email, data, days, reloadNews],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

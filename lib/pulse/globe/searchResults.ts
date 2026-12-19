@@ -1,5 +1,5 @@
 import { PLACES, placeNamed, placeOfStory } from "../data/places";
-import type { NewsService } from "../newsService";
+import type { ArchiveQuery } from "../archiveQuery";
 import type { RegionId, Story } from "../types";
 import { countryPoint } from "./countryPoints";
 
@@ -77,6 +77,12 @@ export interface ResolvedSearch {
   exact: boolean;
 }
 
+/** The stored archive, as the globe search reads it (see archive.ts): the first results and the total. */
+export interface ArchiveReader {
+  find(query: ArchiveQuery): Promise<{ items: Story[]; total: number; match: "exact" | "closest" | "none" }>;
+  story(id: string): Promise<Story | undefined>;
+}
+
 const fold = (s: string) => s.toLocaleLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
 
 /**
@@ -90,17 +96,17 @@ const fold = (s: string) => s.toLocaleLowerCase().normalize("NFD").replace(/[̀-
  * - words that include a country or place ("India elections") → the matches there;
  * - anything else (a topic, a headline, a date) → not a place: the news itself, without the globe.
  */
-export function resolveSearch(
-  service: Pick<NewsService, "query" | "search" | "story">,
+export async function resolveSearch(
+  archive: ArchiveReader,
   req: GlobeSearchRequest,
   countries: { code: string; name: string }[],
   categoryLabel: (slug: string) => string,
   regions: { id: RegionId; name: string }[] = [],
-): ResolvedSearch {
+): Promise<ResolvedSearch> {
   const q = (req.q ?? "").trim();
 
   if (req.storyId) {
-    const story = service.story(req.storyId);
+    const story = await archive.story(req.storyId);
     const top = story ? pinFor(story) : null;
     if (!story) return { label: q, top: null, others: [], all: [], total: 0, explore: { q }, mode: "news", results: [], exact: true };
     return { label: q || story.headline, top, others: [], all: top ? [top] : [], total: 1, explore: q ? { q } : {}, mode: top ? "place" : "news", results: [story], exact: true };
@@ -108,46 +114,50 @@ export function resolveSearch(
 
   const place = !req.country && !req.category && q ? placeNamed(q) : undefined;
   if (place) {
-    const everything = service.query({ sort: "significance" });
-    const there = everything.filter((s) => placeOfStory(s)?.id === place.id);
-    const words = service.query({ text: q, sort: "significance" }).filter((s) => !there.includes(s));
-    const results = [...there, ...words];
+    const [inIt, byName] = await Promise.all([archive.find({ place: place.id, sort: "significance" }), archive.find({ text: q, sort: "significance" })]);
+    const named = byName.match === "exact" ? byName : { items: [], total: 0 };
+    const found = [...new Map([...inIt.items, ...named.items].map((s) => [s.id, s])).values()];
+    const isThere = (s: Story) => placeOfStory(s)?.id === place.id;
+    const results = [...found.filter(isThere), ...found.filter((s) => !isThere(s))];
+    // Stories in a place are also found by its name, so the two totals overlap.
+    const total = Math.max(inIt.total, named.total, results.length);
     const { top, others, all } = globeHits(results);
     // Nothing happened exactly there: still go to the place, with what matches its name.
     const at = top && top.key === place.id ? top : top ? { ...top, key: place.id, code: place.country, place: place.name, lat: place.lat, lon: place.lon } : null;
-    return { label: place.name, top: at, others: others.filter((o) => o.key !== place.id), all: at ? [at, ...all.slice(1)] : all, total: results.length, explore: { q: place.name }, mode: at || !results.length ? "place" : "news", results, exact: true };
+    return { label: place.name, top: at, others: others.filter((o) => o.key !== place.id), all: at ? [at, ...all.slice(1)] : all, total, explore: { q: place.name }, mode: at || !results.length ? "place" : "news", results, exact: true };
   }
 
   const named = req.country ?? (q ? countries.find((c) => fold(c.name) === fold(q) || c.code.toLowerCase() === fold(q))?.code : undefined);
   if (named && countryPoint(named)) {
     // Stories mainly about this country first (it is listed first), then those it is part of.
-    const inIt = service.query({ country: named, sort: "significance" });
+    const { items: inIt, total } = await archive.find({ country: named, sort: "significance" });
     const results = [...inIt.filter((s) => s.countries[0] === named), ...inIt.filter((s) => s.countries[0] !== named)];
     const label = countries.find((c) => c.code === named)?.name ?? named;
     const { top, others, all } = globeHits(results, 6, named);
-    return { label, top, others, all, total: results.length, explore: { country: named }, mode: "place", results, exact: true };
+    return { label, top, others, all, total, explore: { country: named }, mode: "place", results, exact: true };
   }
 
   const region = !req.category && q ? regions.find((r) => fold(r.name) === fold(q) || r.id === fold(q)) : undefined;
   if (region) {
-    const results = service.query({ region: region.id, sort: "significance" });
+    const { items: results, total } = await archive.find({ region: region.id, sort: "significance" });
     const { top, others, all } = globeHits(results);
-    return { label: region.name, top, others, all, total: results.length, explore: { region: region.id }, mode: top || !results.length ? "place" : "news", results, exact: true };
+    return { label: region.name, top, others, all, total, explore: { region: region.id }, mode: top || !results.length ? "place" : "news", results, exact: true };
   }
 
   if (req.category || req.organisation) {
     const picked = { category: req.category, subcategory: req.subcategory, organisation: req.organisation };
-    const results = service.query(picked);
+    const { items: results, total } = await archive.find({ ...picked, sort: "newest" });
     const explore = Object.fromEntries(Object.entries(picked).filter(([, v]) => v)) as Record<string, string>;
-    return { label: q || categoryLabel(req.subcategory ?? req.category ?? ""), ...globeHits(results), total: results.length, explore, mode: "news", results, exact: true };
+    return { label: q || categoryLabel(req.subcategory ?? req.category ?? ""), ...globeHits(results), total, explore, mode: "news", results, exact: true };
   }
 
-  const { stories, exact } = service.search(q);
+  const { items: stories, total, match } = await archive.find({ text: q });
+  const exact = match !== "closest";
   const codes = exact ? countriesIn(q, countries) : new Set<string>();
   const there = stories.filter((s) => s.countries.some((c) => codes.has(c)));
   const results = [...there, ...stories.filter((s) => !there.includes(s))];
   const { top, others, all } = globeHits(results);
-  return { label: q, top, others, all, total: results.length, explore: { q }, mode: top && codes.has(top.code) ? "place" : "news", results, exact };
+  return { label: q, top, others, all, total, explore: { q }, mode: top && codes.has(top.code) ? "place" : "news", results, exact };
 }
 
 /** Countries a longer search mentions, by their own name or by a place in them ("Paris Agreement" → FR). */

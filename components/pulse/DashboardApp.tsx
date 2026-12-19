@@ -15,7 +15,7 @@ import { MyPulseView } from "./views/MyPulseView";
 
 /**
  * WORLD PULSE dashboard: the full-screen Earth with the header, hero, news sections and views
- * over it. All news comes through the news service (demo data until live sources exist).
+ * over it. The latest three days are loaded at the start; older news is read from the API when searched.
  */
 export function DashboardApp({ preview = false, email = null }: { preview?: boolean; email?: string | null }) {
   return (
@@ -45,9 +45,9 @@ function Dashboard() {
           </p>
         )}
         <Header />
-        {data.source === "bundled" && (
+        {data.source === "error" && (
           <p role="status" className="wp-glass-bar pointer-events-auto mx-2 mt-2 rounded-2xl px-4 py-2 text-center text-[12.5px] text-wp-fg/80 sm:mx-4">
-            The news service can&apos;t be reached, so the built-in curated archive is shown.{" "}
+            The news service can&apos;t be reached, so there is no news to show right now.{" "}
             <button type="button" onClick={reloadNews} className="underline underline-offset-2">
               Try again
             </button>

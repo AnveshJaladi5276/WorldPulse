@@ -2,7 +2,8 @@
 
 import { placeNamed } from "@/lib/pulse/data/places";
 import { globeSearch } from "@/lib/pulse/globe/searchLink";
-import { useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { findInArchive } from "@/lib/pulse/archive";
 import { pulseActions, usePulseState } from "@/lib/pulse/store";
 import type { SearchSuggestion } from "@/lib/pulse/types";
 import { usePulse, type View } from "../PulseProvider";
@@ -30,13 +31,34 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
   const listId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
 
+  // Older stories are suggested by the API, a moment after the reader stops typing.
+  const typed = text.trim();
+  const [older, setOlder] = useState<{ text: string; items: SearchSuggestion[] }>({ text: "", items: [] });
+  useEffect(() => {
+    if (typed.length < 3) return;
+    let live = true;
+    const id = window.setTimeout(() => {
+      findInArchive({ text: typed }, 4).then(
+        (r) => live && setOlder({ text: typed, items: r.match === "exact" ? r.items.map((s) => ({ kind: "story", label: s.headline, target: { view: "story", params: { id: s.id } } })) : [] }),
+        () => {}, // suggestions are optional; submitting the search reports a failure
+      );
+    }, 220);
+    return () => {
+      live = false;
+      window.clearTimeout(id);
+    };
+  }, [typed]);
   const items = useMemo<SearchSuggestion[]>(() => {
-    if (text.trim().length >= 2) return service.suggest(text, 8);
+    if (typed.length >= 2) {
+      const stored = older.text === typed ? older.items : [];
+      const near = service.suggest(typed, 8).filter((s) => !stored.some((o) => o.target.params?.id === s.target.params?.id && s.kind === "story"));
+      return [...near.slice(0, 8 - Math.min(stored.length, 4)), ...stored].slice(0, 8);
+    }
     const recent = recentSearches.map<SearchSuggestion>((r) => ({ kind: "topic", label: r, target: { view: "explore", params: { q: r } } }));
     const quick = QUICK.filter((q) => !recentSearches.includes(q)).map<SearchSuggestion>((q) => ({ kind: "topic", label: q, target: { view: "explore", params: { q } } }));
     return [...recent, ...quick].slice(0, 8);
-  }, [text, service, recentSearches]);
-  const recentCount = text.trim().length >= 2 ? 0 : Math.min(recentSearches.length, 8);
+  }, [typed, older, service, recentSearches]);
+  const recentCount = typed.length >= 2 ? 0 : Math.min(recentSearches.length, 8);
 
   const go = (s: SearchSuggestion) => {
     setOpen(false);
@@ -159,7 +181,7 @@ export function GlobalSearch({ size = "hero", autoFocus = false, onDone }: { siz
           )}
           {items.map((s, i) => (
             <li
-              key={`${s.kind}-${s.label}`}
+              key={`${s.kind}-${s.target.params?.id ?? s.label}`}
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}

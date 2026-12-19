@@ -1,23 +1,21 @@
 import { describe, expect, it } from "vitest";
+import { addPage, type SearchResults } from "./archive";
+import type { SearchPage } from "./api";
+import { archiveParams } from "./archiveQuery";
 import { DEMO_EVENTS, DEMO_STORIES } from "./data/demoStories";
 import { parseDateQuery } from "./dateQuery";
-import { createNewsService, LATEST } from "./newsService";
+import { addDays, localDay } from "./dates";
+import { formatDays, inWindow, latestWindow } from "./latest";
+import { createNewsService } from "./newsService";
 import { originalLink } from "./sources";
 import type { Story } from "./types";
 
-const svc = createNewsService({ mode: "demo", stories: DEMO_STORIES, events: DEMO_EVENTS });
-const ids = (text: string) => svc.search(text).stories.map((s) => s.id);
-
-const NOW = Date.parse("2026-12-18T12:00:00Z");
-const report = (id: string, hoursAgo: number): Story => {
-  const publishedAt = new Date(NOW - hoursAgo * 3_600_000).toISOString();
-  return {
-    id, headline: `Report ${id}`, summary: "", category: "sports", countries: [], topics: [], significance: 2, impact: 2, origin: "ingested",
-    date: { value: publishedAt.slice(0, 10), precision: "day" }, publishedAt,
-    sources: [{ publisher: "Example News", url: `https://www.news.example/a/${id}`, kind: "publisher" }],
-  };
-};
-const live = (reports: Story[], now = NOW) => createNewsService({ mode: "live", stories: [...DEMO_STORIES, ...reports], events: DEMO_EVENTS, now });
+const report = (id: string, published: Date, over: Partial<Story> = {}): Story => ({
+  id, headline: `Report ${id}`, summary: "", category: "sports", countries: [], topics: [], significance: 2, impact: 2, origin: "ingested",
+  date: { value: localDay(published), precision: "day" }, publishedAt: published.toISOString(), eventDated: false,
+  sources: [{ publisher: "Example News", url: `https://www.news.example/a/${id}`, kind: "publisher" }],
+  ...over,
+});
 
 describe("dates in the search bar", () => {
   const today = new Date(2026, 11, 18);
@@ -42,47 +40,60 @@ describe("dates in the search bar", () => {
   });
 });
 
-describe("searching old news", () => {
-  it("by date", () => {
-    expect(ids("26 December 2004")).toContain("tsunami-2004");
-    expect(ids("July 1969")).toContain("apollo-11");
-    expect(ids("20 July")).toContain("apollo-11");
-    expect(ids("World Cup 2014")).toContain("world-cup-2014-final");
+describe("the default feed", () => {
+  const window = latestWindow("2026-12-18");
+  const at = (day: number, h = 12, m = 0, s = 0) => new Date(2026, 11, day, h, m, s); // the reader's own clock
+  it("covers today, yesterday and two days ago", () => {
+    expect(window).toEqual({ from: "2026-12-16", to: "2026-12-18" });
+    expect(latestWindow("2026-03-01")).toEqual({ from: "2026-02-27", to: "2026-03-01" });
   });
-  it("by any story's whole headline", () => {
-    for (const s of DEMO_STORIES) expect(ids(s.headline)[0], s.headline).toBe(s.id);
+  it("goes by local calendar days, not by 72 hours", () => {
+    expect(inWindow(report("a", at(16, 0, 0, 0)), window)).toBe(true);
+    expect(inWindow(report("b", at(15, 23, 59, 59)), window)).toBe(false);
+    expect(inWindow(report("c", at(18, 23, 59)), window)).toBe(true);
+    expect(inWindow(report("four", at(14)), window)).toBe(false);
   });
-  it("offers the closest stories when nothing matches exactly", () => {
-    const near = svc.search("28 December 2004");
-    expect(near.exact).toBe(false);
-    expect(near.stories.map((s) => s.id)).toContain("tsunami-2004");
-    expect(svc.search("higgs boson zebra")).toMatchObject({ exact: false });
-    expect(ids("higgs boson zebra")[0]).toBe("higgs-announcement");
-    expect(ids("zzqqy")).toEqual([]);
+  it("goes by publication, not by the event's date", () => {
+    expect(inWindow(report("anniversary", at(18), { date: { value: "2006-07-11", precision: "day" }, eventDated: true }), window)).toBe(true);
+    // A curated record has no publication time, whatever the date of its event.
+    expect(inWindow({}, window)).toBe(false);
+    expect(DEMO_STORIES.filter((s) => inWindow(s, latestWindow(localDay())))).toEqual([]);
+  });
+  it("is newest published first, whatever the events' dates", () => {
+    const svc = createNewsService({
+      stories: [report("old-event", at(18), { date: { value: "2006", precision: "year" } }), report("b", at(16)), report("a", at(17))],
+      events: DEMO_EVENTS,
+    });
+    expect(svc.query().map((s) => s.id)).toEqual(["old-event", "a", "b"]);
+  });
+  it("says which days it covers", () => {
+    expect(formatDays(window)).toBe("16–18 December 2026");
+    expect(formatDays({ from: "2026-11-30", to: "2026-12-02" })).toBe("30 November – 2 December 2026");
+    expect(formatDays({ from: "2026-12-30", to: addDays("2026-12-30", 2) })).toBe("30 December 2026 – 1 January 2027");
+  });
+  it("links each report to its article and the publisher's site", () => {
+    expect(originalLink(report("a", at(18)))).toEqual({ publisher: "Example News", url: "https://www.news.example/a/a", site: "https://www.news.example", host: "news.example" });
   });
 });
 
-describe("latest news", () => {
-  it("is the newest records until live reports arrive", () => {
-    const latest = svc.query({ latest: true });
-    expect(latest).toHaveLength(LATEST.min);
-    expect(latest).toEqual(svc.query({ limit: LATEST.min }));
-    expect(svc.isLatest("apollo-11")).toBe(false);
+describe("historical search", () => {
+  const today = new Date(2026, 11, 18);
+  const params = (q: Parameters<typeof archiveParams>[0]) => Object.fromEntries(new URLSearchParams(archiveParams(q, today, "Asia/Kolkata")));
+  it("sends typed dates as dates and the rest as words", () => {
+    expect(params({ text: "Tsunami December 2004" })).toEqual({ q: "tsunami", from: "2004-12-01", to: "2004-12-31", tz: "Asia/Kolkata" });
+    expect(params({ text: "20 July" })).toEqual({ monthDay: "07-20", tz: "Asia/Kolkata" });
+    expect(params({ text: "World Cup 2014", sort: "relevance" })).toEqual({ q: "world cup", year: "2014", sort: "relevance", tz: "Asia/Kolkata" });
   });
-  it("is only the last week's reports once there are enough", () => {
-    const s = live([...Array.from({ length: 15 }, (_, i) => report(`r${i}`, i)), report("old", 24 * 8)]);
-    const latest = s.query({ latest: true }).map((x) => x.id);
-    expect(latest).toHaveLength(15);
-    expect(latest[0]).toBe("r0");
-    expect(latest).not.toContain("old");
-    expect(s.search("report old").stories[0].id).toBe("old");
+  it("combines a typed date with picked days, and sends the date that is meant", () => {
+    expect(params({ text: "1990s", from: "1995-01-01", dateField: "published" })).toMatchObject({ from: "1995-01-01", to: "1999-12-31", dateField: "published" });
+    expect(params({ from: "2004-01-01", dateField: "any", country: "IN" })).toEqual({ from: "2004-01-01", country: "IN", tz: "Asia/Kolkata" });
   });
-  it("tops up a quiet week, newest first", () => {
-    const latest = live([report("a", 1), report("b", 2)]).query({ latest: true });
-    expect(latest).toHaveLength(LATEST.min);
-    expect(latest.slice(0, 2).map((s) => s.id)).toEqual(["a", "b"]);
-  });
-  it("links each report to its article and the publisher's site", () => {
-    expect(originalLink(report("a", 1))).toEqual({ publisher: "Example News", url: "https://www.news.example/a/a", site: "https://www.news.example", host: "news.example" });
+  it("adds pages without repeating a story", () => {
+    const s = (id: string) => report(id, today);
+    const page = (items: Story[]): SearchPage => ({ items, total: 5, limit: 2, offset: 2, match: "exact", discovery: { needed: false, available: false } });
+    const first: SearchResults = { ...page([s("a"), s("b")]), read: 2, more: "idle" };
+    const r = addPage(first, page([s("b"), s("c")]));
+    expect(r.items.map((x) => x.id)).toEqual(["a", "b", "c"]);
+    expect(r.read).toBe(4);
   });
 });

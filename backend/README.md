@@ -19,6 +19,9 @@ PostgreSQL, SQLAlchemy. Email goes out through Brevo's free transactional API.
 |---|---|
 | `GET /news/status` | counts of curated and ingested articles, latest publish and ingestion times |
 | `GET /news/taxonomy` | regions, countries, categories |
+| `GET /news/latest?tz=Area/City` | only reports published today, yesterday or two days ago in that time zone, newest first; never filled with older ones |
+| `GET /news/search?q=&from=&to=&dateField=any\|published\|event&year=&monthDay=&limit=&offset=` | the whole database, paged; says when publishers would have to be searched |
+| `POST /news/discovery` · `GET /news/discovery/{id}` | ask for missing older news (off until `WP_DISCOVERY_ENABLED`) |
 | `GET /news/articles?q=&category=&country=&region=&from=&to=&origin=&sort=newest\|oldest\|significance&limit=&offset=` | `{ total, items }` in the frontend's Story shape. Date filters match any overlap with the story's date span |
 | `GET /news/articles/{id}` · `GET /news/events` · `GET /news/events/{id}` | one story · event clusters · one event |
 
@@ -34,7 +37,7 @@ PostgreSQL, SQLAlchemy. Email goes out through Brevo's free transactional API.
 | `POST /me/reads/{readId}/complete` | `{ activeSeconds }` | counts only if ≥10 s passed **on the server** since the opening, `activeSeconds` ≥ 10 and not more than the time that passed, within 6 h. Each story counts once per local day; 3 stories make a streak day |
 
 ### Ingestion (automation only — see `docs/n8n-integration.md`)
-`POST /ingest/articles` and `GET /ingest/runs`, with `Authorization: Bearer $WP_INGEST_TOKEN`. Not proxied by the website (`/api/ingest` is 404); n8n calls the API directly. With no token set, ingestion is off (503).
+`POST /ingest/articles`, `GET /ingest/runs`, `GET /ingest/discovery` and `POST /ingest/discovery/{id}`, with `Authorization: Bearer $WP_INGEST_TOKEN`. Not proxied by the website (`/api/ingest` is 404); n8n calls the API directly. With no token set, ingestion is off (503).
 
 No response ever contains a code, and codes are never logged.
 

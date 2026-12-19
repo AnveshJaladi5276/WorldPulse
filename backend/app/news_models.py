@@ -136,7 +136,10 @@ class Event(Base):
 
 class Article(Base):
     __tablename__ = "articles"
-    __table_args__ = (Index("ix_articles_date", "date_end", "date_start"),)
+    __table_args__ = (
+        Index("ix_articles_date", "date_end", "date_start"),
+        Index("ix_articles_search_text", "search_text", postgresql_using="gin", postgresql_ops={"search_text": "gin_trgm_ops"}),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     # Public id used in URLs and by the frontend.
@@ -145,6 +148,8 @@ class Article(Base):
     # Short summary or a permitted snippet from the feed; never full article text.
     summary: Mapped[str] = mapped_column(Text)
     category_slug: Mapped[str] = mapped_column(ForeignKey("categories.slug"), index=True)
+    # When the event happened; for a report that gives no event date (event_dated False) it only
+    # repeats the publication day. When it was published is published_at.
     date_value: Mapped[str] = mapped_column(String(10))
     date_precision: Mapped[str] = mapped_column(String(5))  # day | month | year
     end_value: Mapped[str | None] = mapped_column(String(10))
@@ -165,6 +170,12 @@ class Article(Base):
     author: Mapped[str | None] = mapped_column(String(200))
     language: Mapped[str | None] = mapped_column(String(12))
     ingestion_run_id: Mapped[int | None] = mapped_column(ForeignKey("ingestion_runs.id"))
+    event_dated: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true())
+    # Set when the article was brought in to answer a historical search.
+    discovery_id: Mapped[int | None] = mapped_column(ForeignKey("discovery_requests.id"), index=True)
+    # See search_index.py.
+    search_text: Mapped[str | None] = mapped_column(Text)
+    sort_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
 
 
@@ -225,6 +236,21 @@ class ArticleLink(Base):
     verification: Mapped[str] = mapped_column(String(16), default="unverified", server_default="unverified", index=True)
     checked_on: Mapped[date | None] = mapped_column(Date)
     check_method: Mapped[str | None] = mapped_column(String(16))  # http | browser
+
+
+class DiscoveryRequest(Base):
+    """A historical search the archive could not answer, waiting for the future n8n workflow.
+    Holds only what was searched, never who searched it."""
+
+    __tablename__ = "discovery_requests"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    key: Mapped[str] = mapped_column(String(64), unique=True)  # hash of the query: one row per search
+    query: Mapped[dict] = mapped_column(JSON)
+    # waiting | running | done | failed
+    status: Mapped[str] = mapped_column(String(12), default="waiting", server_default="waiting", index=True)
+    message: Mapped[str | None] = mapped_column(String(300))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
 class IngestionRun(Base):
@@ -302,6 +328,7 @@ __all__ = [
     "Category",
     "CategoryAlias",
     "Country",
+    "DiscoveryRequest",
     "Event",
     "Follow",
     "IngestionRun",

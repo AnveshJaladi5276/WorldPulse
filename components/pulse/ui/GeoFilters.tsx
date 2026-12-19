@@ -5,7 +5,7 @@ import type { Geography } from "@/lib/pulse/geo";
 
 const field =
   "h-8 rounded-full border border-white/15 bg-black px-3 text-[12.5px] text-wp-fg focus:border-wp-fg/50 focus:outline-none";
-const plural = (n: number) => (n ? `${n} ${n === 1 ? "story" : "stories"}` : "no stories yet");
+const plural = (n?: number) => (n === undefined ? "" : n ? `${n} ${n === 1 ? "story" : "stories"}` : "no stories yet");
 
 export interface GeoValue {
   region?: string;
@@ -25,7 +25,8 @@ export function GeoFilters({
   onChange,
 }: {
   geo: Geography;
-  counts: { country: Map<string, number>; region: Map<string, number>; place: Map<string, number> };
+  /** Stories in the whole archive; left out while they load. */
+  counts?: { country: Map<string, number>; region: Map<string, number>; place: Map<string, number> };
   value: GeoValue;
   onChange: (next: Required<GeoValue>) => void;
 }) {
@@ -42,8 +43,8 @@ export function GeoFilters({
     setText(shown);
   }
   const options = useMemo(
-    () => countries.map((c) => ({ code: c.code, name: c.name, n: counts.country.get(c.code) ?? 0 })),
-    [countries, counts.country],
+    () => countries.map((c) => ({ code: c.code, name: c.name, n: counts && (counts.country.get(c.code) ?? 0) })),
+    [countries, counts],
   );
 
   const pickCountry = (raw: string) => {
@@ -61,11 +62,13 @@ export function GeoFilters({
           {geo.continents.map((c) => (
             <optgroup key={c.id} label={c.name}>
               <option value={c.id}>
-                All of {c.name} ({counts.region.get(c.id) ?? 0})
+                All of {c.name}
+                {counts && ` (${counts.region.get(c.id) ?? 0})`}
               </option>
               {geo.subregions(c.id).map((s) => (
                 <option key={s.id} value={s.id}>
-                  {s.name} ({counts.region.get(s.id) ?? 0})
+                  {s.name}
+                  {counts && ` (${counts.region.get(s.id) ?? 0})`}
                 </option>
               ))}
             </optgroup>
@@ -108,7 +111,8 @@ export function GeoFilters({
               <option key={pl.id} value={pl.id}>
                 {pl.parent ? "  " : ""}
                 {pl.name}
-                {pl.kind === "state" && pl.label ? ` (${pl.label.toLowerCase()})` : ""} · {counts.place.get(pl.id) ?? 0}
+                {pl.kind === "state" && pl.label ? ` (${pl.label.toLowerCase()})` : ""}
+                {counts && ` · ${counts.place.get(pl.id) ?? 0}`}
               </option>
             ))}
           </select>

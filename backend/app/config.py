@@ -51,6 +51,9 @@ class Settings(BaseSettings):
 
     # News. Automation (n8n) submits articles to /ingest with this bearer token; empty = ingestion off.
     wp_ingest_token: str = ""
+    # The n8n workflow that looks for missing older news is connected. While false, a search that
+    # finds nothing says so and no request is stored.
+    wp_discovery_enabled: bool = False
     # Load the curated historical stories (demonstration data) on startup.
     wp_seed_curated: bool = True
 

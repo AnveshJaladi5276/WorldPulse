@@ -5,7 +5,7 @@ _This schema was read on 2026-12-16 from the live development database `world_pu
 ## 1. How the schema is created
 - **Migrations (since 2026-12-17).** Alembic, in `backend/migrations/`. `init_db()` runs at API start-up:
   - A database from before migrations (tables present, no `alembic_version`) is first stamped as the baseline `0001`, which matches it exactly (checked: 0 differences).
-  - Then every later revision runs: `0002` adds the category tree, aliases and article categories; `0003` adds subregions, full country fields, places, organisations and their article links; `0004` adds source roles, original headline/date fields, verification and publisher types.
+  - Then every later revision runs: `0002` adds the category tree, aliases and article categories; `0003` adds subregions, full country fields, places, organisations and their article links; `0004` adds source roles, original headline/date fields, verification and publisher types; `0005` adds the search index, event-date flag and discovery requests (needs the `pg_trgm` extension, included with PostgreSQL).
   - Revisions only add tables and columns and fill them in; nothing is dropped or renamed.
   - Back up first: `pg_dump -Fc` into `backend/backups/` (git-ignored). The backup taken before `0002` is `world_pulse-before-stage1-20261217-130714.dump`.
   - Manual use: `cd backend; .venv\Scripts\python -m alembic upgrade head` (the URL comes from `DATABASE_URL`, never from `alembic.ini`).
@@ -126,6 +126,10 @@ Indexes: `(email, created_at)`, `created_at`, `request_ip`.
 | published_at | timestamptz | yes | indexed |
 | author, language | varchar | yes | |
 | ingestion_run_id | integer | yes | FK → ingestion_runs.id |
+| event_dated | boolean | no | whether `date_value` is the event's own date; false when it only repeats the publication day (0005) |
+| discovery_id | integer | yes | FK → discovery_requests.id; set when retrieved for a historical search (0005) |
+| search_text | text | yes | normalised searchable text; trigram GIN index (0005) |
+| sort_at | timestamptz | yes | publication time, else the end of the story's date; indexed (0005) |
 | created_at | timestamptz | no | indexed |
 
 **`article_countries`**: PK `(article_id, country_code)`. `article_id` → articles ON DELETE CASCADE; `country_code` → countries (indexed). `position` keeps the order.
@@ -162,6 +166,8 @@ Indexes: `(email, created_at)`, `created_at`, `request_ip`.
 | received_at | timestamptz | indexed |
 | received, created, duplicates, rejected | integer | counts |
 | problems | JSON | `[{index, reason}]` |
+
+**`discovery_requests`** (0005): a search the archive couldn't answer, for the future n8n workflow. `id` PK, `key` varchar(64) unique (hash of the query), `query` JSON, `status` (`waiting`, `running`, `done`, `failed`; indexed), `message` varchar(300), `created_at`, `updated_at`. It never records who searched.
 
 ### Personal data (all cascade-delete with the user)
 | Table | Columns | Keys |
@@ -204,4 +210,4 @@ Brief features with no tables yet:
 - source-health metrics;
 - pinned events.
 
-There is also no full-text search index; search uses `ILIKE` matching in `routes_news.py` (headline, summary, topics, and category, country and source names), and the frontend does its own search over all loaded stories.
+Search runs in the database on `articles.search_text` with a trigram index, and is paged there. The browser holds only the latest three days and the result pages it asked for.

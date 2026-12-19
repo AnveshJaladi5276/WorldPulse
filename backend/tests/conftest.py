@@ -52,6 +52,8 @@ def client(mailer: RecordingMailer):
 
     engine = get_engine()
     Base.metadata.drop_all(engine)
+    with engine.begin() as conn:
+        conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS pg_trgm")
     Base.metadata.create_all(engine)
     app = create_app(run_init=False)
     app.dependency_overrides[get_mailer] = lambda: mailer

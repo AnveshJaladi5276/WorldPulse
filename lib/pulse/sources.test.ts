@@ -17,7 +17,7 @@ import {
 } from "./sources";
 import type { SourceLink } from "./types";
 
-const svc = createNewsService({ mode: "demo", stories: DEMO_STORIES, events: DEMO_EVENTS });
+const svc = createNewsService({ stories: DEMO_STORIES, events: DEMO_EVENTS });
 const links = DEMO_STORIES.flatMap((s) => s.sources.map((l) => ({ story: s.id, ...l })));
 const nasa: SourceLink = { publisher: "NASA", url: "https://www.nasa.gov/mission/apollo-11/", kind: "official", role: "primary" };
 const checked = { on: "2026-12-17", method: "browser" } as const;

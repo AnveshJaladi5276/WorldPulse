@@ -3,14 +3,17 @@
 import { COUNTRIES, countryName } from "@/lib/pulse/data/geography";
 import { pulseActions, usePulseState } from "@/lib/pulse/store";
 import { currentStreak, longestStreak, STREAK_RULE, totalRead, week } from "@/lib/pulse/streak";
+import { useStories } from "@/lib/pulse/archive";
 import type { Story } from "@/lib/pulse/types";
+import { useToday } from "../clock";
 import { usePulse, useTaxonomy } from "../PulseProvider";
 import { NotificationPreferences } from "../shell/NotificationsPanel";
+import { Message, WindowBadge } from "../ui/archive";
 import { Icon } from "../ui/Icon";
 import { Chip, DemoBadge, Panel, StoryCard } from "../ui/primitives";
 import { followedCategory } from "./CategoriesView";
 import { ViewShell } from "./ExploreView";
-import { Select, useToday } from "./HomeView";
+import { Select } from "./HomeView";
 
 const TABS = [
   ["overview", "Overview"],
@@ -137,7 +140,7 @@ function Recommended() {
   const { follows, history } = usePulseState();
   const seen = new Set(history.map((h) => h.id));
   const picks = service
-    .query({ sort: "significance", latest: true })
+    .query({ sort: "significance" })
     .filter((s) => !seen.has(s.id))
     .filter(
       (s) =>
@@ -147,17 +150,23 @@ function Recommended() {
         s.topics.some((t) => follows.topics.includes(t)),
     )
     .slice(0, 4);
+  const following = follows.categories.length + follows.countries.length + follows.topics.length > 0;
   return (
     <Panel depth={3} className="p-5 sm:p-7" aria-labelledby="foryou-title">
-      <h2 id="foryou-title" className="mb-4 font-display text-[1.3rem] font-extrabold">
-        For you
-      </h2>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="foryou-title" className="font-display text-[1.3rem] font-extrabold">
+          For you
+        </h2>
+        <WindowBadge />
+      </div>
       {picks.length ? (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {picks.map((s) => (
             <StoryCard key={s.id} story={s} variant="feature" />
           ))}
         </div>
+      ) : following ? (
+        <p className="text-[14px] text-wp-muted">Nothing new in the last three days for what you follow.</p>
       ) : (
         <p className="text-[14px] text-wp-muted">
           Follow{" "}
@@ -171,7 +180,19 @@ function Recommended() {
   );
 }
 
-function StoryList({ items, empty }: { items: { s: Story; at: number }[]; empty: React.ReactNode }) {
+/** Saved and opened stories can be of any age: the ones not in the latest news are fetched by id. */
+function StoryList({ entries, empty }: { entries: { id: string; at: number }[]; empty: React.ReactNode }) {
+  const { stories, loading, failed, retry } = useStories(entries.map((x) => x.id));
+  const items = entries.flatMap(({ id, at }) => (stories.has(id) ? [{ s: stories.get(id) as Story, at }] : []));
+  if (failed && !items.length)
+    return (
+      <Message title="These stories couldn't be loaded." hint="Your list is safe; the news service can't be reached.">
+        <button type="button" onClick={retry} className="rounded-full bg-wp-fg px-5 py-2 text-[13px] font-semibold text-black hover:bg-white">
+          Try again
+        </button>
+      </Message>
+    );
+  if (loading && !items.length) return <Message title="Loading…" />;
   if (!items.length) return <p className="py-8 text-center text-[14px] text-wp-muted">{empty}</p>;
   return (
     <ul className="flex flex-col divide-y divide-white/[0.07]">
@@ -186,32 +207,28 @@ function StoryList({ items, empty }: { items: { s: Story; at: number }[]; empty:
 }
 
 function Saved() {
-  const { service } = usePulse();
   const { saved } = usePulseState();
-  const items = saved.map((x) => ({ s: service.story(x.id)!, at: x.at })).filter((x) => x.s);
   return (
     <Panel className="p-5 sm:p-7" aria-label="Saved stories">
-      <p className="mb-2 text-[13px] text-wp-muted">{items.length} saved</p>
-      <StoryList items={items} empty="Nothing saved yet. Use the bookmark on any story to keep it here." />
+      <p className="mb-2 text-[13px] text-wp-muted">{saved.length} saved</p>
+      <StoryList entries={saved} empty="Nothing saved yet. Use the bookmark on any story to keep it here." />
     </Panel>
   );
 }
 
 function History() {
-  const { service } = usePulse();
   const { history } = usePulseState();
-  const items = history.map((x) => ({ s: service.story(x.id)!, at: x.at })).filter((x) => x.s);
   return (
     <Panel className="p-5 sm:p-7" aria-label="Reading history">
       <div className="mb-2 flex items-center justify-between">
         <p className="text-[13px] text-wp-muted">Stories you opened, most recent first</p>
-        {items.length > 0 && (
+        {history.length > 0 && (
           <button type="button" onClick={() => pulseActions.clearHistory()} className="text-[12.5px] text-wp-muted underline underline-offset-2 hover:text-wp-fg">
             Clear history
           </button>
         )}
       </div>
-      <StoryList items={items} empty="No reading history yet." />
+      <StoryList entries={history} empty="No reading history yet." />
     </Panel>
   );
 }

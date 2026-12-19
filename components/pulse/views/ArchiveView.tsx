@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
-import { endOf, formatFuzzy, monthName } from "@/lib/pulse/dates";
+import { useArchiveSearch, useCalendar, useFacets } from "@/lib/pulse/archive";
+import type { ArchiveQuery } from "@/lib/pulse/archiveQuery";
+import { endOf, formatFuzzy, formatRange, localDay, monthName } from "@/lib/pulse/dates";
 import type { Story } from "@/lib/pulse/types";
 import { usePulse } from "../PulseProvider";
+import { ArchiveResults, useCounts } from "../ui/archive";
 import { GeoFilters } from "../ui/GeoFilters";
 import { Panel, StoryCard } from "../ui/primitives";
 import { ViewShell } from "./ExploreView";
@@ -15,7 +17,8 @@ const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate
 /**
  * Historical archive: search older news by date, headline or words, or pick a year → month → day or a
  * custom date range, with region, country, place and category filters. Nothing is listed until the
- * reader searches or picks something. Results show as a timeline. Dates are only as precise as the record.
+ * reader searches or picks something. The whole stored archive is searched, a page at a time, with no
+ * recent-days limit. Results show as a timeline. Dates are only as precise as the record.
  */
 export function ArchiveView() {
   const { service, route, setParams } = usePulse();
@@ -35,28 +38,18 @@ export function ArchiveView() {
   const category = p.category ? (tax.resolve(p.category) ?? p.category) : "";
   const subs = category ? tax.children(category) : [];
   const geo = service.geo;
-  const counts = useMemo(() => service.geoCounts(), [service]);
+  const counts = useCounts();
   const country = p.country ? (geo.resolveCountry(p.country) ?? p.country) : "";
-  const filters = { from, to, region: p.region || undefined, country: country || undefined, place: p.place || undefined, category: category || undefined, subcategory: p.subcategory || undefined, sort: p.sort === "newest" ? ("newest" as const) : ("oldest" as const) };
-  const asked = Object.entries(p).some(([k, v]) => k !== "sort" && v);
-  const found = p.q ? service.search(p.q, filters) : { stories: asked ? service.query(filters) : [], exact: true };
-  const stories = found.stories;
-  const years = useMemo(() => service.years(), [service]);
-  const monthsInYear = useMemo(() => {
-    if (!year) return [];
-    const m = new Map<number, number>();
-    for (const s of service.query({ from: `${year}-01-01`, to: `${year}-12-31` })) {
-      if (s.date.precision === "year" || !s.date.value.startsWith(String(year))) continue;
-      const k = Number(s.date.value.slice(5, 7));
-      m.set(k, (m.get(k) ?? 0) + 1);
-    }
-    return [...m.entries()].sort((a, b) => a[0] - b[0]);
-  }, [service, year]);
-  const daysInMonth = useMemo(() => {
-    if (!year || !month) return [];
-    const prefix = `${year}-${pad(month)}-`;
-    return [...new Set(service.query().filter((s) => s.date.precision === "day" && s.date.value.startsWith(prefix)).map((s) => Number(s.date.value.slice(8))))].sort((a, b) => a - b);
-  }, [service, year, month]);
+  const dateField = p.by === "published" || p.by === "event" ? p.by : "any";
+  const filters: ArchiveQuery = { text: p.q || undefined, from, to, dateField, region: p.region || undefined, country: country || undefined, place: p.place || undefined, category: category || undefined, subcategory: p.subcategory || undefined, sort: p.sort === "newest" ? "newest" : "oldest" };
+  const asked = Object.entries(p).some(([k, v]) => k !== "sort" && k !== "by" && v);
+  const search = useArchiveSearch(asked ? filters : null);
+  const facets = useFacets();
+  const years = facets.value?.years ?? [];
+  const monthsInYear = useCalendar(year).map((m) => [m.value, m.count] as const);
+  const daysInMonth = useCalendar(month ? year : undefined, month).map((d) => d.value);
+  const span = from || to ? `${from ?? "…"} to ${to ?? "…"}` : "";
+  const query = [p.q && `“${p.q}”`, span].filter(Boolean).join(", ") || "these filters";
 
   const set = (next: Record<string, string>) => setParams({ ...p, ...next });
   const browse = (y?: number, m?: number, d?: number) => set({ year: y ? String(y) : "", month: m ? String(m) : "", day: d ? String(d) : "", from: "", to: "" });
@@ -77,7 +70,7 @@ export function ArchiveView() {
                   {years
                     .filter((y) => Math.floor(y.year / 10) * 10 === dec)
                     .map((y) => (
-                      <YearButton key={y.year} active={year === y.year} onClick={() => browse(y.year)} title={`${y.count} stories`}>
+                      <YearButton key={y.year} active={year === y.year} onClick={() => browse(y.year)} title={`${y.count} ${y.count === 1 ? "story" : "stories"}`}>
                         {y.year}
                       </YearButton>
                     ))}
@@ -125,6 +118,7 @@ export function ArchiveView() {
             {subs.length > 0 && (
               <Select label="Subcategory" value={p.subcategory ?? ""} onChange={(v) => set({ subcategory: v })} options={[["", `All of ${tax.name(category, true)}`], ...subs.map((c) => [c.slug, c.name] as [string, string])]} />
             )}
+            <Select label="Which date" value={dateField} onChange={(v) => set({ by: v === "any" ? "" : v })} options={[["any", "Published or happened"], ["published", "Date published"], ["event", "Date of the event"]]} />
             <Select label="Order" value={p.sort === "newest" ? "newest" : "oldest"} onChange={(v) => set({ sort: v })} options={[["oldest", "Oldest first"], ["newest", "Newest first"]]} />
             {Object.values(p).some(Boolean) && (
               <button type="button" onClick={() => setParams({})} className="h-8 text-[12.5px] text-wp-muted underline underline-offset-2 hover:text-wp-fg">
@@ -136,29 +130,43 @@ export function ArchiveView() {
       </Panel>
 
       <Panel as="div" className="p-4 sm:p-6">
-        <p className={asked ? "mb-5 text-[13px] text-wp-muted" : "sr-only"} aria-live="polite">
-          {!found.exact && stories.length > 0 && `Nothing matches “${p.q}” exactly. Closest: `}
-          {asked && `${stories.length} ${stories.length === 1 ? "record" : "records"}`}
-          {from || to ? ` · ${from ?? "…"} to ${to ?? "…"}` : ""}
-        </p>
-        {!asked ? <p className="py-8 text-center text-[14px] text-wp-muted">Search for a date, a headline or a topic, or pick a year above.</p> : stories.length ? <Timeline stories={stories} /> : <p className="py-8 text-center text-[14px] text-wp-muted">Nothing in the archive for this selection.</p>}
+        {asked ? (
+          <ArchiveResults search={search} asked={query} note={span ? `Dates: ${span}.` : undefined}>
+            {(stories) => <Timeline stories={stories} />}
+          </ArchiveResults>
+        ) : (
+          <p className="py-8 text-center text-[14px] text-wp-muted">
+            {facets.status === "error" && !facets.value ? "The list of years couldn't be loaded, but you can still search for a date, a headline or a topic." : "Search for a date, a headline or a topic, or pick a year above."}
+          </p>
+        )}
       </Panel>
     </ViewShell>
   );
 }
 
+/** The day a story is placed at: when it was published, or when it happened for a curated record. */
+const placed = (s: Story) => (s.publishedAt ? localDay(new Date(s.publishedAt)) : endOf(s.date));
+
 function Timeline({ stories }: { stories: Story[] }) {
   return (
     <ol className="relative ml-2 border-l border-white/[0.12] sm:ml-24">
       {stories.map((s, i) => {
-        const y = s.date.value.slice(0, 4);
-        const showYear = i === 0 || stories[i - 1].date.value.slice(0, 4) !== y;
+        const day = placed(s);
+        const y = day.slice(0, 4);
+        const showYear = i === 0 || placed(stories[i - 1]).slice(0, 4) !== y;
         return (
           <li key={s.id} className="relative pb-6 pl-6">
             <span aria-hidden className="absolute top-1.5 -left-[4.5px] size-2 rounded-full bg-wp-fg" />
             {showYear && <span className="absolute top-0 -left-24 hidden w-20 text-right font-display text-[18px] font-extrabold sm:block">{y}</span>}
             <p className="mb-1 font-label text-[11px] tracking-[0.12em] text-wp-muted uppercase">
-              <time dateTime={endOf(s.date)}>{formatFuzzy(s.date, true)}</time>
+              {s.publishedAt ? (
+                <>
+                  Published <time dateTime={s.publishedAt}>{formatFuzzy({ value: day, precision: "day" }, true)}</time>
+                  {s.eventDated && <> · Event {formatRange(s.date, s.endDate)}</>}
+                </>
+              ) : (
+                <time dateTime={day}>{formatFuzzy(s.date, true)}</time>
+              )}
             </p>
             <StoryCard story={s} variant="compact" headingLevel={2} />
           </li>

@@ -14,12 +14,14 @@ Phase D is yours to build in n8n; this is the API those workflows talk to. n8n n
 {
   "workflow": "WP-02 RSS Collector",
   "runId": "{{$execution.id}}",
+  "discoveryId": null,
   "articles": [
     {
       "url": "https://publisher.example/world/2026/12/16/story",
       "title": "Headline as published",
       "summary": "The feed's own short description (HTML is stripped, max 600 characters kept)",
       "publishedAt": "2026-12-16T08:30:00Z",
+      "eventDate": "optional: 2026-12-15, 2026-12 or 2026",
       "source": { "name": "Publisher Name", "homepage": "https://publisher.example", "type": "newspaper" },
       "sourceType": "news-report",
       "links": [
@@ -46,6 +48,7 @@ Phase D is yours to build in n8n; this is the API those workflows talk to. n8n n
 | `title` | required; tags removed, max 300 characters kept |
 | `summary` | optional; only the feed's own snippet — never scraped article text |
 | `publishedAt` | ISO 8601 **with a time zone**; not in the future (10 min grace), not before 1900 |
+| `eventDate` | optional: when the event happened, as `YYYY`, `YYYY-MM` or `YYYY-MM-DD`, only if the source states it. It never changes which reports count as latest; only `publishedAt` does |
 | `category` | the main category: any slug from `GET /news/taxonomy` (top level or a subcategory such as `sports--cricket`). Older slugs such as `politics` still work |
 | `categories` | optional, up to 10 more slugs (secondary categories or subcategories) |
 | `countries` | max 10: ISO alpha-2 (`IN`) or alpha-3 (`IND`) codes, or a name or alias from `GET /news/taxonomy` (all 249 ISO 3166-1 countries and areas, plus `EU` and the historical `SU`) |
@@ -79,10 +82,21 @@ Only send places and organisations that the item itself names. World Pulse never
 - HTTP errors are only for the whole request: 401 bad token, 503 ingestion off (no token set), 422 malformed body or more than 100 articles.
 
 ## What readers see
-- **Latest news:** the dashboard shows reports published in the last 7 days (by `publishedAt`), newest first. Until 12 such reports exist, the newest older records fill the gap, so the page is never empty.
-- **Older news:** anything older leaves the dashboard by itself and stays in the database. Readers find it with the search bar, by date, headline, topic or place. Nothing needs deleting in n8n.
+- **Latest news:** the dashboard shows only reports published (`publishedAt`) today, yesterday or two days ago, by the reader's own calendar, newest first. Older stories never fill the gap: with 5 recent reports it shows 5, with none it says so.
+- **Older news:** anything older leaves the dashboard by itself and stays in the database. Readers find it by searching the whole database: by date, date range, headline, topic, place, person or organisation. Nothing needs deleting in n8n.
 - **Updates:** an open dashboard checks for new reports every 5 minutes and shows them without a reload.
 - **Original link:** every card and story links to `url` (the article) and names `source.name`. The story also links to the publisher's website, taken from the address of `url`. So send the publisher's own article link, not an aggregator's redirect link.
+
+## Historical retrieval (a later workflow, to build yourself)
+When a search finds nothing in the database, World Pulse can list it for n8n to look up. This is off until your workflow exists: set `WP_DISCOVERY_ENABLED=true` in `backend/.env` (or in Render) once it does. Until then readers are told that searching publishers isn't connected, and nothing is listed.
+
+1. A signed-in reader searches, nothing matches, and they ask World Pulse to look further. The search is stored once, without who asked.
+2. `GET /ingest/discovery?status=waiting&limit=20` (same header) returns `{ "items": [{ "id": 7, "query": { "q": "…", "from": "2004-12-01", "to": "2004-12-31", "country": "IN" }, "status": "waiting", … }] }`. `query` has only the filters that were used.
+3. `POST /ingest/discovery/7` with `{ "status": "running" }`, then search your configured publishers and primary sources.
+4. Send what you found to `POST /ingest/articles` with `"discoveryId": 7` beside `workflow`. The usual validation and duplicate checks apply; a link that is already stored comes back as `duplicate` and isn't added twice. New ones are labelled "newly retrieved".
+5. `POST /ingest/discovery/7` with `{ "status": "done" }`, or `{ "status": "failed", "message": "short reason shown to the reader" }`.
+
+The reader's open search page checks the status and shows the new stories by itself. Articles published more than two days ago never enter the latest news, however recently they were retrieved.
 
 ## Monitoring
 `GET /ingest/runs?limit=20` (same header) lists recent runs with their counts and rejection reasons, for WP-10.

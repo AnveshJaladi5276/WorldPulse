@@ -26,6 +26,8 @@ from .news_models import (
     Organisation, Place, Region, Source,
 )
 
+from .search_index import index_articles
+
 SEED_FILE = Path(__file__).resolve().parent / "seed" / "curated.json"
 log = logging.getLogger("world_pulse.seed")
 
@@ -171,6 +173,8 @@ def seed_curated(db: Session, data: dict | None = None) -> dict[str, int]:
                 verification=verification,
                 checked_on=date.fromisoformat(checked["on"]) if checked else None, check_method=checked["method"] if checked else None,
             ))
+    db.flush()
+    index_articles(db, list(db.scalars(select(Article.id).where(Article.origin == "curated"))))
     db.commit()
     log.info("curated seed: %d created, %d updated", created, updated)
     return {"created": created, "updated": updated}
