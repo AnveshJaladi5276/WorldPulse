@@ -1,5 +1,6 @@
 """Database engine and sessions (SQLAlchemy 2, PostgreSQL via the pure-Python pg8000 driver)."""
 
+import ssl
 from collections.abc import Iterator
 from functools import lru_cache
 from pathlib import Path
@@ -15,21 +16,43 @@ class Base(DeclarativeBase):
     pass
 
 
-LOCAL_HOSTS = {None, "", "localhost", "127.0.0.1", "::1"}
+def verified_tls(ca_cert: str) -> ssl.SSLContext:
+    """TLS that checks the server's certificate chain, dates and host name (sslmode=verify-full).
+    Only the given authority is trusted, not the computer's own list. Takes PEM text or a file path."""
+    pem = ca_cert.strip()
+    if "-----BEGIN" in pem:
+        pem = pem.replace("\\n", "\n")  # some settings pages store line breaks as \n
+    else:
+        try:
+            pem = Path(pem).read_text(encoding="ascii")
+        except (OSError, ValueError) as e:
+            raise ValueError("WP_DB_CA_CERT is neither a PEM certificate nor a readable certificate file") from e
+    if "PRIVATE KEY" in pem:
+        raise ValueError("WP_DB_CA_CERT must be the public certificate only, never a private key")
+    try:
+        if "-----BEGIN CERTIFICATE-----" not in pem:
+            raise ssl.SSLError("no certificate found")
+        return ssl.create_default_context(cadata=pem)
+    except ssl.SSLError as e:
+        raise ValueError("WP_DB_CA_CERT does not hold a valid PEM certificate") from e
 
 
 def engine_options(settings: Settings) -> dict:
     """Connection settings. Many serverless copies share one small hosted database, so each keeps
-    few connections, gives up instead of hanging, and refuses to talk to a remote host unencrypted.
+    few connections and gives up instead of hanging. With WP_DB_CA_CERT the server must prove its
+    identity; the settings insist on it for Supabase and for every remote database on serverless.
     (Every statement runs inside a transaction, which is what a transaction-mode pooler needs.)"""
     options: dict = {"pool_pre_ping": True}
+    connect_args: dict = {}
+    pg8000 = make_url(settings.database_url).drivername == "postgresql+pg8000"
+    if pg8000 and settings.wp_db_ca_cert.strip():
+        connect_args["ssl_context"] = verified_tls(settings.wp_db_ca_cert)
     if settings.wp_serverless:
         options |= {"pool_size": 5, "max_overflow": 0, "pool_timeout": 10, "pool_recycle": 300}
-        url = make_url(settings.database_url)
-        if url.drivername == "postgresql+pg8000":
-            options["connect_args"] = {"timeout": 15}
-            if url.host not in LOCAL_HOSTS:
-                options["connect_args"]["ssl_context"] = True
+        if pg8000:
+            connect_args["timeout"] = 15
+    if connect_args:
+        options["connect_args"] = connect_args
     return options
 
 

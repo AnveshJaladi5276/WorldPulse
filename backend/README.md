@@ -99,14 +99,17 @@ If sending fails, the site shows "We couldn't send the verification email right 
 
 ## Hosting on Vercel
 
+Step by step: `docs/VERCEL_DEPLOYMENT.md`.
+
 `vercel.json` (repository root) describes one project with two services: `web` (Next.js) and `api`
 (this folder). `/api/*` goes to the API, everything else to the site. The API answers with and
 without the `/api` prefix, so n8n uses `https://<site>/api/ingest/articles`.
 
 On Vercel (`VERCEL=1`) starting the API never runs migrations or loads stories, keeps at most five
-database connections per copy and requires encryption. Prepare the database once per release that
+database connections per copy and requires `WP_DB_CA_CERT`: the database server must prove its identity
+(the same as `sslmode=verify-full`), from any computer when the host is Supabase. Prepare the database once per release that
 changes the schema or the curated stories, from this folder, with `DATABASE_URL` set to the target
-(for Supabase: the **session** pooler, port 5432) and `WP_SERVERLESS=true` so encryption is required:
+(for Supabase: the **session** pooler, port 5432) and `WP_DB_CA_CERT` set to the path of `prod-ca-2021.crt`:
 
     .venv\Scripts\python -m app.setup_db
 

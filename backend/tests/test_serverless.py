@@ -65,14 +65,12 @@ def test_a_normal_server_keeps_its_connection_settings():
     assert engine_options(settings(wp_env="test")) == {"pool_pre_ping": True}
 
 
-def test_serverless_connections_are_few_bounded_and_encrypted(monkeypatch):
+def test_serverless_connections_are_few_and_bounded(monkeypatch):
     monkeypatch.setenv("VERCEL", "1")
-    o = engine_options(settings())
+    o = engine_options(settings(database_url="postgresql://u:p@127.0.0.1/x"))
     assert o["pool_size"] + o["max_overflow"] <= 5
     assert o["pool_pre_ping"] and o["pool_timeout"] <= 10 and o["pool_recycle"] <= 300
-    assert o["connect_args"] == {"timeout": 15, "ssl_context": True}
-    local = engine_options(settings(database_url="postgresql://u:p@127.0.0.1/x"))
-    assert "ssl_context" not in local["connect_args"]
+    assert o["connect_args"] == {"timeout": 15}
 
 
 @pytest.mark.parametrize("path,status", [("/health", 200), ("/auth/me", 401), ("/me/pulse", 401), ("/news/taxonomy", 200), ("/ingest/runs", None), ("/nope", 404)])

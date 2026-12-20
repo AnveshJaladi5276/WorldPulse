@@ -6,17 +6,25 @@ from typing import Literal
 
 from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+LOCAL_HOSTS = {"", "localhost", "127.0.0.1", "::1"}
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
+    # hide_input_in_errors: a settings mistake must not print passwords or keys into the logs.
+    model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore", hide_input_in_errors=True)
 
     wp_env: Literal["development", "test", "production"] = "development"
     database_url: str
     # Key for HMAC hashing of one-time codes and session tokens. Never sent anywhere.
     wp_secret_key: str = Field(min_length=32)
+
+    # The certificate authority that signs the database server's certificate: the PEM text itself, or
+    # the path of a .crt file. When set, the server must prove it is the host in DATABASE_URL
+    # (the same as sslmode=verify-full). Public, not a secret; for Supabase it is prod-ca-2021.crt.
+    wp_db_ca_cert: str = ""
 
     # The API runs as short-lived copies that start on demand (Vercel sets VERCEL=1 itself). Then
     # starting up never touches the database: run `python -m app.setup_db` once per release instead.
@@ -78,6 +86,10 @@ class Settings(BaseSettings):
         if self.wp_auth_provider == "supabase":
             if not self.supabase_url.startswith("https://") or not self.supabase_publishable_key:
                 raise ValueError("WP_AUTH_PROVIDER=supabase needs SUPABASE_URL (https) and SUPABASE_PUBLISHABLE_KEY")
+        host = (make_url(self.database_url).host or "").lower().rstrip(".")
+        must_verify = host not in LOCAL_HOSTS and (self.wp_serverless or host.endswith((".supabase.com", ".supabase.co")))
+        if must_verify and not self.wp_db_ca_cert.strip():
+            raise ValueError("WP_DB_CA_CERT is required: the hosted database's identity could not be checked without it")
         if self.wp_env == "production":
             if self.wp_dev_outbox_dir:
                 raise ValueError("WP_DEV_OUTBOX_DIR must not be set in production")

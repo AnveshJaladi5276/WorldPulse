@@ -40,10 +40,12 @@ assets-source/earth/
 backend/backups/
 *.dump
 
-# local databases, logs and private keys, wherever they end up
+# local databases, logs, certificates and private keys, wherever they end up
 *.db
 *.sqlite
 *.sqlite3
 *.log
 *.pem
 *.key
+*.crt
+*.cer
