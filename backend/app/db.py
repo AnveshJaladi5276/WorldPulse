@@ -5,18 +5,38 @@ from functools import lru_cache
 from pathlib import Path
 
 from sqlalchemy import Engine, create_engine, inspect
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
-from .config import get_settings
+from .config import Settings, get_settings
 
 
 class Base(DeclarativeBase):
     pass
 
 
+LOCAL_HOSTS = {None, "", "localhost", "127.0.0.1", "::1"}
+
+
+def engine_options(settings: Settings) -> dict:
+    """Connection settings. Many serverless copies share one small hosted database, so each keeps
+    few connections, gives up instead of hanging, and refuses to talk to a remote host unencrypted.
+    (Every statement runs inside a transaction, which is what a transaction-mode pooler needs.)"""
+    options: dict = {"pool_pre_ping": True}
+    if settings.wp_serverless:
+        options |= {"pool_size": 5, "max_overflow": 0, "pool_timeout": 10, "pool_recycle": 300}
+        url = make_url(settings.database_url)
+        if url.drivername == "postgresql+pg8000":
+            options["connect_args"] = {"timeout": 15}
+            if url.host not in LOCAL_HOSTS:
+                options["connect_args"]["ssl_context"] = True
+    return options
+
+
 @lru_cache
 def get_engine() -> Engine:
-    return create_engine(get_settings().database_url, pool_pre_ping=True)
+    settings = get_settings()
+    return create_engine(settings.database_url, **engine_options(settings))
 
 
 @lru_cache

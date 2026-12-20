@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, field_validator, model_validator
+from pydantic import AliasChoices, Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     database_url: str
     # Key for HMAC hashing of one-time codes and session tokens. Never sent anywhere.
     wp_secret_key: str = Field(min_length=32)
+
+    # The API runs as short-lived copies that start on demand (Vercel sets VERCEL=1 itself). Then
+    # starting up never touches the database: run `python -m app.setup_db` once per release instead.
+    wp_serverless: bool = Field(default=False, validation_alias=AliasChoices("WP_SERVERLESS", "VERCEL"))
 
     wp_frontend_origin: str = "http://localhost:3000"
     wp_cookie_secure: bool = False
@@ -54,7 +58,7 @@ class Settings(BaseSettings):
     # The n8n workflow that looks for missing older news is connected. While false, a search that
     # finds nothing says so and no request is stored.
     wp_discovery_enabled: bool = False
-    # Load the curated historical stories (demonstration data) on startup.
+    # Load the curated historical stories (demonstration data) during setup (see setup_db.py).
     wp_seed_curated: bool = True
 
     session_days: int = 7

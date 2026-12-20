@@ -96,3 +96,20 @@ Supabase Auth creates, emails and checks the code; this API still applies its ow
 5. Restart the API. Request a code for your own address, and check the spam folder the first time: a free-mail sender address with no own domain can land there.
 
 If sending fails, the site shows "We couldn't send the verification email right now" and the API log shows Brevo's HTTP status (never the code). Typical causes: 401 means a wrong key; 400 means an unverified sender.
+
+## Hosting on Vercel
+
+`vercel.json` (repository root) describes one project with two services: `web` (Next.js) and `api`
+(this folder). `/api/*` goes to the API, everything else to the site. The API answers with and
+without the `/api` prefix, so n8n uses `https://<site>/api/ingest/articles`.
+
+On Vercel (`VERCEL=1`) starting the API never runs migrations or loads stories, keeps at most five
+database connections per copy and requires encryption. Prepare the database once per release that
+changes the schema or the curated stories, from this folder, with `DATABASE_URL` set to the target
+(for Supabase: the **session** pooler, port 5432) and `WP_SERVERLESS=true` so encryption is required:
+
+    .venv\Scripts\python -m app.setup_db
+
+The deployed API itself uses the **transaction** pooler (port 6543). Set `WP_CLIENT_IP_HEADER=x-real-ip`
+there, which Vercel overwrites, so the per-network sign-in limit sees each visitor's own address.
+Secrets belong in Vercel's environment variables, never in this repository.

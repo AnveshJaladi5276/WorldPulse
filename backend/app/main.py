@@ -7,27 +7,35 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .config import get_settings
-from .db import _session_factory, init_db
-from .news_seed import seed_curated
 from .routes_auth import router as auth_router
 from .routes_discovery import automation as discovery_automation
 from .routes_discovery import router as discovery_router
 from .routes_ingest import router as ingest_router
 from .routes_me import router as me_router
 from .routes_news import router as news_router
-from .search_index import index_missing
+from .setup_db import setup_database
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
 
+class ApiPrefix:
+    """Serves every route under /api as well: Vercel passes /api/* on with the prefix still there."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope["path"].startswith("/api/"):
+            scope = scope | {"path": scope["path"][4:], "raw_path": (scope.get("raw_path") or scope["path"].encode())[4:]}
+        await self.app(scope, receive, send)
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    init_db()
-    if get_settings().wp_seed_curated:
-        with _session_factory()() as db:
-            seed_curated(db)
-    with _session_factory()() as db:
-        index_missing(db)
+    # One long-running server sets its database up as it starts. Serverless copies start many times
+    # a day, also several at once, so there it is a separate step: python -m app.setup_db
+    if not get_settings().wp_serverless:
+        setup_database()
     yield
 
 
@@ -48,6 +56,7 @@ def create_app(*, run_init: bool = True) -> FastAPI:
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type"],
     )
+    app.add_middleware(ApiPrefix)
     app.include_router(auth_router)
     app.include_router(news_router)
     app.include_router(discovery_router)

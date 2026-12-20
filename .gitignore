@@ -7,6 +7,9 @@ out/
 next-env.d.ts
 *.tsbuildinfo
 
+# vercel (local link and build output)
+.vercel/
+
 # env / secrets
 .env
 .env.*
@@ -35,3 +38,12 @@ assets-source/earth/
 
 # local database backups (may contain personal data)
 backend/backups/
+*.dump
+
+# local databases, logs and private keys, wherever they end up
+*.db
+*.sqlite
+*.sqlite3
+*.log
+*.pem
+*.key

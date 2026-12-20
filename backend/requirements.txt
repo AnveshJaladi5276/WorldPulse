@@ -1,8 +1,10 @@
-fastapi>=0.115
-uvicorn[standard]>=0.32
-sqlalchemy>=2.0.36
-pg8000>=1.31
-pydantic-settings>=2.6
-email-validator>=2.2
-httpx>=0.28
-alembic>=1.14
+fastapi==0.167.0
+uvicorn[standard]==0.56.0
+sqlalchemy==2.1.10
+pg8000==1.31.8
+pydantic-settings==2.16.4
+email-validator==2.4.0
+httpx==0.29.0
+alembic==1.20.1
+# Linux servers may lack a time zone database; without it readers' own days would fall back to UTC.
+tzdata==2026.6
